@@ -26,7 +26,7 @@ hyper = { version = "1.12.0", default-features = false, features = ["client", "h
 hyper-util = { version = "=0.1.21", default-features = false, features = ["tokio"] }
 serde = { version = "1.0.229", default-features = false, features = ["alloc"], optional = true }
 serde_json = { version = "1.0.154", default-features = false, features = ["alloc", "raw_value"], optional = true }
-solana_kit_client = { version = "0.2.1", path = "../solana_kit_client", default-features = false }
+solana_kit_client.workspace = true
 solana_kit_core = { workspace = true, optional = true }
 solana_kit_surfpool = { workspace = true, optional = true }
 solana_kit_wallet = { workspace = true, features = ["mwa"], optional = true }
@@ -43,6 +43,6 @@ rustix = { version = "1.1.5", default-features = false, features = ["fs", "std"]
 base64 = "=0.22.1"
 log = "=0.4.34"
 serde_json = { version = "1.0.154", features = ["raw_value"] }
-solana_kit_client = { version = "0.2.1", path = "../solana_kit_client", default-features = false, features = ["confirmation-factories"] }
+solana_kit_client = { workspace = true, features = ["confirmation-factories"] }
 solana_kit_core.workspace = true
 tokio = { version = "=1.54.1", features = ["rt-multi-thread", "sync"] }

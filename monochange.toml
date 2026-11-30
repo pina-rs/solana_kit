@@ -108,7 +108,6 @@ changelog = false
 publish = { enabled = true }
 versioned_files = [
   { path = "Cargo.toml", type = "cargo", fields = ["workspace.dependencies.solana_kit_client"] },
-  { path = "crates/solana_kit_browser/Cargo.toml", regex = 'solana_kit_client = \{ version = "(?<version>[^"]+)"' },
 ]
 
 [package.solana_kit_native]

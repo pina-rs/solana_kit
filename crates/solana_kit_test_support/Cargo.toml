@@ -18,7 +18,7 @@ crypto = ["solana_kit_core/crypto"]
 [dependencies]
 base64 = { version = "0.22.1", default-features = false, features = ["alloc"] }
 serde_json = "1.0.154"
-solana_kit_client.workspace = true
+solana_kit_client = { workspace = true, features = ["arbitrary-precision"] }
 solana_kit_core.workspace = true
 
 [dev-dependencies]

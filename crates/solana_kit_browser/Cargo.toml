@@ -18,7 +18,7 @@ wallet = ["dep:solana_kit_core", "dep:solana_kit_wallet", "dep:solana_kit_signer
 
 [target.'cfg(all(target_arch = "wasm32", target_os = "unknown"))'.dependencies]
 js-sys = "0.3.105"
-solana_kit_client = { version = "0.2.1", path = "../solana_kit_client", default-features = false }
+solana_kit_client.workspace = true
 solana_kit_core = { workspace = true, features = ["crypto"], optional = true }
 solana_kit_wallet = { workspace = true, optional = true }
 solana_kit_signers = { workspace = true, features = ["crypto"], optional = true }
