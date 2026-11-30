@@ -85,6 +85,11 @@ depend on non-public workspace packages, and requires the six batches to
 partition the public set exactly. It binds each input's monochange `kind` and,
 when the config supplies `record_commit`, the readiness `record_commit`.
 
+For a historical release, run the guard from the recorded release revision with
+its matching plan and readiness inputs. Both the 0.2.0 and 0.2.1 records include
+the adapter. The first-publish plan records the 0.2.0 selection and versions.
+For new releases, the SDK selects packages from its current Monochange configuration.
+
 The contract is deliberately narrow:
 
 - The command's only decisions are `selection-exact` and `selection-mismatch`.

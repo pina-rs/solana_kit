@@ -531,7 +531,8 @@ tag, publication or binary was committed or uploaded.
 The [Rust registry readiness audit](../verification/rust-registry-readiness.md)
 compacts the retained registry/archive evidence and commits the reviewed
 first-publish selection as data. The [SDK release plan](rust-release-plan.json)
-now omits the relocated LeptosKit adapter and its publish batch.
+records the fourteen crates in the first release, including the LeptosKit adapter.
+The current SDK release group in `monochange.toml` omits the relocated adapter.
 `cargo xtask rust-release-selection` guards that selection against the
 configured packages, actual Cargo metadata, the committed release record and
 the observed readiness JSON, and reports only `selection-exact` or
