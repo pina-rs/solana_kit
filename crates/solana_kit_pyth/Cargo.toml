@@ -20,7 +20,7 @@ hermes = ["dep:num-traits", "dep:serde", "dep:serde_json", "dep:solana_kit_clien
 num-traits = { version = "0.2.19", default-features = false, optional = true }
 serde = { version = "1.0.229", default-features = false, features = ["alloc", "derive"], optional = true }
 serde_json = { version = "1.0.154", default-features = false, features = ["alloc", "arbitrary_precision"], optional = true }
-solana_kit_client = { workspace = true, optional = true }
+solana_kit_client = { workspace = true, features = ["arbitrary-precision"], optional = true }
 solana_kit_core.workspace = true
 
 [dev-dependencies]

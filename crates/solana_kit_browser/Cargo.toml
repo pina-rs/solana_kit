@@ -11,7 +11,8 @@ rust-version.workspace = true
 description = "Owned browser Fetch and WebSocket transports for off-chain Solana applications"
 
 [features]
-default = []
+default = ["arbitrary-precision"]
+arbitrary-precision = ["solana_kit_client/arbitrary-precision"]
 keys = ["dep:solana_kit_core"]
 wallet = ["dep:solana_kit_core", "dep:solana_kit_wallet", "dep:solana_kit_signers"]
 

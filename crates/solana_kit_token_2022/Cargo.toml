@@ -10,7 +10,7 @@ rust-version.workspace = true
 description = "Source-grounded Token-2022 codecs and explicit off-chain instruction clients"
 
 [dependencies]
-solana_kit_client = { workspace = true, optional = true }
+solana_kit_client = { workspace = true, features = ["arbitrary-precision"], optional = true }
 solana_kit_core.workspace = true
 
 [features]

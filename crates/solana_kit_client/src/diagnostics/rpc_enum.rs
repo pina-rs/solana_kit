@@ -1,7 +1,7 @@
 //! Source-equivalent ordered enum mapping with an explicit typed context callback.
-use super::context_wire::from_json;
+use super::context_wire::{RawObject, from_json};
 use crate::Error;
-use serde_json::{Value, value::RawValue};
+use serde_json::value::RawValue;
 use solana_kit_core::errors::{Context, ContextError, ContextValue, Diagnostic, ErrorCode};
 use std::{error::Error as StdError, fmt};
 
@@ -45,7 +45,8 @@ pub fn rpc_enum_error(
     callback: impl FnOnce(ErrorCode, &str, Option<ContextValue>) -> Result<Context, ContextError>,
 ) -> Result<Diagnostic, Error> {
     let raw = serde_json::from_str::<Box<RawValue>>(json)?;
-    let (name, value) = enum_parts(json)?;
+    crate::validate::syntax(&raw)?;
+    let (name, value) = enum_parts(&raw)?;
     let offset = config
         .names
         .iter()
@@ -70,20 +71,26 @@ pub fn rpc_enum_error(
     Ok(Diagnostic::new(code, context).with_source(RpcEnumError { raw }))
 }
 
-pub(super) fn enum_parts(json: &str) -> Result<(String, Option<Value>), Error> {
-    match serde_json::from_str(json)? {
-        Value::String(name) => Ok((name, None)),
+fn enum_parts(raw: &RawValue) -> Result<(String, Option<&RawValue>), Error> {
+    let json = raw.get();
 
-        Value::Object(values) if values.len() == 1 => {
+    match json.as_bytes()[0] {
+        b'"' => Ok((serde_json::from_str(json)?, None)),
+        b'{' => {
+            let values: RawObject<'_> = serde_json::from_str(json)?;
+
+            if values.len() != 1 {
+                return Err(Error::Envelope);
+            }
+
             let (name, value) = values.into_iter().next().expect("one validated variant");
             // The source reads its nullable payload as `null`; an explicit JSON
             // null is therefore absent for the callback, not a null fact.
-            Ok((name, (!value.is_null()).then_some(value)))
+            Ok((name, (value.get() != "null").then_some(value)))
         }
 
-        Value::Object(_) => Err(Error::Envelope),
-        value => Ok((
-            from_json(value, 0)
+        _ => Ok((
+            from_json(raw, 0)
                 .map_err(Error::DiagnosticContext)?
                 .to_string(),
             None,
@@ -95,23 +102,25 @@ pub(super) fn unknown_context(
     json: &str,
     context: &mut Context,
 ) -> Result<ErrorCode, ContextError> {
-    let (mut name, mut value) = enum_parts(json).map_err(|_| ContextError::Encoding)?;
+    let raw = serde_json::from_str::<&RawValue>(json).map_err(|_| ContextError::Encoding)?;
+    crate::validate::syntax(raw).map_err(|_| ContextError::Encoding)?;
+    let (mut name, mut value) = enum_parts(raw).map_err(|_| ContextError::Encoding)?;
     let mut code = ErrorCode::TRANSACTION_ERROR_UNKNOWN;
     let mut key = "transactionErrorContext";
 
     if name == "InstructionError" {
-        let (index, instruction): (u8, Box<RawValue>) =
-            serde_json::from_value(value.take().ok_or(ContextError::Encoding)?)
+        let (index, instruction): (u8, &RawValue) =
+            serde_json::from_str(value.take().ok_or(ContextError::Encoding)?.get())
                 .map_err(|_| ContextError::Encoding)?;
         context.insert("index", ContextValue::Unsigned(index.into()))?;
-        (name, value) = enum_parts(instruction.get()).map_err(|_| ContextError::Encoding)?;
+        (name, value) = enum_parts(instruction).map_err(|_| ContextError::Encoding)?;
         code = ErrorCode::INSTRUCTION_ERROR_UNKNOWN;
         key = "instructionErrorContext";
     }
 
     context.insert("errorName", ContextValue::Text(name))?;
 
-    if let Some(value) = value.filter(|value| !value.is_null()) {
+    if let Some(value) = value {
         context.insert(key, from_json(value, 0)?)?;
     }
 

@@ -120,6 +120,33 @@ fn source_context_encoding_handles_nested_values_and_strict_corruption() {
 }
 
 #[test]
+fn diagnostic_objects_keep_full_width_integers() {
+    use solana_kit_client::diagnostics::{decode_context, encode_context};
+    use solana_kit_core::errors::{Context, ContextValue};
+
+    let value: std::collections::BTreeMap<_, _> =
+        [("total".into(), ContextValue::Integer(i128::MAX))].into();
+    let mut context = Context::default();
+    context
+        .insert("nested", ContextValue::Object(value))
+        .unwrap();
+    assert_eq!(
+        decode_context(&encode_context(&context).unwrap()),
+        Ok(context)
+    );
+
+    let diagnostic = json_rpc_error(&format!(
+        r#"{{"code":-90000,"message":"future","data":{{"total":{}}}}}"#,
+        i128::MIN
+    ))
+    .unwrap();
+    assert_eq!(
+        diagnostic.context().get("total"),
+        Some(&ContextValue::Integer(i128::MIN))
+    );
+}
+
+#[test]
 fn independent_dart_execution_oracles_cover_every_pinned_variant() {
     let fixture = include_str!("shared_errors/execution.tsv");
 

@@ -13,7 +13,7 @@ description = "Caller-owned WASI Preview2 transports for off-chain Solana client
 websocket = ["dep:rustls", "dep:tungstenite"]
 
 [dependencies]
-solana_kit_client.workspace = true
+solana_kit_client = { workspace = true, features = ["arbitrary-precision"] }
 
 [target.'cfg(all(target_os = "wasi", target_env = "p2"))'.dependencies]
 wasip2 = "=1.0.4"

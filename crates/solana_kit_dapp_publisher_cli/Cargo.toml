@@ -27,7 +27,7 @@ base64 = "0.22.1"
 getrandom = "0.3"
 http = "1.5.0"
 serde_json = "1.0"
-solana_kit_client = { workspace = true }
+solana_kit_client = { workspace = true, features = ["arbitrary-precision"] }
 solana_kit_core = { workspace = true, features = ["crypto", "text-codecs"] }
 solana_kit_dapp_publisher = { workspace = true, features = ["cli", "portal", "workflow", "crypto"] }
 time = { version = "=0.3.44", features = ["formatting"] }

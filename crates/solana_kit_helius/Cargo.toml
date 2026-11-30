@@ -23,7 +23,7 @@ http = { version = "1.5.0", default-features = false, features = ["std"], option
 percent-encoding = { version = "2.3.2", default-features = false, features = ["alloc"], optional = true }
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = { version = "1.0.154", features = ["arbitrary_precision", "raw_value"] }
-solana_kit_client.workspace = true
+solana_kit_client = { workspace = true, features = ["arbitrary-precision"] }
 solana_kit_compute_budget.workspace = true
 solana_kit_core.workspace = true
 solana_kit_stake.workspace = true

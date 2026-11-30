@@ -1,5 +1,7 @@
 //! Pinned context URI/base64 representation at the optional JSON boundary.
 use base64::{Engine, engine::general_purpose::STANDARD};
+use serde::{Serialize, Serializer};
+use serde_json::value::RawValue;
 use solana_kit_core::errors::{Context, ContextError, ContextValue};
 use std::collections::BTreeMap;
 const MAX_QUERY: usize = 16384;
@@ -57,7 +59,9 @@ fn encode_value(value: &ContextValue) -> Result<String, ContextError> {
             let parts: Result<Vec<_>, _> = values.iter().map(encode_value).collect();
             Ok(percent(&parts?.join(",")))
         }
-        ContextValue::Object(_) => Ok(percent(&to_json(value)?.to_string())),
+        ContextValue::Object(_) => serde_json::to_string(&JsonContext(value))
+            .map(|json| percent(&json))
+            .map_err(|_| ContextError::Encoding),
         _ => Ok(percent(&value.to_string())),
     }
 }
@@ -81,67 +85,63 @@ fn decode_value(value: &str) -> Result<ContextValue, ContextError> {
     }
 
     if (value.starts_with('{') || value.starts_with('['))
-        && let Ok(json) = serde_json::from_str::<serde_json::Value>(value)
+        && let Ok(raw) = serde_json::from_str::<&RawValue>(value)
+        && crate::validate::syntax(raw).is_ok()
     {
-        return from_json(json, 0);
+        return from_json(raw, 0);
     }
 
     Ok(ContextValue::Text(value.into()))
 }
-fn to_json(value: &ContextValue) -> Result<serde_json::Value, ContextError> {
-    use serde_json::Value;
-    Ok(match value {
-        ContextValue::Null => Value::Null,
-        ContextValue::Boolean(value) => Value::Bool(*value),
-        ContextValue::Integer(value) => {
-            serde_json::from_str(&value.to_string()).map_err(|_| ContextError::Number)?
-        }
-        ContextValue::Unsigned(value) => {
-            serde_json::from_str(&value.to_string()).map_err(|_| ContextError::Number)?
-        }
-        ContextValue::Text(value) => Value::String(value.clone()),
-        ContextValue::List(values) => {
-            Value::Array(values.iter().map(to_json).collect::<Result<_, _>>()?)
-        }
-        ContextValue::Object(values) => Value::Object(
-            values
-                .iter()
-                .map(|(key, value)| Ok((key.clone(), to_json(value)?)))
-                .collect::<Result<_, ContextError>>()?,
-        ),
-    })
-}
-pub(super) fn from_json(
-    value: serde_json::Value,
-    depth: usize,
-) -> Result<ContextValue, ContextError> {
-    use serde_json::Value;
+struct JsonContext<'a>(&'a ContextValue);
 
+impl Serialize for JsonContext<'_> {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        match self.0 {
+            ContextValue::Null => serializer.serialize_unit(),
+            ContextValue::Boolean(value) => serializer.serialize_bool(*value),
+            ContextValue::Integer(value) => serializer.serialize_i128(*value),
+            ContextValue::Unsigned(value) => serializer.serialize_u128(*value),
+            ContextValue::Text(value) => serializer.serialize_str(value),
+            ContextValue::List(values) => serializer.collect_seq(values.iter().map(JsonContext)),
+            ContextValue::Object(values) => {
+                serializer.collect_map(values.iter().map(|(key, value)| (key, JsonContext(value))))
+            }
+        }
+    }
+}
+
+pub(super) type RawObject<'a> = BTreeMap<String, &'a RawValue>;
+
+pub(super) fn from_json(raw: &RawValue, depth: usize) -> Result<ContextValue, ContextError> {
     if depth > MAX_DEPTH {
         return Err(ContextError::Limit);
     }
-    Ok(match value {
-        Value::Null => ContextValue::Null,
-        Value::Bool(value) => ContextValue::Boolean(value),
-        Value::Number(value) => ContextValue::Integer(
-            value
-                .to_string()
-                .parse()
-                .map_err(|_| ContextError::Number)?,
-        ),
-        Value::String(value) => ContextValue::Text(value),
-        Value::Array(values) => ContextValue::List(
-            values
-                .into_iter()
-                .map(|value| from_json(value, depth + 1))
-                .collect::<Result<_, _>>()?,
-        ),
-        Value::Object(values) => ContextValue::Object(
-            values
-                .into_iter()
-                .map(|(key, value)| Ok((key, from_json(value, depth + 1)?)))
-                .collect::<Result<BTreeMap<_, _>, ContextError>>()?,
-        ),
+    let text = raw.get();
+    let encoding = |_| ContextError::Encoding;
+
+    Ok(match text {
+        "null" => ContextValue::Null,
+        "true" => ContextValue::Boolean(true),
+        "false" => ContextValue::Boolean(false),
+        _ => match text.as_bytes()[0] {
+            b'"' => ContextValue::Text(serde_json::from_str(text).map_err(encoding)?),
+            b'[' => ContextValue::List(
+                serde_json::from_str::<Vec<&RawValue>>(text)
+                    .map_err(encoding)?
+                    .into_iter()
+                    .map(|value| from_json(value, depth + 1))
+                    .collect::<Result<_, _>>()?,
+            ),
+            b'{' => ContextValue::Object(
+                serde_json::from_str::<RawObject<'_>>(text)
+                    .map_err(encoding)?
+                    .into_iter()
+                    .map(|(key, value)| Ok((key, from_json(value, depth + 1)?)))
+                    .collect::<Result<_, ContextError>>()?,
+            ),
+            _ => ContextValue::Integer(text.parse().map_err(|_| ContextError::Number)?),
+        },
     })
 }
 fn percent(text: &str) -> String {

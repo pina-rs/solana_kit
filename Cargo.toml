@@ -70,7 +70,8 @@ rust-version = "1.89"
 solana_kit_account_compression = { version = "0.1.3", path = "crates/solana_kit_account_compression" }
 solana_kit_associated_token_account = { version = "0.2.1", path = "crates/solana_kit_associated_token_account" }
 solana_kit_browser = { version = "0.2.1", path = "crates/solana_kit_browser" }
-solana_kit_client = { version = "0.2.1", path = "crates/solana_kit_client" }
+# Native and browser forward the client's precision feature through their own defaults.
+solana_kit_client = { version = "0.2.1", path = "crates/solana_kit_client", default-features = false }
 solana_kit_compute_budget = { version = "0.2.1", path = "crates/solana_kit_compute_budget" }
 solana_kit_core = { version = "0.2.1", path = "crates/solana_kit_core", default-features = false }
 solana_kit_dapp_publisher = { version = "0.1.3", path = "crates/solana_kit_dapp_publisher", default-features = false }
