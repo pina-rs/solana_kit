@@ -11,6 +11,7 @@ ed25519
 ed25519-dalek
 fiat-crypto
 generic-array
+hybrid-array
 libc
 proc-macro2
 quote

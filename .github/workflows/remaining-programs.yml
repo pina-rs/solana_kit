@@ -608,7 +608,7 @@ jobs:
             check_tree "$RUNNER_TEMP/helius-tree.txt"
 
             if [ "$HELIUS_SIGNING" = true ]; then
-              grep -F 'ed25519-dalek v2.2.0' "$RUNNER_TEMP/helius-tree.txt"
+              grep -Fx 'ed25519-dalek v3.0.0' "$RUNNER_TEMP/helius-tree.txt"
             fi
 
             cp "$RUNNER_TEMP/helius-tree.txt" "$RUNNER_TEMP/helius-injected-tree.txt"
