@@ -8,7 +8,7 @@ use p256::{
         Signature, SigningKey, VerifyingKey,
         signature::{Signer, Verifier},
     },
-    elliptic_curve::sec1::ToEncodedPoint,
+    elliptic_curve::sec1::ToSec1Point,
 };
 use sha2::Sha256;
 use zeroize::Zeroizing;
@@ -34,7 +34,7 @@ impl PublicPoint {
     /// Exports the canonical uncompressed point.
     pub fn to_bytes(&self) -> [u8; 65] {
         let mut output = [0; 65];
-        output.copy_from_slice(self.0.to_encoded_point(false).as_bytes());
+        output.copy_from_slice(self.0.to_sec1_point(false).as_bytes());
         output
     }
 

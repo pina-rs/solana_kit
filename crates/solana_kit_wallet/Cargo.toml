@@ -15,6 +15,7 @@ default = []
 mwa = [
   "dep:aes",
   "dep:aes-gcm",
+  "dep:crypto-bigint",
   "dep:ghash",
   "dep:hkdf",
   "dep:iri-string",
@@ -31,10 +32,12 @@ mwa = [
 aes = { version = "0.8.4", default-features = false, features = ["zeroize"], optional = true }
 aes-gcm = { version = "0.10.3", default-features = false, features = ["aes", "alloc", "zeroize"], optional = true }
 base64 = { version = "0.22.1", default-features = false, features = ["alloc"] }
+# Enforce the RUSTSEC-2026-0387 fix even when consumers reuse an existing lockfile.
+crypto-bigint = { version = "0.7.6", default-features = false, optional = true }
 ghash = { version = "0.5.1", default-features = false, features = ["zeroize"], optional = true }
 hkdf = { version = "0.12.4", default-features = false, optional = true }
 iri-string = { version = "0.7.10", default-features = false, optional = true }
-p256 = { version = "0.13.2", default-features = false, features = ["ecdh", "ecdsa"], optional = true }
+p256 = { version = "0.14.0", default-features = false, features = ["ecdh", "ecdsa"], optional = true }
 polyval = { version = "0.6.2", default-features = false, features = ["zeroize"], optional = true }
 serde = { version = "1.0.228", default-features = false, features = ["alloc", "derive"], optional = true }
 serde_json = { version = "1.0.145", default-features = false, features = ["alloc"], optional = true }
