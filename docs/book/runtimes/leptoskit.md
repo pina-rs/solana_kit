@@ -33,21 +33,22 @@ Enable `guest` only in the interpreted guest, never in a browser bundle. A brows
 
 ## Add the crate
 
-The crate depends on the published LeptosKit 0.3.0 release from crates.io. Your app must use the same `=0.3.0` release, so that both sides agree on one bridge ABI.
+For the released adapter 0.2.1, use the published LeptosKit 0.3.0 crates shown below. For current adapter development, use the dependency sources documented in the [LeptosKit workspace](https://github.com/leptoskit/leptoskit). The application and adapter must agree on the Cargo source of any SDK and framework types they exchange.
 
 ```toml
 # guest/Cargo.toml
 [dependencies]
-solana_kit_client = { git = "https://github.com/pina-rs/solana_kit" }
-solana_kit_leptoskit = { git = "https://github.com/leptoskit/leptoskit", features = ["guest"] }
+solana_kit_client = "=0.2.1"
+solana_kit_core = "=0.2.1"
+solana_kit_leptoskit = { version = "=0.2.1", features = ["guest"] }
 leptoskit_bridge = { version = "=0.3.0", features = ["guest"] }
 ```
 
 ```toml
 # host/Cargo.toml
 [dependencies]
-solana_kit_native = { git = "https://github.com/pina-rs/solana_kit" }
-solana_kit_leptoskit = { git = "https://github.com/leptoskit/leptoskit", features = ["host"] }
+solana_kit_native = "=0.2.1"
+solana_kit_leptoskit = { version = "=0.2.1", features = ["host"] }
 leptoskit_wasm = { version = "=0.3.0" }
 ```
 
