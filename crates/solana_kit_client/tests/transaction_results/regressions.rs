@@ -198,6 +198,11 @@ fn check_numeric_scalars(template: &str, field: &str) {
         ("1.25", "1.25"),
         ("1e400", "1e+400"),
         ("-1e-400", "-1e-400"),
+        ("18446744073709551616000", "18446744073709551616000"),
+        (
+            "1.234567890123456789012345678900E+00400",
+            "1.234567890123456789012345678900e+00400",
+        ),
     ] {
         check_numeric_scalar(template, field, token, expected);
     }
@@ -223,15 +228,21 @@ fn check_numeric_scalar(template: &str, field: &str, token: &str, expected: &str
         panic!("missing balances")
     };
 
-    assert_eq!(
-        balances[0]
-            .ui_token_amount
-            .ui_amount
-            .as_ref()
-            .unwrap()
-            .to_string(),
-        expected
-    );
+    let number = balances[0].ui_token_amount.ui_amount.as_ref().unwrap();
+
+    #[cfg(feature = "arbitrary-precision")]
+    {
+        let number: &serde_json::Number = number;
+        assert_eq!(number.to_string(), expected);
+        assert_eq!(serde_json::to_string(number).unwrap(), expected);
+    }
+
+    #[cfg(not(feature = "arbitrary-precision"))]
+    {
+        let _ = expected;
+        assert_eq!(number.as_str(), token);
+        assert_eq!(serde_json::to_string(number).unwrap(), token);
+    }
 }
 
 fn check_invalid_numbers(template: &str) {

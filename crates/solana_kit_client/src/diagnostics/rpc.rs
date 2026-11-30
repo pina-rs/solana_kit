@@ -1,6 +1,10 @@
 //! JSON-RPC context projection at the existing strict client boundary.
-use super::{context_wire::from_json, transaction_error};
+use super::{
+    context_wire::{RawObject, from_json},
+    transaction_error,
+};
 use crate::{Error, Presence, RemoteError};
+use serde_json::value::RawValue;
 use solana_kit_core::errors::{Context, ContextValue, Diagnostic, ErrorCode};
 
 const PREFLIGHT_KEYS: &[&str] = &[
@@ -48,8 +52,8 @@ impl RemoteError {
                 .insert("__serverMessage", ContextValue::Text(self.message.clone()))
                 .map_err(Error::DiagnosticContext)?;
         } else if let Presence::Present(data) = &self.data {
-            let value: serde_json::Value = serde_json::from_str(data.get())?;
-            project_data(value, code, &mut context, &mut cause)?;
+            crate::validate::syntax(data)?;
+            project_data(data, code, &mut context, &mut cause)?;
         }
 
         if code == ErrorCode::JSON_RPC_SERVER_ERROR_SEND_TRANSACTION_PREFLIGHT_FAILURE {
@@ -78,21 +82,22 @@ fn add_preflight_defaults(context: &mut Context) -> Result<(), Error> {
 
 /// RPC data is normally opaque; preflight alone extracts `err` as an execution cause.
 fn project_data(
-    value: serde_json::Value,
+    raw: &RawValue,
     code: ErrorCode,
     context: &mut Context,
     cause: &mut Option<Diagnostic>,
 ) -> Result<(), Error> {
     let preflight = code == ErrorCode::JSON_RPC_SERVER_ERROR_SEND_TRANSACTION_PREFLIGHT_FAILURE;
-    let serde_json::Value::Object(values) = value else {
-        if preflight && !value.is_null() {
-            return Err(Error::Envelope);
-        }
 
-        return Ok(());
-    };
+    if !raw.get().starts_with('{') {
+        return if preflight && raw.get() != "null" {
+            Err(Error::Envelope)
+        } else {
+            Ok(())
+        };
+    }
 
-    for (key, value) in values {
+    for (key, value) in serde_json::from_str::<RawObject<'_>>(raw.get())? {
         if preflight && key == "err" {
             *cause = execution_cause(value)?;
             continue;
@@ -106,10 +111,10 @@ fn project_data(
     Ok(())
 }
 
-fn execution_cause(value: serde_json::Value) -> Result<Option<Diagnostic>, Error> {
-    if value.is_null() {
+fn execution_cause(raw: &RawValue) -> Result<Option<Diagnostic>, Error> {
+    if raw.get() == "null" {
         return Ok(None);
     }
 
-    transaction_error(&value.to_string()).map(Some)
+    transaction_error(raw.get()).map(Some)
 }

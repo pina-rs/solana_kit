@@ -85,6 +85,32 @@ fn malformed_opaque_numbers_and_json_remain_invalid() {
 }
 
 #[test]
+fn raw_validation_keeps_unicode_and_parser_recursion_guards() {
+    const PARSER_CONTAINER_LIMIT: usize = 127;
+    const ENVELOPE_CONTAINERS: usize = 2;
+
+    for invalid in [r#"{"unknown":"\ud800"}"#, r#"{"\ud800":1}"#] {
+        assert!(matches!(
+            call(remote(invalid), Limits::default()),
+            Err(Error::Json(_))
+        ));
+    }
+
+    let limits = Limits {
+        depth: PARSER_CONTAINER_LIMIT + 1,
+        ..Limits::default()
+    };
+    let with_arrays = |arrays| {
+        let data = format!("{}1e400{}", "[".repeat(arrays), "]".repeat(arrays));
+        call(remote(&data), limits)
+    };
+    let max_arrays = PARSER_CONTAINER_LIMIT - ENVELOPE_CONTAINERS;
+
+    assert!(matches!(with_arrays(max_arrays), Err(Error::Remote(_))));
+    assert!(matches!(with_arrays(max_arrays + 1), Err(Error::Json(_))));
+}
+
+#[test]
 fn arbitrary_precision_does_not_coerce_typed_integers_or_remote_codes() {
     for number in [
         "1e400",

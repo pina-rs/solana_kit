@@ -6,6 +6,7 @@ use crate::{
 };
 use base64::{Engine, engine::general_purpose::STANDARD};
 use serde::{Deserialize, Deserializer};
+use serde_json::value::RawValue;
 use solana_kit_core::Address;
 
 /// Reward category reported by the node.
@@ -53,14 +54,41 @@ pub struct TokenAmount {
     pub decimals: u8,
     /// Node-supplied approximate display number retained without f64 conversion.
     #[serde(deserialize_with = "required_nullable_number")]
-    pub ui_amount: Option<serde_json::Number>,
+    pub ui_amount: Option<UiAmountNumber>,
     /// Exact display spelling supplied by the node.
     pub ui_amount_string: String,
 }
+
+/// Exact JSON display number with the default `arbitrary-precision` feature.
+#[cfg(feature = "arbitrary-precision")]
+pub type UiAmountNumber = serde_json::Number;
+
+/// Validated JSON display number retained verbatim with default features disabled.
+#[cfg(not(feature = "arbitrary-precision"))]
+#[derive(Debug, Clone, serde::Serialize)]
+#[serde(transparent)]
+pub struct UiAmountNumber(Box<RawValue>);
+
+#[cfg(not(feature = "arbitrary-precision"))]
+impl UiAmountNumber {
+    /// Returns the original JSON number token, including any exponent or trailing zeros.
+    #[must_use]
+    pub fn as_str(&self) -> &str {
+        self.0.get()
+    }
+}
+
+#[cfg(not(feature = "arbitrary-precision"))]
+impl std::fmt::Display for UiAmountNumber {
+    fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        formatter.write_str(self.as_str())
+    }
+}
+
 pub(crate) fn required_nullable_number<'de, D: Deserializer<'de>>(
     d: D,
-) -> Result<Option<serde_json::Number>, D::Error> {
-    let raw = Box::<serde_json::value::RawValue>::deserialize(d)?;
+) -> Result<Option<UiAmountNumber>, D::Error> {
+    let raw = Box::<RawValue>::deserialize(d)?;
     let text = raw.get();
 
     if text == "null" {
@@ -75,7 +103,15 @@ pub(crate) fn required_nullable_number<'de, D: Deserializer<'de>>(
         ));
     }
 
-    serde_json::from_str(text).map_err(serde::de::Error::custom)
+    #[cfg(feature = "arbitrary-precision")]
+    {
+        serde_json::from_str(text).map_err(serde::de::Error::custom)
+    }
+
+    #[cfg(not(feature = "arbitrary-precision"))]
+    {
+        Ok(Some(UiAmountNumber(raw)))
+    }
 }
 fn amount<'de, D: Deserializer<'de>>(d: D) -> Result<String, D::Error> {
     let text = String::deserialize(d)?;

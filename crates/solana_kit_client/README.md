@@ -11,6 +11,14 @@ not for Solana on-chain programs; use Pina or official Solana program libraries.
 It uses std and owned Kit values without a runtime, network, JavaScript or ambient
 randomness dependency. Native and local futures share one Client protocol owner.
 
+The default `arbitrary-precision` feature exposes transaction metadata's
+`TokenAmount::ui_amount` as `Option<serde_json::Number>`. To leave
+`serde_json/arbitrary_precision` out of a dependency graph, set
+`default-features = false` on each dependency on `solana_kit_client`,
+`solana_kit_native`, and `solana_kit_browser`. Keep any needed features such as
+`mwa` and `wallet` enabled explicitly. In this mode, `UiAmountNumber::as_str()`
+returns the original JSON number token and JSON serialization writes it verbatim.
+
 The optional `resource-estimation` feature adds `resources` for version-aware
 resource limits. It simulates an unsigned draft with maximum applicable budgets,
 preserves nonce lifetimes, and replaces provisional limits while retaining explicit
