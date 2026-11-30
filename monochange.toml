@@ -84,7 +84,6 @@ packages = [
   "solana_kit_native",
   "solana_kit_signers",
   "solana_kit_browser",
-  "solana_kit_leptoskit",
   "solana_kit_wasi",
   "codama_renderers_rust_solana_kit",
 ]
@@ -137,12 +136,6 @@ publish = { enabled = true }
 versioned_files = [
   { path = "Cargo.toml", type = "cargo", fields = ["workspace.dependencies.solana_kit_browser"] },
 ]
-
-[package.solana_kit_leptoskit]
-path = "crates/solana_kit_leptoskit"
-type = "cargo"
-changelog = false
-publish = { enabled = true }
 
 [package.solana_kit_wasi]
 path = "crates/solana_kit_wasi"

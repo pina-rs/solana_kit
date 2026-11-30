@@ -58,6 +58,16 @@ jobs:
         run: |
           set -euo pipefail
           manifest=sdk/verification/leptoskit-app-journey/runtime/Cargo.toml
+          adapter_manifest="$(cargo +1.99.1 metadata --locked --manifest-path "$manifest" \
+            --format-version 1 | jq -er '
+              [.packages[] | select(.name == "solana_kit_leptoskit" and
+                .version == "0.2.1" and
+                .source == "registry+https://github.com/rust-lang/crates.io-index") |
+                .manifest_path] |
+              if length == 1 then .[0] else error("expected one released adapter") end
+            ')"
+          diff -r "$(dirname "$adapter_manifest")/android" \
+            "$(dirname "$manifest")/android-support/android"
           cargo +1.99.1 test --locked --manifest-path "$manifest" --all-targets
           cargo +1.99.1 clippy --locked --manifest-path "$manifest" \
             --all-targets --features generated-wallet-tests -- -D warnings
@@ -106,6 +116,12 @@ jobs:
               length > 0 and
               all(.source == "registry+https://github.com/rust-lang/crates.io-index" and
                 .version == "0.3.0")
+            ' "$RUNNER_TEMP/$fixture-consumer-metadata.json"
+            jq -e '
+              [.packages[] | select(.name == "solana_kit_leptoskit")] |
+              length == 1 and
+              all(.source == "registry+https://github.com/rust-lang/crates.io-index" and
+                .version == "0.2.1")
             ' "$RUNNER_TEMP/$fixture-consumer-metadata.json"
           done
 

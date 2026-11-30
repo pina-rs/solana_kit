@@ -6,7 +6,7 @@ import android.content.ContextWrapper
 
 private const val MAX_CONTEXT_LAYERS = 16
 
-/** A plugin never promotes an application Context into an Activity capability. */
+/** An Android wallet platform never promotes an application Context into an Activity capability. */
 internal fun foregroundActivity(context: Context): Activity? {
     var current = context
 

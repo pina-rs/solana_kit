@@ -15,7 +15,6 @@ members = [
   "crates/solana_kit_dapp_publisher_cli",
   "crates/solana_kit_helius",
   "crates/solana_kit_jupiter",
-  "crates/solana_kit_leptoskit",
   "crates/solana_kit_loader",
   "crates/solana_kit_memo",
   "crates/solana_kit_mpl_bubblegum",

@@ -849,10 +849,11 @@ dependencies = [
 [[package]]
 name = "solana_kit_client"
 version = "0.2.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8a6937162e21f608ada94b5b1d638790d43b550465d4db9dfd4c5250637c007f"
 dependencies = [
  "base64",
  "bs58",
- "futures-core",
  "serde",
  "serde_json",
  "solana_kit_core",
@@ -861,6 +862,8 @@ dependencies = [
 [[package]]
 name = "solana_kit_core"
 version = "0.2.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "cd0bdde366a363303a0599bc2400541f6cfbaf9123596c444c7ff62b443b0010"
 dependencies = [
  "bs58",
 ]
@@ -868,6 +871,8 @@ dependencies = [
 [[package]]
 name = "solana_kit_leptoskit"
 version = "0.2.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8b4529f97eab981029e3f8ce174d058ce1a16a6c05159d9b08f07ea8d2a0d51a"
 dependencies = [
  "leptoskit_bridge",
  "leptoskit_native",
@@ -909,6 +914,8 @@ dependencies = [
 [[package]]
 name = "solana_kit_native"
 version = "0.2.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "81cda9b3c647afb6dbffed758cd8be45587e8071469f9467ef4360f4d7e1a886"
 dependencies = [
  "bytes",
  "futures-util",

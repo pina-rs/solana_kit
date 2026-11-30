@@ -106,9 +106,9 @@ installs the SDK wallet service. The generator accepts Android sources only
 from the selected runtime and its native-support dependencies, so the runtime
 declares the existing `dev.solanakit.wallet.MwaPlatform` dispatcher and the
 `solana-wallet` view-intent query, and an empty support package republishes the
-exact SDK Kotlin host sources. A unit test fails if those sources differ from
-`crates/solana_kit_leptoskit/android`. The original `prepare-wallet` path keeps
-its direct SDK plugin packaging and was not changed.
+exact released Kotlin host sources. The generated-wallet workflow compares the
+copies against the `solana_kit_leptoskit` 0.2.1 crate. The `prepare-wallet`
+path takes the plugin directly from that crate.
 
 The generated manifest therefore contains the required package-visibility
 query, and the generated registrant constructs the real platform dispatcher.

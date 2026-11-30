@@ -28,7 +28,7 @@ guest_target = "wasm32-unknown-unknown"
 guest_engine = "wasmi"
 guest_engine_major = 2
 crates = ["solana_kit_leptoskit"]
-role = "runtime dependency"
+role = "released adapter and runtime verification"
 
 [surfpool]
 inspected_on = "2026-10-28"

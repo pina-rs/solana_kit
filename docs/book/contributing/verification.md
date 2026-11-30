@@ -34,6 +34,8 @@ Most of these are private, unpublished harnesses. Several are excluded from the 
 
 The `*-independent` crates hold fixtures written without the SDK's own codecs, so an encoder cannot confirm its own output. The `*-consumer` crates use the SDK from outside the workspace, the way a downstream project would.
 
+`bash verification/android-wallet/check.sh` compiles the standalone Kotlin against Android SDK 36 and checks URI validation, lifecycle and entropy on the JVM. The `android-wallet` workflow also checks the Cargo package contents. The SDK's LeptosKit HTTP and generated-wallet fixtures use adapter version 0.2.1 from crates.io.
+
 `surfpool-native` is special. It needs a verified Surfpool 1.7.0 executable and a sandbox profile, and no CI workflow runs it. See [Surfpool](../services/surfpool.md).
 
 ## Receipts

@@ -1,6 +1,7 @@
 # Generated wallet application source
 
-This fixture adapts a real public LeptosKit generator workspace. The Rust preparer
+This compatibility fixture adapts a real LeptosKit 0.3.0 generator workspace
+using registry-published Solana Kit dependencies. The Rust preparer
 changes the generated app's source and ordinary Cargo dependencies; it retains the generated
 macOS, Android and iOS hosts, ABI entry points, service scheduler and registrants.
 It does not supply a handwritten host mislabeled as generated.
@@ -23,7 +24,7 @@ a bounded application queue, not consumed by a second Events receiver.
 The selected runtime is `solana-wallet`. It installs Rust
 `wallet_service::from_app_dirs` and Android `dev.solanakit.wallet.MwaPlatform`.
 Their actual bridge names are distinct: `solana-wallet-session` and
-`solana-wallet-platform`. The SDK and generated application select the published
+`solana-wallet-platform`. The released adapter 0.2.1 and generated app select the
 LeptosKit 0.3.0 release, which supports hybrid registration and Android
 action/scheme visibility queries. Exact registry dependencies give every
 framework package the same Rust crate identity. Cargo patch and replace tables
@@ -79,8 +80,8 @@ Custom generator names, including hyphenated names, are supported. The preparer 
 It never rewrites the generated native bundle identities, so the public CLI
 remains the only owner of those platform files.
 
-The preparer checks the SDK's framework revision and the actual generated member
-layout before writing any files. It retains target-specific host dependency
+The preparer checks the framework and adapter dependency pins and the actual
+generated member layout before writing any files. It retains target-specific host dependency
 sections and fails on unknown template shapes or existing source overrides.
 Repeated preparation preserves every generated file byte for byte. Source
 preparation does not establish guest compilation or an installed application run.

@@ -1,11 +1,9 @@
-//! Generated manifests use the same published framework release as the SDK adapter.
+//! Generated manifests use the same published framework release as the historical adapter fixture.
 use super::Result;
-use std::{fs, path::Path};
 
-/// The reviewed LeptosKit release. The generator writes the release it was
-/// built from, so the SDK adapter and every generated manifest must agree on it.
+/// The framework release used by the archived generated app.
 pub(super) const VERSION: &str = "=0.3.0";
-const SDK_FRAMEWORK_DECLARATIONS: usize = 5;
+const ADAPTER_VERSION: &str = "=0.2.1";
 const SOURCE_KEYS: [&str; 8] = [
     "git",
     "path",
@@ -17,25 +15,9 @@ const SOURCE_KEYS: [&str; 8] = [
     "workspace",
 ];
 
-pub(super) fn verify_sdk(sdk: &Path) -> Result<()> {
-    let manifest = fs::read_to_string(sdk.join("crates/solana_kit_leptoskit/Cargo.toml"))?;
-    verify_manifest(&manifest)
-}
-
-fn verify_manifest(manifest: &str) -> Result<()> {
-    let manifest: toml::Table = manifest.parse()?;
-    let dependencies = framework_dependencies(&manifest)?;
-
-    if dependencies.len() != SDK_FRAMEWORK_DECLARATIONS || !dependencies.iter().all(same_source) {
-        return Err("SDK framework dependencies must select the verified registry release".into());
-    }
-
-    Ok(())
-}
-
 /// Refuse a generated manifest unless every framework declaration already
 /// selects the reviewed registry release. A different version or source means
-/// the generator checkout and the SDK disagree, so it is reviewed rather than
+/// the generator checkout and the released adapter disagree, so it is reviewed rather than
 /// silently rewritten.
 pub(super) fn verify_generated(contents: &str) -> Result<()> {
     let manifest: toml::Table = contents.parse()?;
@@ -53,7 +35,7 @@ pub(super) fn verify_generated(contents: &str) -> Result<()> {
 
 /// Every framework declaration in a manifest: its own dependency sections,
 /// `[workspace.dependencies]` and each `[target.*]` table.
-fn framework_dependencies(manifest: &toml::Table) -> Result<Vec<&toml::Table>> {
+fn framework_dependencies(manifest: &toml::Table) -> Result<Vec<(&str, &toml::Table)>> {
     let mut selected = Vec::new();
     collect_dependencies(manifest, &mut selected)?;
 
@@ -82,7 +64,7 @@ fn framework_dependencies(manifest: &toml::Table) -> Result<Vec<&toml::Table>> {
 /// must never satisfy a required declaration or hide a different source.
 fn collect_dependencies<'a>(
     manifest: &'a toml::Table,
-    selected: &mut Vec<&'a toml::Table>,
+    selected: &mut Vec<(&'a str, &'a toml::Table)>,
 ) -> Result<()> {
     for section in ["dependencies", "dev-dependencies", "build-dependencies"] {
         let Some(dependencies) = manifest.get(section) else {
@@ -100,11 +82,12 @@ fn collect_dependencies<'a>(
 
             // Select by either name so a framework key cannot alias another crate.
             if is_framework(name) || is_framework(package) {
-                selected.push(
+                selected.push((
+                    package,
                     dependency
                         .as_table()
                         .ok_or("framework requires an explicit registry source")?,
-                );
+                ));
             }
         }
     }
@@ -113,13 +96,18 @@ fn collect_dependencies<'a>(
 }
 
 fn is_framework(package: &str) -> bool {
-    package == "leptoskit" || package.starts_with("leptoskit_")
+    package == "solana_kit_leptoskit" || package == "leptoskit" || package.starts_with("leptoskit_")
 }
 
-fn same_source(dependency: &&toml::Table) -> bool {
+fn same_source((name, dependency): &(&str, &toml::Table)) -> bool {
+    let version = if *name == "solana_kit_leptoskit" {
+        ADAPTER_VERSION
+    } else {
+        VERSION
+    };
     let package = dependency.get("package").map(toml::Value::as_str);
 
-    dependency.get("version").and_then(toml::Value::as_str) == Some(VERSION)
+    dependency.get("version").and_then(toml::Value::as_str) == Some(version)
         && package.is_none_or(|package| package.is_some_and(is_framework))
         && SOURCE_KEYS.iter().all(|key| !dependency.contains_key(*key))
 }
@@ -127,16 +115,6 @@ fn same_source(dependency: &&toml::Table) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn rejects_metadata_masquerading_as_sdk_dependencies() {
-        let manifest = include_str!("../../../crates/solana_kit_leptoskit/Cargo.toml");
-        assert!(verify_manifest(manifest).is_ok());
-        let metadata = manifest
-            .replace("[dependencies]", "[package.metadata.dependencies]")
-            .replace("[dev-dependencies]", "[package.metadata.dev-dependencies]");
-        assert!(verify_manifest(&metadata).is_err());
-    }
 
     #[test]
     fn rejects_patch_tables_with_equivalent_toml_spellings() {
@@ -170,7 +148,7 @@ mod tests {
         let manifest = concat!(
             "[dependencies]\n",
             "leptoskit = { version = \"=0.3.0\", default-features = false, ",
-            "features = [\"guest\"] }\nsolana_kit_leptoskit = { path = \"sdk\" }\n",
+            "features = [\"guest\"] }\nsolana_kit_leptoskit = { version = \"=0.2.1\" }\n",
             "renamed = { package = \"leptoskit_bridge\", version = \"=0.3.0\" }\n",
             "[build-dependencies]\n",
             "leptoskit_build = { version = \"=0.3.0\", default-features = false }\n",
@@ -183,6 +161,8 @@ mod tests {
     #[test]
     fn refuses_other_releases_and_unreviewed_framework_sources() {
         for dependency in [
+            "solana_kit_leptoskit = { version = \"=0.2.1\", path = \"sdk\" }",
+            "solana_kit_leptoskit = { version = \"=0.3.0\" }",
             "leptoskit = { version = \"=0.2.0\", default-features = false }",
             "leptoskit = { version = \"0.3.0\", default-features = false }",
             "leptoskit = \"=0.3.0\"",

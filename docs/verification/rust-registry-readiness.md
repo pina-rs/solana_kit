@@ -54,7 +54,7 @@ and Publisher CLI preparation receipts are separate and unchanged.
 ## The reviewed selection is data, not a readiness stamp
 
 The committed review artifact
-[docs/planning/rust-release-plan.json](../planning/rust-release-plan.json)
+[docs/planning/rust-release-plan.json at the reviewed SDK revision](https://github.com/pina-rs/solana_kit/blob/a46f32dcfccc4f73b6b5d68bdc6f541151c7e047/docs/planning/rust-release-plan.json)
 holds all 35 configured Cargo packages with an explicit decision, version and
 reason. Its scope is the reviewed first-publish set, not whole-SDK acceptance:
 
@@ -84,6 +84,11 @@ publication or carries a non-dev Git dependency, rejects public packages that
 depend on non-public workspace packages, and requires the six batches to
 partition the public set exactly. It binds each input's monochange `kind` and,
 when the config supplies `record_commit`, the readiness `record_commit`.
+
+For a historical release, run the guard from the recorded release revision with
+its matching plan and readiness inputs. Both the 0.2.0 and 0.2.1 records include
+the adapter. The first-publish plan records the 0.2.0 selection and versions.
+For new releases, the SDK selects packages from its current Monochange configuration.
 
 The contract is deliberately narrow:
 

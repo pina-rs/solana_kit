@@ -1,6 +1,6 @@
 # LeptosKit
 
-`solana_kit_leptoskit` connects the SDK to [LeptosKit](https://github.com/leptoskit/leptoskit) apps. A LeptosKit app has two halves: an interpreted WebAssembly guest that holds your UI and logic, and a native host that runs the interpreter on desktop or mobile. The guest has no sockets of its own. It asks the host for named services, and the host performs the real network work with [`solana_kit_native`](native.md). The guest never sees an endpoint, header or key.
+`solana_kit_leptoskit` is maintained in the [LeptosKit workspace](https://github.com/leptoskit/leptoskit) and connects the SDK to LeptosKit apps. A LeptosKit app has two halves: an interpreted WebAssembly guest that holds your UI and logic, and a native host that runs the interpreter on desktop or mobile. The guest has no sockets of its own. It asks the host for named services, and the host performs the real network work with [`solana_kit_native`](native.md). The guest never sees an endpoint, header or key.
 
 ## How the pieces fit
 
@@ -33,21 +33,22 @@ Enable `guest` only in the interpreted guest, never in a browser bundle. A brows
 
 ## Add the crate
 
-The crate depends on the published LeptosKit 0.3.0 release from crates.io. Your app must use the same `=0.3.0` release, so that both sides agree on one bridge ABI.
+For the released adapter 0.2.1, use the published LeptosKit 0.3.0 crates shown below. For current adapter development, use the dependency sources documented in the [LeptosKit workspace](https://github.com/leptoskit/leptoskit). The application and adapter must agree on the Cargo source of any SDK and framework types they exchange.
 
 ```toml
 # guest/Cargo.toml
 [dependencies]
-solana_kit_client = { git = "https://github.com/pina-rs/solana_kit" }
-solana_kit_leptoskit = { git = "https://github.com/pina-rs/solana_kit", features = ["guest"] }
+solana_kit_client = "=0.2.1"
+solana_kit_core = "=0.2.1"
+solana_kit_leptoskit = { version = "=0.2.1", features = ["guest"] }
 leptoskit_bridge = { version = "=0.3.0", features = ["guest"] }
 ```
 
 ```toml
 # host/Cargo.toml
 [dependencies]
-solana_kit_native = { git = "https://github.com/pina-rs/solana_kit" }
-solana_kit_leptoskit = { git = "https://github.com/pina-rs/solana_kit", features = ["host"] }
+solana_kit_native = "=0.2.1"
+solana_kit_leptoskit = { version = "=0.2.1", features = ["host"] }
 leptoskit_wasm = { version = "=0.3.0" }
 ```
 
@@ -55,7 +56,7 @@ Build the guest for `wasm32-unknown-unknown`. Both halves resolve the same publi
 
 ## Guest: make an RPC call
 
-In the guest, `GuestHttp` is an ordinary `Transport`. This example is adapted from `verification/leptoskit-http/guest`:
+In the guest, `GuestHttp` is an ordinary `Transport`. The [SDK registry fixture](https://github.com/pina-rs/solana_kit/tree/main/verification/leptoskit-http) exercises this API with adapter version 0.2.1.
 
 ```rust
 use solana_kit_client::{Client, Error, Limits, methods::Balance};

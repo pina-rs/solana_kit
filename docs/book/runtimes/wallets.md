@@ -139,7 +139,7 @@ wallet.close().await?;
 
 `MwaConfig::approval_timeout` defaults to five minutes. It bounds authorization and signing, including the time the user spends approving. A wallet rejection comes back as a protocol response, not a transport error.
 
-This transport does not launch Android activities. On desktop and iOS no MWA wallet exists, so select a different backend there. An association URI built inside a Wasm guest cannot launch anything by itself.
+For a native Android app, add the [standalone Kotlin platform](https://github.com/pina-rs/solana_kit/blob/main/crates/solana_kit_native/android/README.md) for wallet discovery and Intent launch. On desktop and iOS, select a wallet backend available on that platform.
 
 ### Android from a LeptosKit app
 

@@ -285,12 +285,10 @@ parity wording:
 - `crates/solana_kit_native/src/mwa/mod.rs` implements a caller-owned local
   WebSocket association, HELLO negotiation, encrypted requests, deadlines and
   close, with the wallet sequence fix from `008f7285`.
-- `crates/solana_kit_leptoskit/src/wallet_platform.rs` implements the Android
-  availability/Intent/entropy guest calls.
-- `crates/solana_kit_leptoskit/src/wallet_guest.rs` connects the association,
-  launches the wallet and exposes supported MWA methods.
-- `crates/solana_kit_leptoskit/android/MwaPlatform.kt` performs the foreground
-  Activity handover.
+- The [LeptosKit adapter](../book/runtimes/leptoskit.md) routes guest wallet
+  availability, launch, entropy and session calls.
+- [The standalone Kotlin platform](../../crates/solana_kit_native/android/README.md)
+  handles foreground Activity handover for Android apps.
 - `verification/leptoskit-app-journey/wallet/guest/flow.rs` selects the Android
   mobile wallet path, and `flow/mobile.rs` now ends a cancelled pending request
   on its already-unloaded lease while an explicit idle-panel release still
@@ -532,10 +530,9 @@ tag, publication or binary was committed or uploaded.
 
 The [Rust registry readiness audit](../verification/rust-registry-readiness.md)
 compacts the retained registry/archive evidence and commits the reviewed
-first-publish selection as data
-([docs/planning/rust-release-plan.json](rust-release-plan.json)): 14 public
-crates, one private fixture, 19 deferred crates and the 0.0.0 umbrella
-reservation, with the six publish batches.
+first-publish selection as data. The [SDK release plan](rust-release-plan.json)
+records the fourteen crates in the first release, including the LeptosKit adapter.
+The current SDK release group in `monochange.toml` omits the relocated adapter.
 `cargo xtask rust-release-selection` guards that selection against the
 configured packages, actual Cargo metadata, the committed release record and
 the observed readiness JSON, and reports only `selection-exact` or
