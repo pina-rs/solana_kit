@@ -315,7 +315,6 @@ Authorization and signing use `MwaConfig::approval_timeout`, which defaults to
 five minutes and includes the user's approval time. Capability queries, revocation
 and peer close use the socket operation deadline. Applications can configure both.
 
-This transport does not launch Android activities or grant signing approval.
-Desktop and iOS applications must select their actual available wallet backend;
-Android MWA availability is never inferred from a Wasm target. A generated app
-still needs to compose the native session with its application service factory.
+For an Android app, use the [standalone Kotlin integration](android/README.md)
+for wallet discovery and Intent launch, then connect the Rust session. Desktop
+and iOS apps select a wallet backend available on their platform.

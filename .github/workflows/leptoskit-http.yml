@@ -1,4 +1,4 @@
-name: LeptosKit HTTP guest
+name: Released LeptosKit HTTP guest
 
 on:
   pull_request:
@@ -46,27 +46,16 @@ jobs:
             solana_kit_leptoskit_http_host -- "$component"
 
       - name: Check explicit guest and host source
-        env:
-          RUSTDOCFLAGS: -D warnings
         run: |
-          cargo +1.99.1 test --locked -p solana_kit_leptoskit --all-features
-
           cargo +1.99.1 test --locked --manifest-path verification/leptoskit-http/Cargo.toml \
             --workspace
-
-          cargo +1.99.1 check --locked -p solana_kit_leptoskit --features host
 
           cargo +1.99.1 fmt --all --check
 
           cargo +1.99.1 fmt --manifest-path verification/leptoskit-http/Cargo.toml --all --check
-
-          cargo +1.99.1 clippy --locked -p solana_kit_leptoskit --all-features --all-targets -- -D \
-            warnings
 
           cargo +1.99.1 clippy --locked --manifest-path verification/leptoskit-http/Cargo.toml \
             --workspace --all-targets -- -D warnings
 
           cargo +1.99.1 clippy --locked --manifest-path verification/leptoskit-http/Cargo.toml -p \
             solana_kit_leptoskit_http_guest --target wasm32-unknown-unknown -- -D warnings
-
-          cargo +1.99.1 doc --locked -p solana_kit_leptoskit --all-features --no-deps

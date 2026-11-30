@@ -57,13 +57,13 @@ hand. Run `mdt update` after editing the pins, and `mdt check` before pushing.
 
 <!-- {=upstreamPins|trim} -->
 
-| Upstream repository                                                           | Pin                       | Used by                                                        |
-| ----------------------------------------------------------------------------- | ------------------------- | -------------------------------------------------------------- |
-| [`anza-xyz/kit`](https://github.com/anza-xyz/kit)                             | `v8.5.0`                  | all crates (upstream marker)                                   |
-| [`openbudgetfun/solana_kit`](https://github.com/openbudgetfun/solana_kit)     | `0138bb956d2d`            | all crates (comparison baseline)                               |
-| [`pina-rs/wasm_solana`](https://github.com/pina-rs/wasm_solana)               | `6f43f957a069`            | `solana_kit_browser`, `solana_kit_native` (transport research) |
-| [`leptoskit/leptoskit`](https://github.com/leptoskit/leptoskit)               | `2e575b1e7e81`            | `solana_kit_leptoskit` (runtime dependency)                    |
-| [`solana-foundation/surfpool`](https://github.com/solana-foundation/surfpool) | `v1.7.0` (`9be726da6456`) | `solana_kit_surfpool` (external CLI research target)           |
+| Upstream repository                                                           | Pin                       | Used by                                                            |
+| ----------------------------------------------------------------------------- | ------------------------- | ------------------------------------------------------------------ |
+| [`anza-xyz/kit`](https://github.com/anza-xyz/kit)                             | `v8.5.0`                  | all crates (upstream marker)                                       |
+| [`openbudgetfun/solana_kit`](https://github.com/openbudgetfun/solana_kit)     | `0138bb956d2d`            | all crates (comparison baseline)                                   |
+| [`pina-rs/wasm_solana`](https://github.com/pina-rs/wasm_solana)               | `6f43f957a069`            | `solana_kit_browser`, `solana_kit_native` (transport research)     |
+| [`leptoskit/leptoskit`](https://github.com/leptoskit/leptoskit)               | `2e575b1e7e81`            | `solana_kit_leptoskit` (released adapter and runtime verification) |
+| [`solana-foundation/surfpool`](https://github.com/solana-foundation/surfpool) | `v1.7.0` (`9be726da6456`) | `solana_kit_surfpool` (external CLI research target)               |
 
 <!-- {/upstreamPins} -->
 
@@ -145,7 +145,8 @@ cancellation, and typed subscription frames. The
 execution with both supported compilers and independent public lifecycle controls.
 Trusted-positive WSS remains unverified.
 Its [integration receipt](docs/verification/browser-http-integration.md) records
-actual Chrome journeys. The optional `solana_kit_leptoskit` adapter provides
+actual Chrome journeys. The optional `solana_kit_leptoskit` adapter, now
+maintained in the [LeptosKit workspace](https://github.com/leptoskit/leptoskit), provides
 headless interpreted HTTP through fixed host-owned services, real guest wake and
 cancellation, and awaited native teardown. Its
 [actual-host receipt](docs/verification/leptoskit-http.md) records both stable and

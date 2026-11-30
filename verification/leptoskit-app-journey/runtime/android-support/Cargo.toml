@@ -5,7 +5,7 @@ edition = "2024"
 license = "Unlicense"
 publish = false
 rust-version = "1.89"
-description = "Packages the SDK Android MWA host for the composed journey runtime"
+description = "Packages the released Android MWA plugin for the composed journey runtime"
 
 [package.metadata.leptoskit.native-support]
 android = true

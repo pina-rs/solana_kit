@@ -41,6 +41,8 @@ and cannot establish awaited cleanup.
 
 Execute from the repository root. Select the actual guest from Cargo's JSON
 output so the host also works with an absolute external `CARGO_TARGET_DIR`.
+This SDK fixture now exercises the released adapter 0.2.1. Adapter development
+tests run in the [LeptosKit workspace](https://github.com/leptoskit/leptoskit).
 
 ```sh
 cargo +1.99.1 build --locked --offline \
@@ -59,7 +61,6 @@ cargo +1.99.1 run --locked --offline \
   --manifest-path verification/leptoskit-http/Cargo.toml \
   -p solana_kit_leptoskit_http_host -- \
   "$component"
-cargo +1.99.1 test --locked --offline -p solana_kit_leptoskit --all-features
 cargo +1.99.1 test --locked --offline \
   --manifest-path verification/leptoskit-http/Cargo.toml --workspace
 ```

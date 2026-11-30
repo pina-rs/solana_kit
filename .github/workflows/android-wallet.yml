@@ -1,0 +1,28 @@
+name: Native Android wallet platform
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  kotlin:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check Kotlin compilation, validation and lifecycle
+        run: bash verification/android-wallet/check.sh
+
+      - name: Check native SDK package contents
+        run: |
+          set -euo pipefail
+          cargo package --list --locked -p solana_kit_native > "$RUNNER_TEMP/native-package.txt"
+          for file in crates/solana_kit_native/android/*.kt; do
+            grep -Fx "android/$(basename "$file")" "$RUNNER_TEMP/native-package.txt"
+          done
