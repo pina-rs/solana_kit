@@ -32,13 +32,17 @@ class AndroidWalletPlatform(context: Context) {
     @Synchronized
     fun available(): Boolean {
         requireOpen()
+
         val current = activity.get() ?: return false
 
         if (current.isFinishing || current.isDestroyed) return false
 
         return platformCall {
             val intent = Intent(Intent.ACTION_VIEW, Uri.parse("solana-wallet:/"))
-            current.packageManager.resolveActivity(intent, PackageManager.MATCH_DEFAULT_ONLY) != null
+            current.packageManager.resolveActivity(
+                intent,
+                PackageManager.MATCH_DEFAULT_ONLY,
+            ) != null
         }
     }
 
@@ -46,10 +50,13 @@ class AndroidWalletPlatform(context: Context) {
     @Synchronized
     fun launch(uri: String) {
         requireOpen()
-        requireWallet(uri.length in 1..MAX_URI_BYTES && uri.encodeToByteArray().size <= MAX_URI_BYTES)
+        requireWallet(
+            uri.length in 1..MAX_URI_BYTES && uri.encodeToByteArray().size <= MAX_URI_BYTES,
+        )
         val association = Uri.parse(uri)
         validateAssociation(association)
-        val current = activity.get() ?: throw WalletPlatformException(WalletPlatformError.UNAVAILABLE)
+        val current = activity.get()
+            ?: throw WalletPlatformException(WalletPlatformError.UNAVAILABLE)
 
         if (current.isFinishing || current.isDestroyed) {
             throw WalletPlatformException(WalletPlatformError.UNAVAILABLE)

@@ -6,7 +6,12 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
 
-private val point = "A".repeat(87)
+private const val ENCODED_PUBLIC_POINT_LENGTH = 87
+private const val URI_BYTE_LIMIT = 4096
+private const val ENTROPY_BYTE_LIMIT = 4096
+private const val ENTROPY_SAMPLE_BYTES = 32
+
+private val point = "A".repeat(ENCODED_PUBLIC_POINT_LENGTH)
 private val query = "association=$point&port=49152&v=v1"
 private val uri = "solana-wallet:/v1/associate/local?$query"
 
@@ -20,7 +25,11 @@ private class WalletActivity : Activity() {
     }
 }
 
-private fun expectFailure(reason: WalletPlatformError, cause: Throwable? = null, action: () -> Unit) {
+private fun expectFailure(
+    reason: WalletPlatformError,
+    cause: Throwable? = null,
+    action: () -> Unit,
+) {
     val failure = try {
         action()
         error("Expected $reason")
@@ -35,8 +44,9 @@ private fun expectFailure(reason: WalletPlatformError, cause: Throwable? = null,
 private fun checkUris() {
     val activity = WalletActivity()
     val platform = AndroidWalletPlatform(ContextWrapper(ContextWrapper(activity)))
-    val https = "https://wallet.example/prefix/v1/associate/local?" + query.replace("49152", "65535")
-    val asciiPrefix = "a".repeat(4096 - https.encodeToByteArray().size)
+    val httpsQuery = query.replace("49152", "65535")
+    val https = "https://wallet.example/prefix/v1/associate/local?$httpsQuery"
+    val asciiPrefix = "a".repeat(URI_BYTE_LIMIT - https.encodeToByteArray().size)
     val boundary = https.replace("/prefix", "/prefix$asciiPrefix")
 
     for (valid in listOf(uri, https, boundary)) {
@@ -115,15 +125,17 @@ private fun checkActivity() {
 private fun checkEntropy() {
     val platform = AndroidWalletPlatform(Context())
 
-    for (count in listOf(1, 32, 4096)) {
+    for (count in listOf(1, ENTROPY_SAMPLE_BYTES, ENTROPY_BYTE_LIMIT)) {
         check(platform.entropy(count).size == count)
     }
 
-    for (count in listOf(Int.MIN_VALUE, -1, 0, 4097, Int.MAX_VALUE)) {
+    for (count in listOf(Int.MIN_VALUE, -1, 0, ENTROPY_BYTE_LIMIT + 1, Int.MAX_VALUE)) {
         expectFailure(WalletPlatformError.INVALID_ARGUMENT) { platform.entropy(count) }
     }
 
-    check(!platform.entropy(32).contentEquals(platform.entropy(32)))
+    val first = platform.entropy(ENTROPY_SAMPLE_BYTES)
+    val second = platform.entropy(ENTROPY_SAMPLE_BYTES)
+    check(!first.contentEquals(second))
     println("PASS SecureRandom output and entropy bounds")
 }
 
