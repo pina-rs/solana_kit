@@ -183,6 +183,11 @@ jobs:
 
           "$RUNNER_TEMP/check-upstream"
 
+          rustc +1.99.1 --edition="2024" --test tools/check_upstream.rs -o \
+            "$RUNNER_TEMP/check-upstream-tests"
+
+          "$RUNNER_TEMP/check-upstream-tests"
+
           curl --fail --location \
             https://codeload.github.com/openbudgetfun/solana_kit/tar.gz/\
           0138bb956d2d81ccc0c56edc602401c0df2f2b46 \

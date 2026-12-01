@@ -53,6 +53,11 @@ mdt update   # rewrite the tables in README.md and this page
 mdt check    # fail when a consumer or formatter output is stale
 ```
 
+Release preparation does both through `tools/record-release-parity.sh`: it pairs
+the bumped `solana_kit_core` version with the pinned Dart reference, renders the
+tables, and re-runs the validator and `mdt check` before the release commit
+exists.
+
 The companion validator checks the invariants a template cannot express. It is dependency-free and compiles with the pinned toolchain:
 
 ```sh

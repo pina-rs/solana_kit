@@ -4,7 +4,8 @@
 # `@solana/kit` marker it is based on. `reference` is the pinned Dart commit in
 # references.toml that carries that marker. Add a row when an upstream sync
 # ships, newest first, and replace `unreleased` with the release date once the
-# version ships.
+# version ships. Release preparation does both through
+# `bash tools/record-release-parity.sh`, which also renders the tables below.
 #
 # mdt renders this history into README.md and
 # docs/book/reference/upstream-compatibility.md through

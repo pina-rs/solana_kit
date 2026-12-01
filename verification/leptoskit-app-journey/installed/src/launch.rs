@@ -10,9 +10,12 @@ use std::{
 
 const DRIVER_STARTUP_SECONDS: u64 = 900;
 const UI_WAIT_SECONDS: u64 = 30;
-/// Cold CI launch of the prebuilt runner took 45s. The driver default of 60s
-/// sends SIGTERM while `xcodebuild test-without-building` is still installing it.
-const WDA_LAUNCH_MS: u64 = 180_000;
+/// The prebuilt runner install and the `createSession` app launch share one
+/// budget: cold CI installs took 45s, app launches took 55-100s, and one read
+/// blocked for 77.5s against the driver's 30 second command default.
+const IOS_LAUNCH_SECONDS: u64 = 180;
+/// `wdaLaunchTimeout` is a millisecond capability.
+const WDA_LAUNCH_MS: u64 = IOS_LAUNCH_SECONDS * 1_000;
 const APP_NOT_RUNNING: u64 = 1;
 const USAGE: &str = "usage: installed_wallet <macos|ios|android|android-mwa> <loopback-driver> <application> <fresh-config-directory> <fresh-run-directory> <validator-binary> [<device> <prebuilt-wda-directory|adb-binary> [<wallet-package>]]";
 
@@ -231,6 +234,8 @@ impl Launch {
 
         let mut options = Options::new(&self.driver, platform, application);
         options.device = device;
+        // `prebuilt_ios_agent` raises this for iOS, so set the shared wait first.
+        options.wait_seconds = UI_WAIT_SECONDS;
 
         if matches!(platform, Platform::Ios | Platform::Android) {
             for capability in ["appium:forceAppLaunch", "appium:shouldTerminateApp"] {
@@ -250,19 +255,23 @@ impl Launch {
 
         options.artifacts = self.directory.join("native-ui");
         options.startup_seconds = DRIVER_STARTUP_SECONDS;
-        options.wait_seconds = UI_WAIT_SECONDS;
         options
     }
 }
 
-/// The prebuilt runner is installed by `xcodebuild test-without-building`.
-/// Its launch budget is longer than the driver's 60 second default.
+/// The prebuilt runner is installed by `xcodebuild test-without-building`, and
+/// the session command that launches the app waits for that cold start.
 fn prebuilt_ios_agent(options: &mut Options, derived_data: &str) {
+    options.command_seconds = IOS_LAUNCH_SECONDS;
+    options.wait_seconds = IOS_LAUNCH_SECONDS;
     for (name, value) in [
         ("appium:usePrebuiltWDA", json!(true)),
         ("appium:derivedDataPath", json!(derived_data)),
         ("appium:showXcodeLog", json!(true)),
         ("appium:wdaLaunchTimeout", json!(WDA_LAUNCH_MS)),
+        // A system banner makes `respectSystemAlerts` report SpringBoard
+        // instead of the tested app, so reads inspected the wrong tree.
+        ("appium:settings[respectSystemAlerts]", json!(false)),
     ] {
         options.capabilities.insert(name.into(), value);
     }
@@ -327,6 +336,17 @@ mod tests {
         .into()
     }
 
+    fn options(target: Target) -> Options {
+        Launch {
+            target,
+            driver: "http://127.0.0.1:14731".into(),
+            data: "fresh-data".into(),
+            directory: "fresh-run".into(),
+            validator: "validator".into(),
+        }
+        .options()
+    }
+
     #[test]
     fn ios_launch_uses_the_installed_identity_without_reinstalling_its_data() {
         let launch = Launch::parse(&mobile()).unwrap();
@@ -337,12 +357,39 @@ mod tests {
             matches!(options.application, Application::Identifier(ref id) if id == expected_identifier)
         );
         assert_eq!(options.device.as_deref(), Some("explicit-simulator"));
+        assert_eq!(options.command_seconds, IOS_LAUNCH_SECONDS);
+        assert_eq!(options.wait_seconds, IOS_LAUNCH_SECONDS);
+        assert_eq!(options.driver_command_seconds(), 180);
+        assert_eq!(
+            options.capabilities["appium:settings[respectSystemAlerts]"],
+            false
+        );
         assert_eq!(options.capabilities["appium:shouldTerminateApp"], true);
         assert_eq!(options.capabilities["appium:usePrebuiltWDA"], true);
         assert_eq!(
             options.capabilities["appium:wdaLaunchTimeout"],
             WDA_LAUNCH_MS
         );
+    }
+
+    #[test]
+    fn other_platforms_keep_the_short_wait_and_no_system_alert_setting() {
+        let macos = options(Target::Macos("test.app".into()));
+        let android = options(Target::Android {
+            identifier: "test.app".into(),
+            device: "emulator".into(),
+            adb: "adb".into(),
+            wallet: None,
+        });
+
+        for options in [macos, android] {
+            assert_eq!(options.wait_seconds, UI_WAIT_SECONDS);
+            assert!(
+                !options
+                    .capabilities
+                    .contains_key("appium:settings[respectSystemAlerts]")
+            );
+        }
     }
 
     #[test]

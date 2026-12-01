@@ -125,12 +125,18 @@ matching that Xcode's simulator SDK.
 It queries the installed application's container and passes its new
 `Library/Application Support` directory to the controller. The job builds the
 pinned driver's WebDriverAgent separately and passes its explicit derived-data
-directory. Launch then waits 180 seconds for that prebuilt runner to install
-and start. A cold CI start took 45 seconds, and the driver's 60 second default
-stopped `xcodebuild` while it was still running. Launch uses the bundle
-identifier and explicit simulator ID, preserving the configuration written before
-launch. The iOS session explicitly starts and terminates only its tested app while
-preserving that configuration, as described by the
+directory. Launch gives that prebuilt runner and the session one 180 second
+budget. A cold CI start took 45 seconds, and the driver's 60 second default
+stopped `xcodebuild` while it was still installing. The `createSession` launch
+that follows took 55-100 seconds and one UI read blocked for 77.5 seconds, both
+past the 30 second command and wait deadlines the controller used. The session
+disables `appium:settings[respectSystemAlerts]`, because the pinned
+WebDriverAgent reports SpringBoard instead of the tested app while a system
+banner such as "Ready for Apple Intelligence" exists; no journey step reads or
+dismisses a system alert. Launch uses the bundle identifier and explicit
+simulator ID, preserving the configuration written before launch. The iOS
+session explicitly starts and terminates only its tested app while preserving
+that configuration, as described by the
 [XCUITest lifecycle capabilities](https://appium.github.io/appium-xcuitest-driver/latest/reference/capabilities/).
 The wallet, native UI actions and independent ledger checks are shared
 with the macOS journey. CI shuts down and deletes only the simulator it created.
