@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## solana_kit_wallet [0.3.2](https://github.com/pina-rs/solana_kit/releases/tag/solana_kit_wallet/v0.3.2) (2026-12-01)
+
+### Fixes
+
+#### Update SDK cryptography dependencies for wallet consumers
+
+_Owner:_ [@ifiokjr](https://github.com/ifiokjr) · _Review:_ [PR #206](https://github.com/pina-rs/solana_kit/pull/206)
+
+Upgrade core's Ed25519 and Curve25519 dependencies and the Mobile Wallet
+Adapter's P-256 dependency to resolve patched versions for RUSTSEC-2026-0620
+and RUSTSEC-2026-0387. Solana address derivation, signature handling, and
+Mobile Wallet Adapter wire formats retain their existing behavior.
+
 ## solana_kit_wallet [0.3.1](https://github.com/pina-rs/solana_kit/releases/tag/solana_kit_wallet/v0.3.1) (2026-11-09)
 
 ### Changed

@@ -9,6 +9,72 @@
 Solana Kit supports off-chain application clients. On-chain programs should use
 Pina or official Solana program libraries.
 
+## [0.2.2](https://github.com/pina-rs/solana_kit/releases/tag/v0.2.2) (2026-12-01)
+
+Grouped release for `sdk`.
+
+### Features
+
+#### Add Rust streams and callbacks for RPC subscriptions
+
+_Packages:_ 🟠 _solana_kit_client_, 🟠 _solana_kit_native_, 🟠 _solana_kit_browser_
+
+_Owner:_ [@ifiokjr](https://github.com/ifiokjr) · _Review:_ [PR #204](https://github.com/pina-rs/solana_kit/pull/204)
+
+`Session::notifications` returns a fused stream of typed RPC notifications. `Session::run_callback` delivers those notifications to a Rust closure in the caller's task. Both support explicit unsubscribe and preserve protocol and socket errors.
+
+Use `TokioClock` on native Tokio, `BrowserClock` in browser WebAssembly, or `WasiClock` with the WASI Preview 2 reactor.
+
+#### Add a standalone Android wallet platform
+
+_Packages:_ 🟠 _solana_kit_native_
+
+_Owner:_ [@ifiokjr](https://github.com/ifiokjr) · _Review:_ [PR #205](https://github.com/pina-rs/solana_kit/pull/205)
+
+Android apps can discover and launch Mobile Wallet Adapter wallets with
+`AndroidWalletPlatform`. The native crate packages the Kotlin sources and the
+integration guide. The LeptosKit workspace now maintains the
+`solana_kit_leptoskit` adapter.
+
+### Fixes
+
+#### Update SDK cryptography dependencies for wallet consumers
+
+_Packages:_ 🟢 _solana_kit_core_
+
+_Owner:_ [@ifiokjr](https://github.com/ifiokjr) · _Review:_ [PR #206](https://github.com/pina-rs/solana_kit/pull/206)
+
+Upgrade core's Ed25519 and Curve25519 dependencies and the Mobile Wallet
+Adapter's P-256 dependency to resolve patched versions for RUSTSEC-2026-0620
+and RUSTSEC-2026-0387. Solana address derivation, signature handling, and
+Mobile Wallet Adapter wire formats retain their existing behavior.
+
+#### Let wallet consumers opt out of arbitrary-precision JSON
+
+_Packages:_ 🟢 _solana_kit_client_, 🟢 _solana_kit_native_, 🟢 _solana_kit_browser_
+
+_Owner:_ [@ifiokjr](https://github.com/ifiokjr) · _Review:_ [PR #207](https://github.com/pina-rs/solana_kit/pull/207)
+
+Set `default-features = false` on SDK client, native, and browser dependencies to
+leave `serde_json/arbitrary_precision` out of the consumer graph. RPC validation
+and opaque payloads retain exact JSON numbers. Transaction metadata keeps its
+`serde_json::Number` type by default and exposes the original number token when
+default features are disabled.
+
+#### Allow compatible transport dependency updates
+
+_Packages:_ 🟢 _solana_kit_native_, 🟢 _solana_kit_browser_
+
+_Owner:_ [@ifiokjr](https://github.com/ifiokjr) · _Review:_ [PR #205](https://github.com/pina-rs/solana_kit/pull/205)
+
+Keep the existing minimum versions for the native HTTP dependencies and the
+browser WebAssembly bindings. Compatible constraints let downstream workspaces
+such as LeptosKit use one version of each dependency across their crates.
+
+- **Relax `rustix` constraint for downstream LeptosKit hosts.** Relax the Linux/Android `rustix` dependency in `solana_kit_native` from exact `=1.1.5` to caret `1.1.5` so downstream workspaces that also pull `rustix ^1.1.6` (such as `xattr 1.7` in LeptosKit native hosts) resolve cleanly without patching `solana_kit_native`.
+  _Packages:_ 🟢 _solana_kit_native_
+  _Owner:_ [@ifiokjr](https://github.com/ifiokjr) · _Review:_ [PR #202](https://github.com/pina-rs/solana_kit/pull/202)
+
 ## [0.2.1](https://github.com/pina-rs/solana_kit/releases/tag/v0.2.1) (2026-11-09)
 
 Grouped release for `sdk`.
