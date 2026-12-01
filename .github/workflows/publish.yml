@@ -237,9 +237,11 @@ jobs:
           tar -xzf "$directory/monochange.tar.gz" -C "$directory"
           echo "$directory" >> "$GITHUB_PATH"
 
-      - name: install formatter
+      - name: install release tooling
         if: steps.tip.outputs.current == 'true'
-        run: npm install --global dprint@0.64.1
+        run: |
+          npm install --global @m-d-t/cli@0.9.8 dprint@0.64.1
+          rustup toolchain install 1.99.1 --profile minimal --component rustfmt
 
       - name: open or update the release pull request
         if: steps.tip.outputs.current == 'true'
@@ -285,8 +287,10 @@ jobs:
           tar -xzf "$directory/monochange.tar.gz" -C "$directory"
           echo "$directory" >> "$GITHUB_PATH"
 
-      - name: install formatter
-        run: npm install --global dprint@0.64.1
+      - name: install release tooling
+        run: |
+          npm install --global @m-d-t/cli@0.9.8 dprint@0.64.1
+          rustup toolchain install 1.99.1 --profile minimal --component rustfmt
 
       - name: validate release configuration
         run: |

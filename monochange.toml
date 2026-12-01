@@ -37,6 +37,7 @@ inputs = [
 steps = [
   { name = "prepare release", type = "PrepareRelease", allow_empty_changesets = true, inputs = { format = "json" } },
   { name = "refresh standalone lockfiles", type = "Command", shell = "bash", command = "bash tools/update-release-lockfiles.sh", when = "{{ number_of_changesets > 0 }}" },
+  { name = "record upstream parity", type = "Command", shell = "bash", command = "bash tools/record-release-parity.sh", when = "{{ number_of_changesets > 0 }}" },
   { name = "commit release", type = "CommitRelease", inputs = { stage_all = true, no_verify = true }, when = "{{ number_of_changesets > 0 && inputs.commit }}" },
   { name = "open release request", type = "OpenReleaseRequest", inputs = { stage_all = true, no_verify = true }, when = "{{ number_of_changesets > 0 && inputs.commit && inputs.create_pr }}" },
 ]

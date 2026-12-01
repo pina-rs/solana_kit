@@ -1,4 +1,4 @@
-//! Validates the upstream compatibility inputs.
+//! Validates the upstream compatibility inputs, and records a release in them.
 //!
 //! `docs/planning/references.toml` owns the current pins and the `sources`
 //! order, and `docs/planning/upstream-versions.toml` owns the release history.
@@ -6,6 +6,10 @@
 //! `docs/book/reference/upstream-compatibility.md`; run `mdt update` after
 //! editing either input. This checker enforces the cross-file invariants that
 //! mdt cannot express.
+//!
+//! `record <YYYY-MM-DD>` pairs the `solana_kit_core` version with the pinned
+//! Dart reference, so release preparation cannot leave the history behind the
+//! manifests it publishes.
 
 use std::collections::BTreeMap;
 use std::error::Error;
@@ -20,6 +24,13 @@ const CORE_MANIFEST: &str = "crates/solana_kit_core/Cargo.toml";
 const DATE_LENGTH: usize = 10;
 const DATE_MONTH_SEPARATOR: usize = 4;
 const DATE_DAY_SEPARATOR: usize = 7;
+/// Month lengths in a common year; February gains a day in a leap year.
+const MONTH_DAYS: [u32; 12] = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+/// The month whose length changes in a leap year.
+const FEBRUARY: u32 = 2;
+/// Leap years need a century divisible by this interval, not only by four.
+const LEAP_CENTURY_INTERVAL: u32 = 400;
+const USAGE: &str = "usage: check_upstream [record <YYYY-MM-DD>]";
 
 /// One parsed TOML table. The supported subset covers every value in the three
 /// input files: scalars, single-line arrays, and arrays of tables.
@@ -38,6 +49,19 @@ struct Parity {
 }
 
 fn main() -> CheckResult<()> {
+    let mut arguments = std::env::args().skip(1);
+    let command = arguments.next();
+    let date = arguments.next();
+    let unexpected = arguments.next();
+
+    match (command.as_deref(), date.as_deref(), unexpected) {
+        (None, None, None) => check(),
+        (Some("record"), Some(date), None) => record_release(date),
+        _ => Err(USAGE.into()),
+    }
+}
+
+fn check() -> CheckResult<()> {
     let references = parse_toml(REFERENCES)?;
     let history = parse_toml(HISTORY)?;
     let workspace = parse_toml(CORE_MANIFEST)?;
@@ -51,8 +75,142 @@ fn main() -> CheckResult<()> {
     Ok(())
 }
 
+/// Records the workspace version in the parity history.
+///
+/// The tables mdt renders are not touched here; the caller renders them once
+/// the history holds the new row.
+fn record_release(date: &str) -> CheckResult<()> {
+    let references = parse_toml(REFERENCES)?;
+    let workspace = parse_toml(CORE_MANIFEST)?;
+    let text = fs::read_to_string(HISTORY)?;
+    let dart = table(&references, "dart")?;
+    let version = required(table(&workspace, "package")?, "version")?;
+    let updated = record(
+        &text,
+        version,
+        required(dart, "upstream_kit_reference")?,
+        required(dart, "commit")?,
+        date,
+    )?;
+
+    if updated == text {
+        println!("{HISTORY} already records {version}");
+    } else {
+        fs::write(HISTORY, updated)?;
+        println!(
+            "recorded {version} in {HISTORY} for {date}; run `mdt update` to render the tables"
+        );
+    }
+
+    Ok(())
+}
+
+/// Returns `text` with `version` recorded in the parity history.
+///
+/// A version the history does not name is inserted above the newest row. A
+/// newest row that is still `unreleased` receives `date`, and an already dated
+/// newest row is returned unchanged so the caller can skip the write. The
+/// updated history is re-parsed and validated before it is returned.
+fn record(
+    text: &str,
+    version: &str,
+    upstream_kit: &str,
+    reference: &str,
+    date: &str,
+) -> CheckResult<String> {
+    if !is_date(date) {
+        return Err(format!("invalid date {date}; use a real YYYY-MM-DD day").into());
+    }
+
+    version_key(version)?;
+    let rows = parity_rows(&parse_toml_text(text, HISTORY)?)?;
+
+    let updated = match rows.iter().position(|row| row.version == version) {
+        Some(0) if rows[0].released == "unreleased" => set_released(text, date)?,
+        Some(0) => text.to_string(),
+        Some(_) => {
+            return Err(format!("{version} is already recorded before {}", rows[0].version).into());
+        }
+        None => insert_row(text, version, upstream_kit, reference, date)?,
+    };
+
+    validate_history(&parity_rows(&parse_toml_text(&updated, HISTORY)?)?)?;
+    Ok(updated)
+}
+
+/// Inserts a dated row above the newest one, leaving every other byte alone.
+fn insert_row(
+    text: &str,
+    version: &str,
+    upstream_kit: &str,
+    reference: &str,
+    date: &str,
+) -> CheckResult<String> {
+    let header = parity_offsets(text)
+        .first()
+        .copied()
+        .ok_or_else(|| format!("{HISTORY} declares no [[parity]] rows"))?;
+    let row = format!(
+        "[[parity]]\nversion = \"{version}\"\nupstream_kit = \"{upstream_kit}\"\nreference = \"{reference}\"\nreleased = \"{date}\"\n\n"
+    );
+
+    Ok(format!("{}{row}{}", &text[..header], &text[header..]))
+}
+
+/// Replaces the `unreleased` label of the newest row with `date`.
+fn set_released(text: &str, date: &str) -> CheckResult<String> {
+    let offsets = parity_offsets(text);
+    let start = offsets
+        .first()
+        .copied()
+        .ok_or_else(|| format!("{HISTORY} declares no [[parity]] rows"))?;
+    let end = offsets.get(1).copied().unwrap_or(text.len());
+    let mut offset = start;
+
+    for line in text[start..end].split_inclusive('\n') {
+        if let Some((key, value)) = strip_comment(line).split_once('=') {
+            if key.trim() == "released" && scalar(value) == "unreleased" {
+                let label = line
+                    .find("\"unreleased\"")
+                    .ok_or("the newest parity row labels unreleased without a quoted value")?;
+                let position = offset + label;
+                let mut updated = String::with_capacity(text.len());
+
+                updated.push_str(&text[..position]);
+                updated.push_str(&format!("\"{date}\""));
+                updated.push_str(&text[position + "\"unreleased\"".len()..]);
+
+                return Ok(updated);
+            }
+        }
+
+        offset += line.len();
+    }
+
+    Err("the newest parity row is not unreleased".into())
+}
+
+/// Byte offset of every `[[parity]]` header, in file order.
+fn parity_offsets(text: &str) -> Vec<usize> {
+    let mut offsets = Vec::new();
+    let mut offset = 0;
+
+    for line in text.split_inclusive('\n') {
+        if strip_comment(line).trim() == "[[parity]]" {
+            offsets.push(offset);
+        }
+
+        offset += line.len();
+    }
+
+    offsets
+}
+
 fn parse_toml(path: &str) -> CheckResult<Vec<Table>> {
-    let text = fs::read_to_string(path)?;
+    parse_toml_text(&fs::read_to_string(path)?, path)
+}
+
+fn parse_toml_text(text: &str, path: &str) -> CheckResult<Vec<Table>> {
     let mut tables = vec![Table::new(String::new(), false)];
 
     for (number, original) in text.lines().enumerate() {
@@ -356,12 +514,45 @@ fn validate_release(released: &str) -> CheckResult<()> {
 fn is_date(value: &str) -> bool {
     let bytes = value.as_bytes();
 
-    bytes.len() == DATE_LENGTH
-        && bytes[DATE_MONTH_SEPARATOR] == b'-'
-        && bytes[DATE_DAY_SEPARATOR] == b'-'
-        && bytes.iter().enumerate().all(|(index, byte)| {
+    if bytes.len() != DATE_LENGTH
+        || bytes[DATE_MONTH_SEPARATOR] != b'-'
+        || bytes[DATE_DAY_SEPARATOR] != b'-'
+        || !bytes.iter().enumerate().all(|(index, byte)| {
             index == DATE_MONTH_SEPARATOR || index == DATE_DAY_SEPARATOR || byte.is_ascii_digit()
         })
+    {
+        return false;
+    }
+
+    let year = value[..DATE_MONTH_SEPARATOR].parse::<u32>().unwrap_or(0);
+    let month = value[DATE_MONTH_SEPARATOR + 1..DATE_DAY_SEPARATOR]
+        .parse::<u32>()
+        .unwrap_or(0);
+    let day = value[DATE_DAY_SEPARATOR + 1..].parse::<u32>().unwrap_or(0);
+
+    (1..=days_in_month(year, month)).contains(&day)
+}
+
+fn days_in_month(year: u32, month: u32) -> u32 {
+    let Some(index) = usize::try_from(month)
+        .ok()
+        .and_then(|month| month.checked_sub(1))
+    else {
+        return 0;
+    };
+    let Some(days) = MONTH_DAYS.get(index).copied() else {
+        return 0;
+    };
+
+    if month == FEBRUARY && is_leap_year(year) {
+        days + 1
+    } else {
+        days
+    }
+}
+
+fn is_leap_year(year: u32) -> bool {
+    year % 4 == 0 && (year % 100 != 0 || year % LEAP_CENTURY_INTERVAL == 0)
 }
 
 fn version_key(version: &str) -> CheckResult<(u32, u32, u32)> {
@@ -374,5 +565,116 @@ fn version_key(version: &str) -> CheckResult<(u32, u32, u32)> {
     match parts.as_slice() {
         [major, minor, patch] => Ok((*major, *minor, *patch)),
         _ => Err(format!("invalid version {version}").into()),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const REFERENCE: &str = "0138bb956d2d81ccc0c56edc602401c0df2f2b46";
+    const HEADER: &str = "# Historical upstream parity for the workspace.\n#\n# Do not edit the tables by hand; run `mdt update`.\n\n";
+    const RELEASED: &str = "[[parity]]
+version = \"0.2.1\"
+upstream_kit = \"8.5.0\"
+reference = \"0138bb956d2d81ccc0c56edc602401c0df2f2b46\"
+released = \"2026-11-09\"
+
+[[parity]]
+version = \"0.2.0\"
+upstream_kit = \"8.5.0\"
+reference = \"0138bb956d2d81ccc0c56edc602401c0df2f2b46\"
+released = \"2026-11-08\"
+";
+    const UNRELEASED: &str = "[[parity]]
+version = \"0.2.2\"
+upstream_kit = \"8.5.0\"
+reference = \"0138bb956d2d81ccc0c56edc602401c0df2f2b46\"
+released = \"unreleased\"
+
+[[parity]]
+version = \"0.2.1\"
+upstream_kit = \"8.5.0\"
+reference = \"0138bb956d2d81ccc0c56edc602401c0df2f2b46\"
+released = \"2026-11-09\"
+";
+
+    #[test]
+    fn records_a_newer_version_above_the_newest_row() {
+        let text = format!("{HEADER}{RELEASED}");
+        let updated = record(&text, "0.2.2", "8.5.0", REFERENCE, "2026-12-01").unwrap();
+        let row = format!(
+            "[[parity]]\nversion = \"0.2.2\"\nupstream_kit = \"8.5.0\"\nreference = \"{REFERENCE}\"\nreleased = \"2026-12-01\"\n\n"
+        );
+
+        assert!(updated.starts_with(HEADER), "the header comment changed");
+        assert_eq!(updated.matches("[[parity]]").count(), 3);
+        assert_eq!(updated.find(&row), updated.find("[[parity]]"));
+        assert!(updated.ends_with(RELEASED), "an existing row changed");
+    }
+
+    #[test]
+    fn dates_the_unreleased_row_and_stays_idempotent() {
+        let text = format!("{HEADER}{UNRELEASED}");
+        let updated = record(&text, "0.2.2", "8.5.0", REFERENCE, "2026-12-01").unwrap();
+
+        assert_eq!(updated, text.replace("unreleased", "2026-12-01"));
+        assert_eq!(
+            record(&updated, "0.2.2", "8.5.0", REFERENCE, "2026-12-01").unwrap(),
+            updated
+        );
+    }
+
+    #[test]
+    fn keeps_a_dated_row_unchanged() {
+        let text = format!("{HEADER}{RELEASED}");
+
+        assert_eq!(
+            record(&text, "0.2.1", "8.5.0", REFERENCE, "2026-12-01").unwrap(),
+            text
+        );
+    }
+
+    #[test]
+    fn rejects_a_version_older_than_the_newest_row() {
+        let text = format!("{HEADER}{RELEASED}");
+        let error = record(&text, "0.1.0", "8.5.0", REFERENCE, "2026-12-01").unwrap_err();
+
+        assert!(error.to_string().contains("newest first"), "{error}");
+    }
+
+    #[test]
+    fn rejects_a_version_recorded_below_the_newest_row() {
+        let text = format!("{HEADER}{RELEASED}");
+        let error = record(&text, "0.2.0", "8.5.0", REFERENCE, "2026-12-01").unwrap_err();
+
+        assert!(error.to_string().contains("already recorded"), "{error}");
+    }
+
+    #[test]
+    fn rejects_an_invalid_date() {
+        let text = format!("{HEADER}{RELEASED}");
+
+        for date in [
+            "2026-13-01",
+            "2026-02-30",
+            "2027-02-29",
+            "2026-12-1",
+            "today",
+        ] {
+            let error = record(&text, "0.2.2", "8.5.0", REFERENCE, date).unwrap_err();
+
+            assert!(
+                error.to_string().contains("invalid date"),
+                "{date}: {error}"
+            );
+        }
+    }
+
+    #[test]
+    fn accepts_a_leap_day() {
+        let text = format!("{HEADER}{RELEASED}");
+
+        assert!(record(&text, "0.2.2", "8.5.0", REFERENCE, "2028-02-29").is_ok());
     }
 }
