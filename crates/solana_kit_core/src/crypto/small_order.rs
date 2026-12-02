@@ -5,6 +5,15 @@
 //! reject both. This check matches the y-coordinate set used by `@solana/kit`
 //! 8.5.0 so a non-canonical encoding of the same point is rejected too.
 
+/// `2^255 - p`, the amount that separates a 255-bit integer from the field prime.
+const FIELD_PRIME_GAP: u16 = 19;
+/// Index of the high byte in a 32-byte little-endian field element.
+const LAST_BYTE: usize = 31;
+/// Width of one little-endian byte, used when a carry moves to the next byte.
+const BYTE_BITS: u16 = 8;
+/// Modulus of one byte. A borrow adds this before subtracting the remainder.
+const BYTE_BASE: u16 = 256;
+
 /// y = 0, one of the order-4 points.
 const Y_ZERO: [u8; 32] = [0; 32];
 /// y = 1, the identity.
@@ -33,7 +42,7 @@ const Y_ORDER_EIGHT_B: [u8; 32] = [
 /// which also catches the non-canonical encodings `y = p` and `y = p + 1`.
 pub(super) fn is_small_order_point(bytes: &[u8; 32]) -> bool {
     let mut y = *bytes;
-    y[31] &= 0x7f;
+    y[LAST_BYTE] &= 0x7f;
     reduce_below_prime(&mut y);
     y == Y_ZERO || y == Y_ONE || y == Y_ORDER_TWO || y == Y_ORDER_EIGHT_A || y == Y_ORDER_EIGHT_B
 }
@@ -42,11 +51,15 @@ pub(super) fn is_small_order_point(bytes: &[u8; 32]) -> bool {
 ///
 /// The input is below `2^255`, so the remainder is the input or `input - p`.
 fn reduce_below_prime(y: &mut [u8; 32]) {
-    if add_assign(y, 19) {
-        y[31] &= 0x7f;
-    } else {
-        sub_assign(y, 19);
+    let overflowed = add_assign(y, FIELD_PRIME_GAP);
+
+    if overflowed {
+        y[LAST_BYTE] &= 0x7f;
+
+        return;
     }
+
+    sub_assign(y, FIELD_PRIME_GAP);
 }
 
 /// Adds `amount` into `y` and reports whether bit 255 was set.
@@ -54,10 +67,10 @@ fn add_assign(y: &mut [u8; 32], mut amount: u16) -> bool {
     for byte in y.iter_mut() {
         let sum = u16::from(*byte) + amount;
         *byte = sum as u8;
-        amount = sum >> 8;
+        amount = sum >> BYTE_BITS;
     }
 
-    y[31] & 0x80 != 0
+    y[LAST_BYTE] & 0x80 != 0
 }
 
 /// Subtracts `amount` from `y`. The caller only uses this to undo an add of 19.
@@ -67,10 +80,11 @@ fn sub_assign(y: &mut [u8; 32], mut amount: u16) {
 
         if value >= amount {
             *byte = (value - amount) as u8;
+
             return;
         }
 
-        *byte = (value + 256 - amount) as u8;
+        *byte = (value + BYTE_BASE - amount) as u8;
         amount = 1;
     }
 }

@@ -127,6 +127,22 @@ impl BrowserWallet {
                 )
             })?;
 
+        self.implemented_feature(identifier, feature)
+    }
+
+    /// Accepts the Wallet Standard 1.0.0 contract this adapter implements.
+    ///
+    /// An older advertised version carries Kit's feature-version diagnostic.
+    /// A newer version is a different contract, so it stays unsupported.
+    fn implemented_feature(
+        &self,
+        identifier: &str,
+        feature: BrowserFeature,
+    ) -> Result<BrowserFeature, WalletFailure> {
+        if feature.version == "1.0.0" {
+            return Ok(feature);
+        }
+
         if let Err(mismatch) = require_feature_version(identifier, &feature.version, "1.0.0") {
             let diagnostic = solana_kit_core::errors::wallet_feature_version_unsupported(
                 self.name(),
@@ -143,7 +159,10 @@ impl BrowserWallet {
             ));
         }
 
-        Ok(feature)
+        Err(WalletFailure::new(
+            WalletErrorCode::UnsupportedFeature,
+            "wallet capability version is unsupported",
+        ))
     }
 
     pub(super) fn raw_account(&self, account: &WalletAccount) -> Result<JsValue, WalletFailure> {
