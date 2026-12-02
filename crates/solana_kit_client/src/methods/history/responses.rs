@@ -53,7 +53,5 @@ pub struct SignatureHistory {
 }
 
 pub(crate) fn signature<'de, D: Deserializer<'de>>(d: D) -> Result<Signature, D::Error> {
-    String::deserialize(d)?
-        .parse()
-        .map_err(serde::de::Error::custom)
+    crate::serde_wire::deserialize_signature(d)
 }

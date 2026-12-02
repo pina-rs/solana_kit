@@ -92,26 +92,42 @@ fn endpoint_url(endpoint: &str) -> Result<String, WsError> {
 
     Ok(url.href())
 }
-fn spelling(endpoint: &str) -> Result<(), WsError> {
-    let forbidden_character = endpoint.chars().any(forbidden);
+const WS_SCHEME: &str = "ws://";
+const WSS_SCHEME: &str = "wss://";
 
-    if endpoint.len() > MAX_ENDPOINT_BYTES || forbidden_character {
+/// Validates raw endpoint syntax before URL parsing, rejecting control chars and userinfo.
+fn spelling(endpoint: &str) -> Result<(), WsError> {
+    let forbidden_byte = endpoint
+        .bytes()
+        .any(|byte| byte.is_ascii_control() || matches!(byte, b'#' | b'\\' | b' '));
+
+    if endpoint.len() > MAX_ENDPOINT_BYTES || forbidden_byte {
         return Err(WsError::Config);
     }
 
-    let (scheme, rest) = endpoint.split_once("://").ok_or(WsError::Config)?;
-    let authority = rest.split(['/', '?']).next().ok_or(WsError::Config)?;
+    let rest = strip_ws_scheme(endpoint).ok_or(WsError::Config)?;
+    let authority_end = rest
+        .bytes()
+        .position(|byte| matches!(byte, b'/' | b'?'))
+        .unwrap_or(rest.len());
+    let authority = &rest[..authority_end];
 
-    if (!scheme.eq_ignore_ascii_case("ws") && !scheme.eq_ignore_ascii_case("wss"))
-        || authority.is_empty()
-        || authority.contains('@')
-    {
+    if authority.is_empty() || authority.bytes().any(|byte| byte == b'@') {
         return Err(WsError::Config);
     }
 
     Ok(())
 }
-fn forbidden(character: char) -> bool {
-    const FORBIDDEN: [char; 4] = ['#', '\\', ' ', '\u{7f}'];
-    character.is_ascii_control() || FORBIDDEN.contains(&character)
+
+fn strip_ws_scheme(endpoint: &str) -> Option<&str> {
+    for scheme in [WS_SCHEME, WSS_SCHEME] {
+        if endpoint
+            .get(..scheme.len())
+            .is_some_and(|prefix| prefix.eq_ignore_ascii_case(scheme))
+        {
+            return Some(&endpoint[scheme.len()..]);
+        }
+    }
+
+    None
 }

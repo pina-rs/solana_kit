@@ -318,7 +318,7 @@ enum Chunk {
 
 fn append_chunk(bytes: &mut Vec<u8>, chunk: &[u8]) -> Result<(), TransportError> {
     bytes
-        .try_reserve_exact(chunk.len())
+        .try_reserve(chunk.len())
         .map_err(|error| TransportError::with_source(Kind::BodyLimit, error))?;
     bytes.extend_from_slice(chunk);
 

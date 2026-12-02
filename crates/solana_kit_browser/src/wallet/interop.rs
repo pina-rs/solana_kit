@@ -19,6 +19,7 @@ impl WalletFailure {
         self.code
     }
 
+    #[inline(never)]
     pub(super) fn new(code: WalletErrorCode, context: &'static str) -> Self {
         Self {
             code,
@@ -43,6 +44,7 @@ impl WalletFailure {
         }
     }
 
+    #[inline(never)]
     pub(super) fn js(value: JsValue) -> Self {
         Self {
             code: WalletErrorCode::Transport,
@@ -51,10 +53,12 @@ impl WalletFailure {
         }
     }
 
+    #[inline(never)]
     pub(super) fn invalid() -> Self {
         Self::new(WalletErrorCode::InvalidResponse, "malformed wallet value")
     }
 
+    #[inline(never)]
     pub(super) fn disconnected() -> Self {
         Self::new(
             WalletErrorCode::Disconnected,
@@ -95,14 +99,17 @@ impl Error for WalletFailure {
     }
 }
 
+#[inline(never)]
 pub(super) fn get(value: &JsValue, key: &str) -> Result<JsValue, WalletFailure> {
     Reflect::get(value, &JsValue::from_str(key)).map_err(WalletFailure::js)
 }
 
+#[inline(never)]
 pub(super) fn has(value: &JsValue, key: &str) -> Result<bool, WalletFailure> {
     Reflect::has(value, &JsValue::from_str(key)).map_err(WalletFailure::js)
 }
 
+#[inline(never)]
 pub(super) fn object(value: JsValue) -> Result<JsValue, WalletFailure> {
     if !value.is_object() || value.is_null() || Array::is_array(&value) {
         return Err(WalletFailure::invalid());
@@ -111,12 +118,14 @@ pub(super) fn object(value: JsValue) -> Result<JsValue, WalletFailure> {
     Ok(value)
 }
 
+#[inline(never)]
 pub(super) fn string(value: &JsValue, key: &str) -> Result<String, WalletFailure> {
     get(value, key)?
         .as_string()
         .ok_or_else(WalletFailure::invalid)
 }
 
+#[inline(never)]
 pub(super) fn optional_string(value: &JsValue, key: &str) -> Result<Option<String>, WalletFailure> {
     let value = get(value, key)?;
 
@@ -130,12 +139,14 @@ pub(super) fn optional_string(value: &JsValue, key: &str) -> Result<Option<Strin
         .ok_or_else(WalletFailure::invalid)
 }
 
+#[inline(never)]
 pub(super) fn array(value: JsValue) -> Result<Array, WalletFailure> {
     value
         .dyn_into::<Array>()
         .map_err(|_| WalletFailure::invalid())
 }
 
+#[inline(never)]
 pub(super) fn strings(value: &JsValue, key: &str) -> Result<Vec<String>, WalletFailure> {
     array(get(value, key)?)?
         .iter()
@@ -143,6 +154,7 @@ pub(super) fn strings(value: &JsValue, key: &str) -> Result<Vec<String>, WalletF
         .collect()
 }
 
+#[inline(never)]
 pub(super) fn bytes(value: &JsValue, key: &str) -> Result<Vec<u8>, WalletFailure> {
     get(value, key)?
         .dyn_into::<Uint8Array>()
@@ -150,12 +162,14 @@ pub(super) fn bytes(value: &JsValue, key: &str) -> Result<Vec<u8>, WalletFailure
         .map_err(|_| WalletFailure::invalid())
 }
 
+#[inline(never)]
 pub(super) fn function(value: JsValue) -> Result<Function, WalletFailure> {
     value
         .dyn_into::<Function>()
         .map_err(|_| WalletFailure::invalid())
 }
 
+#[inline(never)]
 pub(super) fn set(value: &Object, key: &str, field: &JsValue) -> Result<(), WalletFailure> {
     if !Reflect::set(value, &JsValue::from_str(key), field).map_err(WalletFailure::js)? {
         return Err(WalletFailure::invalid());
@@ -164,6 +178,7 @@ pub(super) fn set(value: &Object, key: &str, field: &JsValue) -> Result<(), Wall
     Ok(())
 }
 
+#[inline(never)]
 pub(super) fn call(target: &JsValue, method: &str, args: &Array) -> Result<JsValue, WalletFailure> {
     function(get(target, method)?)?
         .apply(target, args)
@@ -181,6 +196,7 @@ pub(super) async fn promise(
     JsFuture::from(promise).await.map_err(WalletFailure::js)
 }
 
+#[inline(never)]
 pub(super) fn one(
     value: JsValue,
     wallet_name: &str,

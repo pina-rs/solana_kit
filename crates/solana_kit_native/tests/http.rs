@@ -13,10 +13,23 @@ use tokio::{
     sync::oneshot,
 };
 
+const HTTP_OK: u16 = 200;
+const HTTP_SERVICE_UNAVAILABLE: u16 = 503;
+const OVERSIZE_HEADER_VALUE_LEN: usize = 256;
+const OVERSIZE_TRAILER_VALUE_LEN: usize = 512;
+const EXCHANGE_TIMEOUT_MS: u64 = 150;
+const KEEP_ALIVE_REPLY_LIMIT: usize = 64;
+const PEER_FIN_WAIT_MS: u64 = 20;
+const GZIP_PAYLOAD_REPEATS: usize = 32;
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn typed_client_executes_through_generic_send_spawn() {
-    let body = br#"{"jsonrpc":"2.0","id":1,"result":{"context":{"slot":18446744073709551615},"value":18446744073709551615}}"#;
-    let (address, server) = server(response(200, body)).await;
+    let body = concat!(
+        r#"{"jsonrpc":"2.0","id":1,"result":"#,
+        r#"{"context":{"slot":18446744073709551615},"value":18446744073709551615}}"#,
+    )
+    .as_bytes();
+    let (address, server) = server(response(HTTP_OK, body)).await;
     let mut config = HttpConfig::default();
     config.headers.insert(
         "authorization",
@@ -33,7 +46,11 @@ async fn typed_client_executes_through_generic_send_spawn() {
     assert!(request.starts_with("POST /rpc?fixture=1 HTTP/1.1\r\n"));
     assert!(request.contains("content-type: application/json\r\n"));
     assert!(request.contains("authorization: Bearer synthetic-local-token\r\n"));
-    assert!(request.ends_with(r#"{"jsonrpc":"2.0","id":1,"method":"getBalance","params":["11111111111111111111111111111111"]}"#));
+    let expected_body = concat!(
+        r#"{"jsonrpc":"2.0","id":1,"method":"getBalance","#,
+        r#""params":["11111111111111111111111111111111"]}"#,
+    );
+    assert!(request.ends_with(expected_body));
 }
 
 async fn spawn_balance<T>(transport: T) -> solana_kit_client::methods::Contextual<u64>
@@ -55,7 +72,7 @@ where
 #[tokio::test]
 async fn body_budgets_apply_to_fixed_chunked_and_close_delimited_bodies() {
     for bytes in [
-        response(200, b"1234"),
+        response(HTTP_OK, b"1234"),
         b"HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n2\r\n12\r\n2\r\n34\r\n0\r\n\r\n"
             .to_vec(),
         b"HTTP/1.1 200 OK\r\nConnection: close\r\n\r\n1234".to_vec(),
@@ -69,11 +86,16 @@ async fn body_budgets_apply_to_fixed_chunked_and_close_delimited_bodies() {
 
 #[tokio::test]
 async fn status_and_bounded_error_body_survive() {
-    let reply = raw(response(503, b"try later"), 9, HttpConfig::default())
-        .await
-        .unwrap();
-    assert_eq!(reply.status, 503);
-    assert_eq!(reply.body, b"try later");
+    let payload = b"try later";
+    let reply = raw(
+        response(HTTP_SERVICE_UNAVAILABLE, payload),
+        payload.len(),
+        HttpConfig::default(),
+    )
+    .await
+    .unwrap();
+    assert_eq!(reply.status, HTTP_SERVICE_UNAVAILABLE);
+    assert_eq!(reply.body, payload);
 }
 
 #[tokio::test]
@@ -110,7 +132,7 @@ async fn parser_enforces_header_byte_and_field_budgets() {
     };
     let bytes = format!(
         "HTTP/1.1 200 OK\r\nX-Huge: {}\r\nContent-Length: 0\r\n\r\n",
-        "a".repeat(256)
+        "a".repeat(OVERSIZE_HEADER_VALUE_LEN)
     );
     assert_eq!(
         raw(bytes.into_bytes(), 0, config).await.unwrap_err().kind,
@@ -121,7 +143,10 @@ async fn parser_enforces_header_byte_and_field_budgets() {
         ..HttpConfig::default()
     };
     assert_eq!(
-        raw(response(200, b""), 0, config).await.unwrap_err().kind,
+        raw(response(HTTP_OK, b""), 0, config)
+            .await
+            .unwrap_err()
+            .kind,
         Kind::HeaderLimit
     );
 }
@@ -168,7 +193,7 @@ async fn deadline_covers_headers_and_body_and_closes_owned_socket() {
             assert_eq!(eof(&mut socket).await.unwrap(), 0);
         });
         let config = HttpConfig {
-            exchange_timeout: Duration::from_millis(150),
+            exchange_timeout: Duration::from_millis(EXCHANGE_TIMEOUT_MS),
             ..HttpConfig::default()
         };
         let adapter = NativeHttp::new(&format!("http://{address}/"), config).unwrap();
@@ -273,7 +298,7 @@ async fn known_oversize_rejects_before_waiting_for_declared_body() {
 
 #[tokio::test]
 async fn exact_header_byte_boundary_and_trailer_budget_are_enforced() {
-    let bytes = response(200, b"");
+    let bytes = response(HTTP_OK, b"");
     let exact = bytes.len();
     assert!(
         raw(
@@ -303,7 +328,7 @@ async fn exact_header_byte_boundary_and_trailer_budget_are_enforced() {
     );
     let bytes = format!(
         "HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n\r\n0\r\nX-Large: {}\r\n\r\n",
-        "a".repeat(512)
+        "a".repeat(OVERSIZE_TRAILER_VALUE_LEN)
     );
     let error = raw(
         bytes.into_bytes(),
@@ -352,4 +377,125 @@ async fn dropping_directly_polled_exchange_closes_without_a_driver_task() {
     }
     drop(exchange);
     server.await.unwrap();
+}
+
+#[tokio::test]
+async fn keep_alive_reuses_one_connection_and_reconnects_after_peer_close() {
+    let listener = listener().await;
+    let address = listener.local_addr().unwrap();
+    let accepts = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let accepts_server = Arc::clone(&accepts);
+
+    let server = tokio::spawn(async move {
+        // First connection serves 3 requests on the same socket, then closes.
+        let (mut socket, _) = listener.accept().await.unwrap();
+        accepts_server.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+
+        for index in 0..3 {
+            let req = read_request(&mut socket).await;
+            let req_text = std::str::from_utf8(&req).unwrap();
+            assert!(req_text.contains("accept-encoding: gzip\r\n"));
+            let body = format!("reply-{index}");
+            let resp = format!(
+                "HTTP/1.1 200 OK\r\nContent-Length: {}\r\n\r\n{body}",
+                body.len()
+            );
+            socket.write_all(resp.as_bytes()).await.unwrap();
+        }
+
+        drop(socket);
+
+        // Second connection serves the 4th request after idle peer close.
+        let (mut socket, _) = listener.accept().await.unwrap();
+        accepts_server.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let _ = read_request(&mut socket).await;
+        socket
+            .write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 7\r\nConnection: close\r\n\r\nreply-3")
+            .await
+            .unwrap();
+    });
+
+    let adapter = NativeHttp::new(&format!("http://{address}/rpc"), HttpConfig::default()).unwrap();
+
+    for index in 0..3 {
+        let reply = adapter
+            .exchange(request(KEEP_ALIVE_REPLY_LIMIT))
+            .await
+            .unwrap();
+        assert_eq!(reply.body, format!("reply-{index}").as_bytes());
+    }
+
+    assert_eq!(accepts.load(std::sync::atomic::Ordering::Relaxed), 1);
+
+    // Wait briefly so the peer's FIN reaches the idle socket, then send 4th request.
+    tokio::time::sleep(Duration::from_millis(PEER_FIN_WAIT_MS)).await;
+    let reply = adapter
+        .exchange(request(KEEP_ALIVE_REPLY_LIMIT))
+        .await
+        .unwrap();
+    assert_eq!(reply.body, b"reply-3");
+    assert_eq!(accepts.load(std::sync::atomic::Ordering::Relaxed), 2);
+    server.await.unwrap();
+}
+
+fn encode_stored_gzip(payload: &[u8]) -> Vec<u8> {
+    const GZIP_HEADER: [u8; 10] = [0x1f, 0x8b, 0x08, 0, 0, 0, 0, 0, 0, 0xff];
+    const FINAL_STORED_BLOCK: u8 = 0x01;
+    const CRC_POLY: u32 = 0xedb8_8320;
+    const BITS_PER_BYTE: usize = 8;
+    const STORED_OVERHEAD: usize = 5;
+    const TRAILER_BYTES: usize = 8;
+
+    let mut crc = 0xffff_ffff_u32;
+
+    for &byte in payload {
+        crc ^= u32::from(byte);
+
+        for _ in 0..BITS_PER_BYTE {
+            crc = if crc & 1 != 0 {
+                (crc >> 1) ^ CRC_POLY
+            } else {
+                crc >> 1
+            };
+        }
+    }
+
+    let len = u16::try_from(payload.len()).unwrap();
+    let mut out =
+        Vec::with_capacity(GZIP_HEADER.len() + STORED_OVERHEAD + payload.len() + TRAILER_BYTES);
+    out.extend_from_slice(&GZIP_HEADER);
+    out.push(FINAL_STORED_BLOCK);
+    out.extend_from_slice(&len.to_le_bytes());
+    out.extend_from_slice(&(!len).to_le_bytes());
+    out.extend_from_slice(payload);
+    out.extend_from_slice(&(!crc).to_le_bytes());
+    out.extend_from_slice(&(payload.len() as u32).to_le_bytes());
+    out
+}
+
+#[tokio::test]
+async fn gzip_responses_decompress_within_max_reply_bytes() {
+    let plain = b"{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":\"compressed-payload-ok\"}"
+        .repeat(GZIP_PAYLOAD_REPEATS);
+    let compressed = encode_stored_gzip(&plain);
+
+    let mut wire = format!(
+        concat!(
+            "HTTP/1.1 200 OK\r\nContent-Encoding: gzip\r\n",
+            "Content-Length: {}\r\nConnection: close\r\n\r\n",
+        ),
+        compressed.len()
+    )
+    .into_bytes();
+    wire.extend_from_slice(&compressed);
+
+    let reply = raw(wire.clone(), plain.len(), HttpConfig::default())
+        .await
+        .unwrap();
+    assert_eq!(reply.body, plain);
+
+    let err = raw(wire, plain.len() - 1, HttpConfig::default())
+        .await
+        .unwrap_err();
+    assert_eq!(err.kind, Kind::BodyLimit);
 }

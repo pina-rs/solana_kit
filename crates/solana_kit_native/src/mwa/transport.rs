@@ -1,7 +1,7 @@
 use super::MwaError;
 use crate::{
     WsConfig,
-    websocket_connect::{self, Socket, SocketIo},
+    websocket_connect::{self, Socket, WsStream},
 };
 use base64::{Engine, engine::general_purpose::STANDARD};
 use futures_util::{SinkExt, StreamExt};
@@ -39,7 +39,8 @@ pub(super) async fn connect(
     }
 
     let tcp = connect_tcp(port).await?;
-    let stream: Box<dyn SocketIo> = Box::new(tcp);
+    let _ = tcp.set_nodelay(true);
+    let stream = WsStream::Plain(tcp);
     let mut request = endpoint.into_client_request().map_err(MwaError::Socket)?;
     request.headers_mut().insert(
         "sec-websocket-protocol",

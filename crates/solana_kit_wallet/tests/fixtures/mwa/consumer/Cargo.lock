@@ -652,7 +652,7 @@ dependencies = [
  "bs58",
  "curve25519-dalek",
  "ed25519-dalek",
- "sha2 0.10.9",
+ "sha2 0.11.2",
  "subtle",
  "zeroize",
 ]

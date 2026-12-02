@@ -159,13 +159,10 @@ impl Reactor {
                 .iter()
                 .flat_map(|(_, entry)| [&entry.signal, &entry.timer])
                 .collect();
-            let mut ids: Vec<_> = poll(&signals)
+            poll(&signals)
                 .into_iter()
                 .map(|index| *entries[index as usize / 2].0)
-                .collect();
-            ids.sort_unstable();
-            ids.dedup();
-            ids
+                .collect::<Vec<_>>()
         };
         let wakers: Vec<_> = {
             let mut registry = self.0.borrow_mut();

@@ -4,10 +4,10 @@ use crate::{
     Presence,
     methods::submission::{ExecutionStatus, TransactionFailure},
 };
-use base64::{Engine, engine::general_purpose::STANDARD};
 use serde::{Deserialize, Deserializer};
 use serde_json::value::RawValue;
 use solana_kit_core::Address;
+use std::borrow::Cow;
 
 /// Reward category reported by the node.
 ///
@@ -199,13 +199,13 @@ pub struct ReturnData {
     pub data: Vec<u8>,
 }
 fn return_bytes<'de, D: Deserializer<'de>>(d: D) -> Result<Vec<u8>, D::Error> {
-    let (text, encoding) = <(String, String)>::deserialize(d)?;
+    let (text, encoding) = <(Cow<'de, str>, Cow<'de, str>)>::deserialize(d)?;
 
     if encoding != "base64" {
         return Err(serde::de::Error::custom("return data must use base64"));
     }
 
-    STANDARD.decode(text).map_err(serde::de::Error::custom)
+    crate::serde_wire::decode_base64(&text).map_err(|_| serde::de::Error::custom("invalid base64"))
 }
 /// Complete standard transaction metadata; absence and explicit null stay distinct.
 #[derive(Debug, Deserialize)]

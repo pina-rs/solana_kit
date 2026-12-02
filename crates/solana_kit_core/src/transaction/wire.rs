@@ -14,6 +14,9 @@ const VERSION_MASK: u8 = 128;
 const SHORT_MASK: u8 = VERSION_MASK - 1;
 const MAX_ACCOUNTS: usize = 256;
 const SIGNATURE_SIZE: usize = 64;
+const MESSAGE_OVERHEAD_ESTIMATE: usize = 40;
+const ADDRESS_SIZE: usize = 32;
+const INSTRUCTION_SIZE_ESTIMATE: usize = 16;
 
 // Bound the entire input first, then parse only complete fields. Validation is
 // deliberately separate from the local compiler's privilege restrictions.
@@ -34,20 +37,10 @@ pub(super) fn decode(bytes: &[u8]) -> Result<Message, Error> {
 
     let mut reader = Reader { bytes, offset: 0 };
     let (version, header) = reader.header()?;
-    let count = reader.length()?;
-
-    if count > MAX_ACCOUNTS {
-        return Err(Error::InvalidIndex);
-    }
-
-    let mut static_accounts = Vec::new();
-
-    for _ in 0..count {
-        static_accounts.push(Address::from_bytes(reader.array()?));
-    }
-
+    let static_accounts = reader.static_accounts()?;
     let lifetime = Lifetime::Unresolved(Hash::from_bytes(reader.array()?));
     let instructions = reader.instructions()?;
+
     let lookups = if version == Version::V0 {
         reader.lookups()?
     } else {
@@ -158,15 +151,17 @@ pub(super) fn encode_message(message: &Message) -> Result<Vec<u8>, Error> {
         return v1::encode_message(message);
     }
 
-    // Version-dependent sections are necessary because legacy omits both the
-    // version prefix and lookup count, while v0 always carries them.
-    let mut bytes = Vec::new();
+    let estimated = (MESSAGE_OVERHEAD_ESTIMATE
+        + message.static_accounts.len() * ADDRESS_SIZE
+        + message.instructions.len() * INSTRUCTION_SIZE_ESTIMATE)
+        .min(PACKET_SIZE);
+    let mut bytes = Vec::with_capacity(estimated);
 
     if message.version == Version::V0 {
         bytes.push(VERSION_MASK);
     }
 
-    bytes.extend([
+    bytes.extend_from_slice(&[
         message.header.required_signatures,
         message.header.readonly_signers,
         message.header.readonly_unsigned,
@@ -174,31 +169,46 @@ pub(super) fn encode_message(message: &Message) -> Result<Vec<u8>, Error> {
     length(&mut bytes, message.static_accounts.len())?;
 
     for address in &message.static_accounts {
-        bytes.extend(address.as_bytes());
+        bytes.extend_from_slice(address.as_bytes());
     }
 
-    bytes.extend(message.lifetime.token().as_bytes());
-    length(&mut bytes, message.instructions.len())?;
-
-    for instruction in &message.instructions {
-        bytes.push(instruction.program_index);
-        sequence(&mut bytes, &instruction.accounts)?;
-        sequence(&mut bytes, &instruction.data)?;
-    }
+    bytes.extend_from_slice(message.lifetime.token().as_bytes());
+    encode_instructions(&mut bytes, &message.instructions)?;
 
     if message.version == Version::V0 {
-        length(&mut bytes, message.lookups.len())?;
-
-        for lookup in &message.lookups {
-            bytes.extend(lookup.address.as_bytes());
-            sequence(&mut bytes, &lookup.writable)?;
-            sequence(&mut bytes, &lookup.readonly)?;
-        }
+        encode_lookups(&mut bytes, &message.lookups)?;
     }
 
     packet_size(message.version, bytes.len(), message.signers().len())?;
 
     Ok(bytes)
+}
+
+fn encode_instructions(
+    bytes: &mut Vec<u8>,
+    instructions: &[CompiledInstruction],
+) -> Result<(), Error> {
+    length(bytes, instructions.len())?;
+
+    for instruction in instructions {
+        bytes.push(instruction.program_index);
+        sequence(bytes, &instruction.accounts)?;
+        sequence(bytes, &instruction.data)?;
+    }
+
+    Ok(())
+}
+
+fn encode_lookups(bytes: &mut Vec<u8>, lookups: &[Lookup]) -> Result<(), Error> {
+    length(bytes, lookups.len())?;
+
+    for lookup in lookups {
+        bytes.extend_from_slice(lookup.address.as_bytes());
+        sequence(bytes, &lookup.writable)?;
+        sequence(bytes, &lookup.readonly)?;
+    }
+
+    Ok(())
 }
 
 pub(super) fn decode_transaction(bytes: &[u8]) -> Result<Transaction, Error> {
@@ -211,19 +221,7 @@ pub(super) fn decode_transaction(bytes: &[u8]) -> Result<Transaction, Error> {
     }
 
     let mut reader = Reader { bytes, offset: 0 };
-    let count = reader.length()?;
-
-    if count > PACKET_SIZE / SIGNATURE_SIZE {
-        return Err(Error::InvalidLength);
-    }
-
-    let mut signatures = Vec::new();
-
-    for _ in 0..count {
-        let bytes = reader.array()?;
-        signatures.push((bytes != [0; 64]).then(|| Signature::from_bytes(bytes)));
-    }
-
+    let signatures = reader.signatures()?;
     let message = decode(reader.take(bytes.len() - reader.offset)?)?;
 
     if message.signers().len() != signatures.len() {
@@ -245,26 +243,38 @@ pub(super) fn encode_transaction(
         transaction.message.bytes.len(),
         transaction.signatures.len(),
     )?;
-    let mut bytes = Vec::new();
+    let total = transaction.message.bytes.len() + transaction.signatures.len() * SIGNATURE_SIZE + 3;
+    let mut bytes = Vec::with_capacity(total);
+
     if transaction.message.version == Version::V1 {
-        bytes.extend(&transaction.message.bytes);
+        bytes.extend_from_slice(&transaction.message.bytes);
     } else {
         length(&mut bytes, transaction.signatures.len())?;
     }
 
-    for signature in &transaction.signatures {
+    encode_signatures(&mut bytes, &transaction.signatures, require_all)?;
+
+    if transaction.message.version != Version::V1 {
+        bytes.extend_from_slice(&transaction.message.bytes);
+    }
+
+    Ok(bytes)
+}
+
+fn encode_signatures(
+    bytes: &mut Vec<u8>,
+    signatures: &[Option<Signature>],
+    require_all: bool,
+) -> Result<(), Error> {
+    for signature in signatures {
         if require_all && signature.is_none() {
             return Err(Error::MissingSignature);
         }
 
-        bytes.extend(signature.map_or([0; 64], Signature::to_bytes));
+        bytes.extend_from_slice(&signature.map_or([0; SIGNATURE_SIZE], Signature::to_bytes));
     }
 
-    if transaction.message.version != Version::V1 {
-        bytes.extend(&transaction.message.bytes);
-    }
-
-    Ok(bytes)
+    Ok(())
 }
 
 pub(super) fn packet_limit(version: Version) -> usize {
@@ -354,6 +364,39 @@ impl<'a> Reader<'a> {
                 readonly_unsigned: self.byte()?,
             },
         ))
+    }
+
+    fn static_accounts(&mut self) -> Result<Vec<Address>, Error> {
+        let count = self.length()?;
+
+        if count > MAX_ACCOUNTS {
+            return Err(Error::InvalidIndex);
+        }
+
+        let mut accounts = Vec::with_capacity(count);
+
+        for _ in 0..count {
+            accounts.push(Address::from_bytes(self.array()?));
+        }
+
+        Ok(accounts)
+    }
+
+    fn signatures(&mut self) -> Result<Vec<Option<Signature>>, Error> {
+        let count = self.length()?;
+
+        if count > PACKET_SIZE / SIGNATURE_SIZE {
+            return Err(Error::InvalidLength);
+        }
+
+        let mut signatures = Vec::with_capacity(count);
+
+        for _ in 0..count {
+            let bytes = self.array()?;
+            signatures.push((bytes != [0; SIGNATURE_SIZE]).then(|| Signature::from_bytes(bytes)));
+        }
+
+        Ok(signatures)
     }
 
     pub(super) fn take(&mut self, count: usize) -> Result<&'a [u8], Error> {

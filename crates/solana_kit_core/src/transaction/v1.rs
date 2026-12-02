@@ -1,6 +1,6 @@
 //! Message-first version-one wire sharing the immutable transaction owners.
 
-use alloc::{collections::BTreeSet, vec::Vec};
+use alloc::vec::Vec;
 
 use crate::{Address, Hash, Signature};
 
@@ -18,15 +18,19 @@ pub(super) const MAX_INSTRUCTIONS: usize = 64;
 // Version-one's additional bounds and uniqueness are wire constraints, unlike
 // local construction's readonly-program restriction.
 pub(super) fn validate(message: &Message) -> Result<(), Error> {
-    let unique: BTreeSet<_> = message.static_accounts.iter().collect();
-
     validate_counts(
         message.header.required_signatures,
         message.static_accounts.len(),
         message.instructions.len(),
     )?;
 
-    if unique.len() != message.static_accounts.len() || !message.lookups.is_empty() {
+    let has_duplicate = message
+        .static_accounts
+        .iter()
+        .enumerate()
+        .any(|(index, address)| message.static_accounts[..index].contains(address));
+
+    if has_duplicate || !message.lookups.is_empty() {
         return Err(Error::InvalidV1Limits);
     }
 
@@ -98,7 +102,7 @@ pub(super) fn decode_prefix(bytes: &[u8]) -> Result<(Message, usize), Error> {
         readonly_signers: reader.byte()?,
         readonly_unsigned: reader.byte()?,
     };
-    let mask = u32::from_le_bytes(reader.array()?);
+    let mask = reader.read_u32_le()?;
     V1Config::validate_mask(mask)?;
     let lifetime = Lifetime::Unresolved(Hash::from_bytes(reader.array()?));
     let instruction_count = usize::from(reader.byte()?);
@@ -106,7 +110,7 @@ pub(super) fn decode_prefix(bytes: &[u8]) -> Result<(Message, usize), Error> {
 
     validate_counts(header.required_signatures, address_count, instruction_count)?;
 
-    let mut static_accounts = Vec::new();
+    let mut static_accounts = Vec::with_capacity(address_count);
 
     for _ in 0..address_count {
         static_accounts.push(Address::from_bytes(reader.array()?));
@@ -132,7 +136,7 @@ pub(super) fn decode_prefix(bytes: &[u8]) -> Result<(Message, usize), Error> {
 pub(super) fn decode_transaction(bytes: &[u8]) -> Result<Transaction, Error> {
     let (message, offset) = decode_prefix(bytes)?;
     let mut reader = Reader { bytes, offset };
-    let mut signatures = Vec::new();
+    let mut signatures = Vec::with_capacity(message.signers().len());
 
     for _ in message.signers() {
         let value = reader.array()?;
@@ -174,38 +178,45 @@ pub fn decompile_transaction_config(mask: u32, values: &[u8]) -> Result<V1Config
 }
 
 impl Reader<'_> {
+    fn read_u32_le(&mut self) -> Result<u32, Error> {
+        let bytes = self.take(4)?;
+        Ok(u32::from_le_bytes([bytes[0], bytes[1], bytes[2], bytes[3]]))
+    }
+
+    fn read_u64_le(&mut self) -> Result<u64, Error> {
+        let low = u64::from(self.read_u32_le()?);
+        let high = u64::from(self.read_u32_le()?);
+        Ok(low | (high << 32))
+    }
+
     fn config(&mut self, mask: u32) -> Result<V1Config, Error> {
         let mut config = V1Config::default();
 
         if mask & PRIORITY_MASK != 0 {
-            config = config.with_priority_fee(u64::from_le_bytes(self.array()?));
+            config = config.with_priority_fee(self.read_u64_le()?);
         }
 
         if mask & COMPUTE_BIT != 0 {
-            config = config.with_compute_unit_limit(u32::from_le_bytes(self.array()?));
+            config = config.with_compute_unit_limit(self.read_u32_le()?);
         }
 
         if mask & LOADED_BIT != 0 {
-            config = config.with_loaded_accounts_data_limit(u32::from_le_bytes(self.array()?));
+            config = config.with_loaded_accounts_data_limit(self.read_u32_le()?);
         }
 
         if mask & HEAP_BIT != 0 {
-            config = config.with_heap_size(HeapSize::new(u32::from_le_bytes(self.array()?))?);
+            config = config.with_heap_size(HeapSize::new(self.read_u32_le()?)?);
         }
 
         Ok(config)
     }
 
     fn v1_instructions(&mut self, count: usize) -> Result<Vec<CompiledInstruction>, Error> {
-        let mut headers = Vec::new();
+        let headers = self.take(count * 4)?;
+        let (chunks, _) = headers.as_chunks::<4>();
+        let mut instructions = Vec::with_capacity(count);
 
-        for _ in 0..count {
-            headers.push(self.array::<4>()?);
-        }
-
-        let mut instructions = Vec::new();
-
-        for [program_index, accounts, low, high] in headers {
+        for &[program_index, accounts, low, high] in chunks {
             instructions.push(CompiledInstruction {
                 program_index,
                 accounts: self.take(usize::from(accounts))?.to_vec(),

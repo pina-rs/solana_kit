@@ -113,9 +113,13 @@ fn framing_rejects_wrong_version_id_ambiguous_duplicate_and_trailing_data() {
 #[test]
 fn required_context_value_and_nullable_account_have_distinct_missing_policy() {
     let null = envelope(&format!(r#"{{"context":{CONTEXT},"value":null}}"#));
-    let value: crate::wire::NullableContext<crate::wire::Account> =
-        json::response(REQUEST_ID, reply(null), Limits::default()).unwrap();
-    assert!(value.value.is_none());
+    let is_none = json::decode_response(REQUEST_ID, &reply(null), Limits::default(), |raw| {
+        let value: crate::wire::NullableContext<crate::wire::Account<'_>> =
+            serde_json::from_str(raw).map_err(Error::Schema)?;
+        Ok(value.value.is_none())
+    })
+    .unwrap();
+    assert!(is_none);
 
     for malformed in [
         format!(r#"{{"context":{CONTEXT}}}"#),
@@ -123,10 +127,15 @@ fn required_context_value_and_nullable_account_have_distinct_missing_policy() {
         r#"{"context":{},"value":null}"#.into(),
     ] {
         assert!(
-            json::response::<crate::wire::NullableContext<crate::wire::Account>>(
+            json::decode_response(
                 REQUEST_ID,
-                reply(envelope(&malformed)),
-                Limits::default()
+                &reply(envelope(&malformed)),
+                Limits::default(),
+                |raw| {
+                    let _: crate::wire::NullableContext<crate::wire::Account<'_>> =
+                        serde_json::from_str(raw).map_err(Error::Schema)?;
+                    Ok(())
+                }
             )
             .is_err()
         );
@@ -152,9 +161,18 @@ fn typed_blockhash_and_account_reject_bad_domain_values() {
     let account = format!(
         r#"{{"context":{CONTEXT},"value":{{"executable":false,"lamports":18446744073709551615,"owner":"{ADDRESS}","space":0,"rentEpoch":18446744073709551615,"data":["","base64"]}}}}"#
     );
-    let value: crate::wire::NullableContext<crate::wire::Account> =
-        json::response(REQUEST_ID, reply(envelope(&account)), Limits::default()).unwrap();
-    assert_eq!(value.value.unwrap().lamports, u64::MAX);
+    let lamports = json::decode_response(
+        REQUEST_ID,
+        &reply(envelope(&account)),
+        Limits::default(),
+        |raw| {
+            let value: crate::wire::NullableContext<crate::wire::Account<'_>> =
+                serde_json::from_str(raw).map_err(Error::Schema)?;
+            Ok(value.value.unwrap().lamports)
+        },
+    )
+    .unwrap();
+    assert_eq!(lamports, u64::MAX);
 
     for malformed in [
         account.replace(ADDRESS, "bad"),
@@ -162,10 +180,15 @@ fn typed_blockhash_and_account_reject_bad_domain_values() {
         account.replace("false", "0"),
     ] {
         assert!(
-            json::response::<crate::wire::NullableContext<crate::wire::Account>>(
+            json::decode_response(
                 REQUEST_ID,
-                reply(envelope(&malformed)),
-                Limits::default()
+                &reply(envelope(&malformed)),
+                Limits::default(),
+                |raw| {
+                    let _: crate::wire::NullableContext<crate::wire::Account<'_>> =
+                        serde_json::from_str(raw).map_err(Error::Schema)?;
+                    Ok(())
+                }
             )
             .is_err()
         );

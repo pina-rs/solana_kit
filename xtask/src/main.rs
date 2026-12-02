@@ -10,6 +10,7 @@ mod gates;
 mod generated_wallet;
 mod package_rehearsal;
 mod package_review;
+mod perf;
 mod process;
 mod registry_fixture;
 mod runtimes;
@@ -50,6 +51,9 @@ fn main() -> Result<()> {
         Command::PackageRehearsal(path) => package_rehearsal::run(&path),
         Command::RegistryFixture(path) => registry_fixture::run(&path),
         Command::RustReleaseSelection(path) => rust_release_selection::run(&path),
+        Command::Perf => perf::report(),
+        Command::PerfCheck => perf::check(),
+        Command::PerfUpdate => perf::update_baseline(),
         Command::All => {
             runtimes::native()?;
             runtimes::browser()?;

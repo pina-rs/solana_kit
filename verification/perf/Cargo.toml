@@ -1,0 +1,32 @@
+[workspace]
+members = [
+  "bench",
+  "probes/browser-dapp-full",
+  "probes/browser-rpc-default",
+  "probes/browser-rpc-min",
+  "probes/browser-ws",
+  "probes/core-crypto",
+  "probes/core-portable",
+  "probes/native-rpc",
+  "probes/wasi-http",
+  "runner",
+]
+resolver = "3"
+
+[workspace.package]
+edition = "2024"
+license = "Unlicense"
+publish = false
+
+[profile.wasm-size]
+inherits = "release"
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
+
+[profile.wasm-inspect]
+inherits = "wasm-size"
+strip = false
+debug = 1

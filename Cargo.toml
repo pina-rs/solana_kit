@@ -56,6 +56,7 @@ exclude = [
   "verification/signer-capabilities",
   "verification/stake-loader-portable",
   "verification/wasi-text-sockets",
+  "verification/perf",
 ]
 resolver = "3"
 

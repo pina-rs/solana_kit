@@ -1,12 +1,11 @@
 //! Typed submission requests keep wire encoding explicit.
 use super::{SignatureStatus, SignedWire};
-use crate::methods::history::{parse, signature};
+use crate::methods::history::parse;
 use crate::{
     Error,
     methods::{Commitment, Contextual, Method, ReadConfig},
 };
-use base64::{Engine, engine::general_purpose::STANDARD};
-use serde::{Deserialize, Serialize, Serializer, ser::SerializeSeq};
+use serde::{Serialize, Serializer, ser::SerializeSeq};
 use solana_kit_core::{Address, Signature};
 
 /// Wire encoding selected by the caller; independent of message version.
@@ -54,20 +53,30 @@ pub struct SendConfig {
 impl Serialize for SendTransaction<'_> {
     fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
         #[derive(Serialize)]
-        struct Config<'a> {
+        #[serde(rename_all = "camelCase")]
+        struct Config {
             encoding: WireEncoding,
-            #[serde(flatten)]
-            options: &'a SendConfig,
+            #[serde(skip_serializing_if = "Option::is_none")]
+            skip_preflight: Option<bool>,
+            #[serde(skip_serializing_if = "Option::is_none")]
+            preflight_commitment: Option<Commitment>,
+            #[serde(skip_serializing_if = "Option::is_none")]
+            max_retries: Option<u64>,
+            #[serde(skip_serializing_if = "Option::is_none")]
+            min_context_slot: Option<u64>,
         }
         let encoded = match self.encoding {
             WireEncoding::Base58 => bs58::encode(self.wire.bytes()).into_string(),
-            WireEncoding::Base64 => STANDARD.encode(self.wire.bytes()),
+            WireEncoding::Base64 => crate::serde_wire::encode_base64(self.wire.bytes()),
         };
         (
             encoded,
             Config {
                 encoding: self.encoding,
-                options: &self.config,
+                skip_preflight: self.config.skip_preflight,
+                preflight_commitment: self.config.preflight_commitment,
+                max_retries: self.config.max_retries,
+                min_context_slot: self.config.min_context_slot,
             },
         )
             .serialize(s)
@@ -91,9 +100,7 @@ impl Method for SendTransaction<'_> {
     }
 }
 fn decode_signature(json: &str) -> Result<Signature, Error> {
-    #[derive(Deserialize)]
-    struct Wire(#[serde(deserialize_with = "signature")] Signature);
-    parse::<Wire>(json).map(|wire| wire.0)
+    crate::validate::decode::decode_signature(json)
 }
 
 /// Estimates fees for the exact message bytes encoded canonically as base64.
@@ -101,8 +108,8 @@ fn decode_signature(json: &str) -> Result<Signature, Error> {
 pub struct FeeForMessage<'a>(pub &'a [u8], pub Option<ReadConfig>);
 impl Serialize for FeeForMessage<'_> {
     fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
-        let mut seq = s.serialize_seq(None)?;
-        seq.serialize_element(&STANDARD.encode(self.0))?;
+        let mut seq = s.serialize_seq(Some(1 + usize::from(self.1.is_some())))?;
+        seq.serialize_element(&crate::serde_wire::encode_base64(self.0))?;
 
         if let Some(config) = self.1 {
             seq.serialize_element(&config)?;
@@ -135,8 +142,8 @@ pub struct AirdropConfig {
 pub struct RequestAirdrop(pub Address, pub u64, pub Option<AirdropConfig>);
 impl Serialize for RequestAirdrop {
     fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
-        let mut seq = s.serialize_seq(None)?;
-        seq.serialize_element(&self.0.to_string())?;
+        let mut seq = s.serialize_seq(Some(2 + usize::from(self.2.is_some())))?;
+        seq.serialize_element(&crate::serde_wire::SerializeAddress(self.0))?;
         seq.serialize_element(&self.1)?;
 
         if let Some(config) = self.2 {
@@ -174,8 +181,8 @@ impl Serialize for SignatureStatuses<'_> {
             ));
         }
 
-        let mut seq = s.serialize_seq(None)?;
-        seq.serialize_element(&self.0.iter().map(ToString::to_string).collect::<Vec<_>>())?;
+        let mut seq = s.serialize_seq(Some(1 + usize::from(self.1.is_some())))?;
+        seq.serialize_element(&crate::serde_wire::SerializeSignatures(self.0))?;
 
         if let Some(config) = self.1 {
             seq.serialize_element(&config)?;

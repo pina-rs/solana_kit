@@ -1,6 +1,6 @@
 //! Caller-resolved decompilation back to an uncompiled instruction view.
 
-use alloc::{collections::BTreeSet, vec::Vec};
+use alloc::vec::Vec;
 
 use crate::{
     AccountLookupMeta, AccountMeta, AccountRole, Address, Instruction, InstructionAccount,
@@ -217,17 +217,17 @@ fn loaded_accounts(
 }
 
 fn validate_snapshots(tables: &[LookupTable]) -> Result<(), Error> {
-    if tables
-        .iter()
-        .any(|table| table.addresses.len() > MAX_ACCOUNTS)
-    {
-        return Err(Error::InvalidLookup);
-    }
+    for (index, table) in tables.iter().enumerate() {
+        if table.addresses.len() > MAX_ACCOUNTS {
+            return Err(Error::InvalidLookup);
+        }
 
-    let mut seen = BTreeSet::new();
-
-    if tables.iter().any(|table| !seen.insert(table.address)) {
-        return Err(Error::InvalidLookup);
+        if tables[..index]
+            .iter()
+            .any(|earlier| earlier.address == table.address)
+        {
+            return Err(Error::InvalidLookup);
+        }
     }
 
     Ok(())

@@ -16,7 +16,10 @@ impl Endpoint {
     pub fn parse(text: &str) -> Result<Self, &'static str> {
         validate_characters(text)?;
         let (secure, rest) = scheme(text)?;
-        let split = rest.find(['/', '?']).unwrap_or(rest.len());
+        let split = rest
+            .bytes()
+            .position(|byte| matches!(byte, b'/' | b'?'))
+            .unwrap_or(rest.len());
         let authority = &rest[..split];
         let suffix = &rest[split..];
         validate_authority(authority)?;
@@ -24,7 +27,10 @@ impl Endpoint {
         let path = if suffix.is_empty() {
             "/".into()
         } else if suffix.starts_with('?') {
-            format!("/{suffix}")
+            let mut path = String::with_capacity(suffix.len() + 1);
+            path.push('/');
+            path.push_str(suffix);
+            path
         } else {
             suffix.into()
         };
@@ -39,10 +45,9 @@ impl Endpoint {
 
 /// Rejects URL syntax that could smuggle credentials or alter HTTP framing.
 fn validate_characters(text: &str) -> Result<(), &'static str> {
-    if !text.is_ascii()
-        || text.bytes().any(|byte| byte <= b' ' || byte == b'\x7f')
-        || text.contains(['#', '@', '\\'])
-    {
+    if text.bytes().any(|byte| {
+        !byte.is_ascii() || byte <= b' ' || matches!(byte, b'\x7f' | b'#' | b'@' | b'\\')
+    }) {
         return Err("invalid endpoint characters");
     }
 
@@ -92,10 +97,15 @@ fn validate_authority(authority: &str) -> Result<(), &'static str> {
 
 /// Separates IPv6 colons from the optional port separator without losing brackets.
 fn ipv6_authority(authority: &str) -> Result<(&str, Option<&str>), &'static str> {
-    let end = authority.find(']').ok_or("invalid IPv6 authority")?;
-    authority[1..end]
-        .parse::<std::net::Ipv6Addr>()
-        .map_err(|_| "invalid IPv6")?;
+    let end = authority
+        .bytes()
+        .position(|byte| byte == b']')
+        .ok_or("invalid IPv6 authority")?;
+
+    if !is_valid_ipv6(&authority[1..end]) {
+        return Err("invalid IPv6");
+    }
+
     let port = authority[end + 1..].strip_prefix(':');
 
     if end + 1 != authority.len() && port.is_none() {
@@ -103,6 +113,79 @@ fn ipv6_authority(authority: &str) -> Result<(&str, Option<&str>), &'static str>
     }
 
     Ok((&authority[..=end], port))
+}
+
+const MAX_IPV6_LEN: usize = 45;
+const IPV6_GROUPS: usize = 8;
+const IPV6_HEX_GROUP_MAX_LEN: usize = 4;
+const IPV4_OCTETS: usize = 4;
+
+/// Compact RFC 4291 IPv6 literal validator avoiding `core::net::parser` code bloat in WASM.
+fn is_valid_ipv6(text: &str) -> bool {
+    if text.is_empty() || text.len() > MAX_IPV6_LEN {
+        return false;
+    }
+
+    if let Some((left, right)) = text.split_once("::") {
+        let Some(left_groups) = count_ipv6_groups(left, false) else {
+            return false;
+        };
+        let Some(right_groups) = count_ipv6_groups(right, true) else {
+            return false;
+        };
+
+        return left_groups + right_groups < IPV6_GROUPS;
+    }
+
+    count_ipv6_groups(text, true) == Some(IPV6_GROUPS)
+}
+
+/// Counts colon-separated IPv6 groups, allowing a trailing IPv4 address when `allow_ipv4` is set.
+fn count_ipv6_groups(segment: &str, allow_ipv4: bool) -> Option<usize> {
+    if segment.is_empty() {
+        return Some(0);
+    }
+
+    let mut groups = 0usize;
+    let mut parts = segment.split(':').peekable();
+
+    while let Some(part) = parts.next() {
+        let is_last = parts.peek().is_none();
+
+        if allow_ipv4 && is_last && part.contains('.') {
+            is_valid_ipv4(part).then_some(())?;
+            groups += 2;
+        } else {
+            is_valid_hex_group(part).then_some(())?;
+            groups += 1;
+        }
+    }
+
+    Some(groups)
+}
+
+fn is_valid_hex_group(part: &str) -> bool {
+    !part.is_empty()
+        && part.len() <= IPV6_HEX_GROUP_MAX_LEN
+        && part.bytes().all(|byte| byte.is_ascii_hexdigit())
+}
+
+fn is_valid_ipv4(text: &str) -> bool {
+    let mut octets = 0usize;
+
+    for part in text.split('.') {
+        if part.is_empty()
+            || (part.len() > 1 && part.starts_with('0'))
+            || !part.bytes().all(|byte| byte.is_ascii_digit())
+            || part.parse::<u8>().is_err()
+        {
+            return false;
+        }
+
+        octets += 1;
+    }
+
+    octets == IPV4_OCTETS
 }
 
 /// Rejects signs and empty ports even when the integer parser would accept them.

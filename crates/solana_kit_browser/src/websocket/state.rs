@@ -64,63 +64,49 @@ impl Shared {
         };
         wake(waker);
     }
-    // Reserve both queue budgets before copying data out of browser-owned storage.
+    /// Reserves both queue budgets before copying data out of browser-owned storage.
     fn message(&self, event: MessageEvent) {
         if self.state.borrow().phase != Phase::Open {
             return;
         }
 
-        let incoming = match Incoming::new(event.data(), self.config.message_bytes) {
-            Ok(incoming) => incoming,
-            Err(error) => {
-                self.stop(Some(error));
-                return;
-            }
-        };
+        match self.enqueue_message(event) {
+            Ok(waker) => wake(waker),
+            Err(error) => self.stop(Some(error)),
+        }
+    }
 
-        let waker = {
-            let mut state = self.state.borrow_mut();
+    fn enqueue_message(&self, event: MessageEvent) -> Result<Option<Waker>, WsError> {
+        let incoming = Incoming::new(event.data(), self.config.message_bytes)?;
+        let mut state = self.state.borrow_mut();
 
-            if state.queue.len() >= self.config.queue_messages
-                || incoming.len() > self.config.queue_bytes.saturating_sub(state.bytes)
-            {
-                drop(state);
-                self.stop(Some(WsError::QueueLimit));
+        if !self.has_queue_capacity(&state, incoming.len()) {
+            return Err(WsError::QueueLimit);
+        }
 
-                return;
-            }
+        let frame = incoming.copy()?;
+        state.bytes += frame.len();
+        state.queue.push_back(frame);
+        Ok(state.waker.take())
+    }
 
-            let frame = match incoming.copy() {
-                Ok(frame) => frame,
-                Err(error) => {
-                    drop(state);
-                    self.stop(Some(error));
-
-                    return;
-                }
-            };
-
-            state.bytes += frame.len();
-
-            state.queue.push_back(frame);
-            state.waker.take()
-        };
-        wake(waker);
+    fn has_queue_capacity(&self, state: &State, len: usize) -> bool {
+        state.queue.len() < self.config.queue_messages
+            && len <= self.config.queue_bytes.saturating_sub(state.bytes)
     }
 }
 enum Incoming {
+    ReadyText(String),
     Text(js_sys::JsString, usize),
     Binary(js_sys::Uint8Array, usize),
 }
 impl Incoming {
+    /// Validates incoming text or binary payloads against `max` before copying.
     fn new(data: wasm_bindgen::JsValue, max: usize) -> Result<Self, WsError> {
         let incoming = if let Some(text) = data.dyn_ref::<js_sys::JsString>() {
-            let bytes = utf8_len(text, max)?;
-            Self::Text(text.clone(), bytes)
+            Self::from_text(text, max)?
         } else if data.is_instance_of::<js_sys::ArrayBuffer>() {
-            let bytes = js_sys::Uint8Array::new(&data);
-            let len = usize::try_from(bytes.length()).map_err(|_| WsError::MessageLimit)?;
-            Self::Binary(bytes, len)
+            Self::from_binary(&data)?
         } else {
             return Err(WsError::Binary);
         };
@@ -132,14 +118,43 @@ impl Incoming {
         Ok(incoming)
     }
 
+    /// Uses a single FFI copy when worst-case UTF-16 expansion fits in `max`, otherwise chunks.
+    fn from_text(text: &js_sys::JsString, max: usize) -> Result<Self, WsError> {
+        let units = usize::try_from(text.length()).map_err(|_| WsError::MessageLimit)?;
+
+        // Every UTF-16 code unit encodes to at least 1 UTF-8 byte.
+        if units > max {
+            return Err(WsError::MessageLimit);
+        }
+
+        // Every UTF-16 code unit encodes to at most 3 UTF-8 bytes; when the worst-case
+        // bound already fits in `max`, copy once in a single FFI call instead of scanning.
+        if units.saturating_mul(3) <= max {
+            let owned = text.as_string().ok_or(WsError::Binary)?;
+
+            return Ok(Self::ReadyText(owned));
+        }
+
+        let bytes = utf8_len_chunked(text, units, max)?;
+        Ok(Self::Text(text.clone(), bytes))
+    }
+
+    fn from_binary(data: &wasm_bindgen::JsValue) -> Result<Self, WsError> {
+        let bytes = js_sys::Uint8Array::new(data);
+        let len = usize::try_from(bytes.length()).map_err(|_| WsError::MessageLimit)?;
+        Ok(Self::Binary(bytes, len))
+    }
+
     fn len(&self) -> usize {
         match self {
+            Self::ReadyText(text) => text.len(),
             Self::Text(_, len) | Self::Binary(_, len) => *len,
         }
     }
 
     fn copy(self) -> Result<ReceivedFrame, WsError> {
         match self {
+            Self::ReadyText(text) => Ok(ReceivedFrame::Text(text)),
             Self::Text(text, _) => text
                 .as_string()
                 .map(ReceivedFrame::Text)
@@ -149,45 +164,42 @@ impl Incoming {
     }
 }
 
-fn utf8_len(text: &js_sys::JsString, max: usize) -> Result<usize, WsError> {
-    let mut index = 0;
-    let mut bytes = 0_usize;
+/// Measures exact UTF-8 byte length in 4 KiB UTF-16 chunks without splitting surrogate pairs,
+/// cutting FFI crossings from 2 per code unit to 1 per 4096 code units while bounding memory.
+fn utf8_len_chunked(text: &js_sys::JsString, units: usize, max: usize) -> Result<usize, WsError> {
+    const CHUNK_UNITS: u32 = 4096;
+    const HIGH_SURROGATE_MIN: f64 = 55296.0;
+    const HIGH_SURROGATE_MAX: f64 = 56319.0;
 
-    while index < text.length() {
-        let (width, units) = utf8_width(text, index);
-        bytes = bytes.checked_add(width).ok_or(WsError::MessageLimit)?;
+    let total = u32::try_from(units).map_err(|_| WsError::MessageLimit)?;
+    let mut offset = 0u32;
+    let mut bytes = 0usize;
+
+    while offset < total {
+        let mut end = offset.saturating_add(CHUNK_UNITS).min(total);
+
+        if end < total {
+            let last = text.char_code_at(end - 1);
+
+            if (HIGH_SURROGATE_MIN..=HIGH_SURROGATE_MAX).contains(&last) {
+                end += 1;
+            }
+        }
+
+        let chunk = text.slice(offset, end);
+        let chunk_str = chunk.as_string().ok_or(WsError::Binary)?;
+        bytes = bytes
+            .checked_add(chunk_str.len())
+            .ok_or(WsError::MessageLimit)?;
 
         if bytes > max {
             return Err(WsError::MessageLimit);
         }
 
-        index += units;
+        offset = end;
     }
 
     Ok(bytes)
-}
-
-// A paired surrogate consumes two code units; isolated surrogates become replacement characters.
-fn utf8_width(text: &js_sys::JsString, index: u32) -> (usize, u32) {
-    const ASCII_MAX: f64 = 127.0;
-    const TWO_BYTE_MAX: f64 = 2047.0;
-    const HIGH_SURROGATE: std::ops::RangeInclusive<f64> = 55296.0..=56319.0;
-    const LOW_SURROGATE: std::ops::RangeInclusive<f64> = 56320.0..=57343.0;
-    let unit = text.char_code_at(index);
-
-    if unit <= ASCII_MAX {
-        return (1, 1);
-    }
-
-    if unit <= TWO_BYTE_MAX {
-        return (2, 1);
-    }
-
-    let paired = HIGH_SURROGATE.contains(&unit)
-        && index + 1 < text.length()
-        && LOW_SURROGATE.contains(&text.char_code_at(index + 1));
-
-    if paired { (4, 2) } else { (3, 1) }
 }
 fn wake(waker: Option<Waker>) {
     if let Some(waker) = waker {

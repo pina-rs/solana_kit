@@ -4,11 +4,65 @@ use crate::{WsConfig, websocket_connect::Socket};
 use futures_util::{Sink, Stream};
 use solana_kit_client::subscriptions::{ReceivedFrame, TextSocket};
 use std::{
+    future::Future,
     pin::Pin,
     task::{Context, Poll},
+    time::Duration,
 };
-use tokio::time::Sleep;
+use tokio::time::{Instant, Sleep};
 use tokio_tungstenite::tungstenite::{Error, Message};
+
+/// Reusable pinned sleep slot avoiding heap allocation on every WebSocket frame.
+struct TimerSlot {
+    sleep: Option<Pin<Box<Sleep>>>,
+    armed: bool,
+}
+
+impl TimerSlot {
+    fn new() -> Self {
+        Self {
+            sleep: None,
+            armed: false,
+        }
+    }
+
+    fn arm(&mut self, duration: Duration) {
+        let deadline = Instant::now() + duration;
+
+        match self.sleep.as_mut() {
+            Some(sleep) => sleep.as_mut().reset(deadline),
+            None => self.sleep = Some(Box::pin(tokio::time::sleep_until(deadline))),
+        }
+
+        self.armed = true;
+    }
+
+    fn disarm(&mut self) {
+        self.armed = false;
+    }
+
+    fn is_armed(&self) -> bool {
+        self.armed
+    }
+
+    fn poll_armed(&mut self, cx: &mut Context<'_>) -> bool {
+        if !self.armed {
+            return false;
+        }
+
+        self.sleep
+            .as_mut()
+            .is_some_and(|sleep| sleep.as_mut().poll(cx).is_ready())
+    }
+
+    fn poll_or_arm(&mut self, cx: &mut Context<'_>, duration: Duration) -> bool {
+        if !self.armed {
+            self.arm(duration);
+        }
+
+        self.poll_armed(cx)
+    }
+}
 
 /// Native socket progress for an application-owned typed subscription Session.
 ///
@@ -19,9 +73,9 @@ pub struct NativeSubscriptionSocket {
     socket: Option<Socket>,
     config: WsConfig,
     outgoing: Option<String>,
-    read: Option<Pin<Box<Sleep>>>,
-    write: Option<Pin<Box<Sleep>>>,
-    close: Option<Pin<Box<Sleep>>>,
+    read: TimerSlot,
+    write: TimerSlot,
+    close: TimerSlot,
 }
 impl From<NativeWebSocket> for NativeSubscriptionSocket {
     fn from(value: NativeWebSocket) -> Self {
@@ -29,9 +83,9 @@ impl From<NativeWebSocket> for NativeSubscriptionSocket {
             socket: value.socket,
             config: value.config,
             outgoing: None,
-            read: None,
-            write: None,
-            close: None,
+            read: TimerSlot::new(),
+            write: TimerSlot::new(),
+            close: TimerSlot::new(),
         }
     }
 }
@@ -42,7 +96,7 @@ impl TextSocket for NativeSubscriptionSocket {
             return Err(WsError::Closed);
         }
 
-        if self.write.is_some() {
+        if self.write.is_armed() {
             return Err(WsError::Protocol);
         }
 
@@ -51,7 +105,7 @@ impl TextSocket for NativeSubscriptionSocket {
         }
 
         self.outgoing = Some(text.into());
-        self.write = Some(Box::pin(tokio::time::sleep(self.config.operation_timeout)));
+        self.write.arm(self.config.operation_timeout);
 
         Ok(())
     }
@@ -63,7 +117,7 @@ impl TextSocket for NativeSubscriptionSocket {
         &mut self,
         cx: &mut Context<'_>,
     ) -> Poll<Result<Option<ReceivedFrame>, WsError>> {
-        if elapsed(&mut self.read, cx, self.config.operation_timeout) {
+        if self.read.poll_or_arm(cx, self.config.operation_timeout) {
             self.socket.take();
 
             return Poll::Ready(Err(WsError::Deadline));
@@ -72,7 +126,7 @@ impl TextSocket for NativeSubscriptionSocket {
         let result = self.receive(cx);
 
         if result.is_ready() {
-            self.read = None;
+            self.read.disarm();
         }
 
         self.finish(result)
@@ -82,7 +136,7 @@ impl TextSocket for NativeSubscriptionSocket {
             return Poll::Ready(Ok(()));
         }
 
-        if elapsed(&mut self.close, cx, self.config.operation_timeout) {
+        if self.close.poll_or_arm(cx, self.config.operation_timeout) {
             self.socket.take();
 
             return Poll::Ready(Err(WsError::Deadline));
@@ -94,7 +148,7 @@ impl TextSocket for NativeSubscriptionSocket {
             Poll::Pending => Poll::Pending,
             Poll::Ready(result) => {
                 self.socket.take();
-                self.close = None;
+                self.close.disarm();
                 Poll::Ready(result.map_err(socket_error))
             }
         }
@@ -102,9 +156,7 @@ impl TextSocket for NativeSubscriptionSocket {
 }
 impl NativeSubscriptionSocket {
     fn flush(&mut self, cx: &mut Context<'_>) -> Poll<Result<(), WsError>> {
-        if let Some(timer) = self.write.as_mut()
-            && timer.as_mut().poll(cx).is_ready()
-        {
+        if self.write.poll_armed(cx) {
             return Poll::Ready(Err(WsError::Deadline));
         }
 
@@ -119,7 +171,7 @@ impl NativeSubscriptionSocket {
         }
 
         core::task::ready!(Pin::new(socket).poll_flush(cx)).map_err(socket_error)?;
-        self.write = None;
+        self.write.disarm();
         Poll::Ready(Ok(()))
     }
     // Bound control-frame work so a busy peer cannot starve other executor tasks.
@@ -171,16 +223,4 @@ fn data_frame(message: Message, maximum: usize) -> Result<ReceivedFrame, WsError
         Message::Binary(bytes) => Ok(ReceivedFrame::Binary(bytes.to_vec())),
         _ => Err(WsError::Protocol),
     }
-}
-
-fn elapsed(
-    timer: &mut Option<Pin<Box<Sleep>>>,
-    cx: &mut Context<'_>,
-    duration: std::time::Duration,
-) -> bool {
-    timer
-        .get_or_insert_with(|| Box::pin(tokio::time::sleep(duration)))
-        .as_mut()
-        .poll(cx)
-        .is_ready()
 }

@@ -11,7 +11,7 @@
 //! immediately, and retained candidates are dropped when the budget is
 //! exhausted, the entropy host fails, or the caller cancels the returned future.
 
-use alloc::{string::ToString, vec::Vec};
+use alloc::vec::Vec;
 use core::{fmt, future::poll_fn, task::Poll};
 
 use super::{Entropy, ExportableKeypair};
@@ -68,11 +68,14 @@ impl<'a> GrindPattern<'a> {
     /// Tests one address without generating a key.
     #[must_use]
     pub fn matches(self, address: Address) -> bool {
-        let text = address.to_string();
+        let mut buffer = [0u8; 44];
+        let len = crate::encoding::encode_fixed(address.as_bytes(), &mut buffer);
+        let text = &buffer[..len];
+        let literal = self.literal.as_bytes();
 
         match self.position {
-            Position::Prefix => text.starts_with(self.literal),
-            Position::Suffix => text.ends_with(self.literal),
+            Position::Prefix => text.starts_with(literal),
+            Position::Suffix => text.ends_with(literal),
         }
     }
 

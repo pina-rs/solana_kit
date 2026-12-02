@@ -1,5 +1,4 @@
 //! Pinned context URI/base64 representation at the optional JSON boundary.
-use base64::{Engine, engine::general_purpose::STANDARD};
 use serde::{Serialize, Serializer};
 use serde_json::value::RawValue;
 use solana_kit_core::errors::{Context, ContextError, ContextValue};
@@ -24,7 +23,7 @@ pub fn encode_context(context: &Context) -> Result<String, ContextError> {
         return Err(ContextError::Limit);
     }
 
-    Ok(STANDARD.encode(query))
+    Ok(crate::serde_wire::encode_base64(query.as_bytes()))
 }
 
 /// Decodes bounded context; malformed encodings and overflowing integers are errors.
@@ -33,9 +32,7 @@ pub fn decode_context(encoded: &str) -> Result<Context, ContextError> {
         return Err(ContextError::Limit);
     }
 
-    let bytes = STANDARD
-        .decode(encoded)
-        .map_err(|_| ContextError::Encoding)?;
+    let bytes = crate::serde_wire::decode_base64(encoded).map_err(|_| ContextError::Encoding)?;
     let query = String::from_utf8(bytes).map_err(|_| ContextError::Encoding)?;
     let mut context = Context::default();
 

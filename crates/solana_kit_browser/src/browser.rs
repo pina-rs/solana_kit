@@ -95,21 +95,33 @@ impl BrowserHttp {
 
 /// Reject ambiguous spelling before WHATWG URL normalization can hide it.
 fn parse_endpoint(endpoint: &str) -> Result<String, ConfigError> {
-    let (scheme, rest) = endpoint
-        .split_once("://")
-        .ok_or(ConfigError("invalid absolute HTTP endpoint"))?;
-    let authority = rest.split(['/', '?', '#']).next().unwrap_or("");
-
-    if !scheme.eq_ignore_ascii_case("http") && !scheme.eq_ignore_ascii_case("https") {
+    let rest = if let Some(rest) = endpoint
+        .get(..7)
+        .filter(|prefix| prefix.eq_ignore_ascii_case("http://"))
+        .map(|_| &endpoint[7..])
+    {
+        rest
+    } else if let Some(rest) = endpoint
+        .get(..8)
+        .filter(|prefix| prefix.eq_ignore_ascii_case("https://"))
+        .map(|_| &endpoint[8..])
+    {
+        rest
+    } else {
         return Err(ConfigError("invalid absolute HTTP endpoint"));
-    }
+    };
+
+    let authority_end = rest
+        .bytes()
+        .position(|byte| matches!(byte, b'/' | b'?' | b'#'))
+        .unwrap_or(rest.len());
+    let authority = &rest[..authority_end];
 
     if authority.is_empty()
-        || authority.contains('@')
-        || endpoint.contains(['#', '\\'])
+        || authority.bytes().any(|byte| byte == b'@')
         || endpoint
             .bytes()
-            .any(|byte| byte.is_ascii_control() || byte == b' ')
+            .any(|byte| matches!(byte, b'#' | b'\\' | b' ') || byte.is_ascii_control())
     {
         return Err(ConfigError("invalid absolute HTTP endpoint"));
     }
@@ -291,7 +303,7 @@ async fn execute_http(
         return Err(failure(Kind::InvalidResponse));
     }
 
-    check_length(&response, max_reply_bytes)?;
+    let length_hint = check_length(&response, max_reply_bytes)?;
     let status = response.status();
     let Some(stream) = response.body() else {
         return Ok(Reply {
@@ -304,7 +316,7 @@ async fn execute_http(
         .dyn_into::<ReadableStreamDefaultReader>()
         .map_err(|cause| caused_failure(Kind::Unavailable, cause.into()))?;
     owner.reader = Some(reader);
-    let body = collect(&owner, max_reply_bytes).await?;
+    let body = collect(&owner, max_reply_bytes, length_hint).await?;
 
     Ok(Reply { status, body })
 }
@@ -452,7 +464,7 @@ fn rest_headers(
     Ok(headers)
 }
 
-fn check_length(response: &Response, max: usize) -> Result<(), TransportError> {
+fn check_length(response: &Response, max: usize) -> Result<Option<usize>, TransportError> {
     let headers = response.headers();
     let encoding = headers
         .get("content-encoding")
@@ -460,7 +472,7 @@ fn check_length(response: &Response, max: usize) -> Result<(), TransportError> {
 
     // CORS can hide Content-Encoding, so an absent header is not an identity guarantee.
     if encoding.as_deref() != Some("identity") {
-        return Ok(());
+        return Ok(None);
     }
 
     if let Some(length) = headers
@@ -474,29 +486,37 @@ fn check_length(response: &Response, max: usize) -> Result<(), TransportError> {
         if u128::from(length) > max as u128 {
             return Err(failure(Kind::BodyLimit));
         }
+
+        return Ok(usize::try_from(length).ok());
     }
 
-    Ok(())
+    Ok(None)
 }
-async fn collect(owner: &ExchangeOwner, max: usize) -> Result<Vec<u8>, TransportError> {
-    let mut body = Vec::new();
+async fn collect(
+    owner: &ExchangeOwner,
+    max: usize,
+    length_hint: Option<usize>,
+) -> Result<Vec<u8>, TransportError> {
+    let mut body = Vec::with_capacity(length_hint.unwrap_or(0).min(max).min(65_536));
     let reader = owner
         .reader
         .as_ref()
         .ok_or_else(|| failure(Kind::Unavailable))?;
+    let done_key = JsValue::from_str("done");
+    let value_key = JsValue::from_str("value");
 
     loop {
         let value = JsFuture::from(reader.read())
             .await
             .map_err(|cause| owner.error(cause))?;
-        let done = Reflect::get(&value, &JsValue::from_str("done"))
+        let done = Reflect::get(&value, &done_key)
             .map_err(|cause| caused_failure(Kind::InvalidResponse, cause))?;
 
         if done.as_bool() == Some(true) {
             return Ok(body);
         }
 
-        let chunk = Reflect::get(&value, &JsValue::from_str("value"))
+        let chunk = Reflect::get(&value, &value_key)
             .map_err(|cause| caused_failure(Kind::InvalidResponse, cause))?;
         let chunk = chunk
             .dyn_into::<Uint8Array>()

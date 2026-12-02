@@ -1,0 +1,17 @@
+[package]
+name = "perf_bench"
+version = "0.1.0"
+edition.workspace = true
+publish = false
+
+[dependencies]
+base64 = "0.22.1"
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
+solana_kit_client = { path = "../../../crates/solana_kit_client", features = ["parsed-accounts"] }
+solana_kit_core = { path = "../../../crates/solana_kit_core", features = ["crypto", "text-codecs"] }
+solana_kit_native = { path = "../../../crates/solana_kit_native" }
+solana_kit_system = { path = "../../../crates/solana_kit_system" }
+tokio = { version = "=1.54.1", features = ["rt-multi-thread", "macros", "net", "io-util", "time", "sync"] }
+tokio-tungstenite = { version = "=0.29.0", default-features = false, features = ["handshake"] }
+futures-util = { version = "=0.3.34", default-features = false, features = ["sink", "std"] }

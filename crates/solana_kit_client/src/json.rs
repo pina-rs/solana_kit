@@ -2,9 +2,10 @@
 
 use std::fmt;
 
-use serde::de::{DeserializeOwned, Visitor};
-use serde::{Deserialize, Deserializer, Serialize};
-use serde_json::value::RawValue;
+#[cfg(test)]
+use serde::de::DeserializeOwned;
+use serde::de::Visitor;
+use serde::{Deserialize, Deserializer};
 
 use crate::methods::Method;
 use crate::{Error, Reply, Request};
@@ -45,27 +46,8 @@ impl<'de, T: Deserialize<'de>> Deserialize<'de> for Presence<T> {
     }
 }
 
-#[derive(Serialize)]
-struct Frame<'a> {
-    jsonrpc: &'static str,
-    id: u64,
-    method: &'static str,
-    params: &'a RawValue,
-}
-
 pub fn request<R: Method>(id: u64, method: &R, limits: Limits) -> Result<Request, Error> {
-    let params_bytes = request_buffer::encode(method, limits.bytes)?;
-    let params: &RawValue = serde_json::from_slice(&params_bytes)?;
-    let body = request_buffer::encode(
-        &Frame {
-            jsonrpc: "2.0",
-            id,
-            method: R::NAME,
-            params,
-        },
-        limits.bytes,
-    )?;
-    check_limits(&body, limits)?;
+    let body = request_buffer::encode_request(id, R::NAME, method, limits)?;
 
     Ok(Request {
         body,
@@ -119,25 +101,14 @@ impl ScanState {
     }
 }
 
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct Envelope {
-    jsonrpc: String,
-    id: u64,
-    #[serde(default)]
-    result: Presence<Box<RawValue>>,
-    #[serde(default)]
-    error: Presence<Box<RawValue>>,
-}
-
-pub fn response<R: DeserializeOwned>(id: u64, reply: Reply, limits: Limits) -> Result<R, Error> {
+/// Zero-copy non-generic JSON-RPC 2.0 response validation returning the raw `result` JSON slice.
+#[inline(never)]
+pub(crate) fn extract_result(id: u64, reply: &Reply, limits: Limits) -> Result<&str, Error> {
     if !(200..300).contains(&reply.status) {
         return Err(Error::Status(reply.status));
     }
 
-    check_limits(&reply.body, limits)?;
-    crate::validate::unique(&reply.body)?;
-    let envelope: Envelope = serde_json::from_slice(&reply.body)?;
+    let envelope = crate::validate::parse_response_envelope(&reply.body, limits)?;
 
     if envelope.jsonrpc != "2.0" {
         return Err(Error::Envelope);
@@ -148,14 +119,29 @@ pub fn response<R: DeserializeOwned>(id: u64, reply: Reply, limits: Limits) -> R
     }
 
     match (envelope.result, envelope.error) {
-        (Presence::Present(raw), Presence::Missing) => {
-            serde_json::from_str(raw.get()).map_err(Error::Schema)
-        }
-        (Presence::Missing, Presence::Present(raw)) => {
-            Err(Error::Remote(serde_json::from_str(raw.get())?))
-        }
+        (Some(result), None) => Ok(result),
+        (None, Some(error)) => Err(Error::Remote(crate::validate::decode::decode_remote_error(
+            error,
+        )?)),
         _ => Err(Error::Envelope),
     }
+}
+
+#[cfg(test)]
+pub(crate) fn decode_response<T>(
+    id: u64,
+    reply: &Reply,
+    limits: Limits,
+    decode: impl FnOnce(&str) -> Result<T, Error>,
+) -> Result<T, Error> {
+    let result = extract_result(id, reply, limits)?;
+    decode(result)
+}
+
+#[cfg(test)]
+pub fn response<R: DeserializeOwned>(id: u64, reply: Reply, limits: Limits) -> Result<R, Error> {
+    let result = extract_result(id, &reply, limits)?;
+    serde_json::from_str(result).map_err(Error::Schema)
 }
 
 /// Required nullable field: serde's ordinary Option also accepts a missing field.

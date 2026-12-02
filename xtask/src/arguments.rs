@@ -26,6 +26,9 @@ pub(crate) enum Command {
     PackageRehearsal(PathBuf),
     RegistryFixture(PathBuf),
     RustReleaseSelection(PathBuf),
+    Perf,
+    PerfCheck,
+    PerfUpdate,
     All,
 }
 
@@ -67,6 +70,9 @@ pub(crate) fn parse(arguments: &[OsString]) -> Result<Command> {
         "gates" => no_arguments(paths, command, Command::Gates),
         "dependency-graphs" => no_arguments(paths, command, Command::DependencyGraphs),
         "consumer" => no_arguments(paths, command, Command::Consumer),
+        "perf" => no_arguments(paths, command, Command::Perf),
+        "perf-check" => no_arguments(paths, command, Command::PerfCheck),
+        "perf-update" => no_arguments(paths, command, Command::PerfUpdate),
         "all" => no_arguments(paths, command, Command::All),
         _ => bail!("unknown verification command: {command}; {USAGE}"),
     }

@@ -9,7 +9,7 @@ pub use inflation::*;
 use super::{Commitment, Contextual, Method, ReadConfig};
 use crate::Error;
 use serde::ser::SerializeSeq;
-use serde::{Deserialize, Serialize, Serializer};
+use serde::{Serialize, Serializer};
 use solana_kit_core::Address;
 
 /// Optional confirmation constraint for methods without a minimum-slot option.
@@ -58,23 +58,18 @@ macro_rules! config_method {
 pub(super) use config_method;
 
 fn address<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Address, D::Error> {
-    String::deserialize(d)?
-        .parse()
-        .map_err(serde::de::Error::custom)
+    crate::serde_wire::deserialize_address(d)
 }
 
 fn addresses<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Vec<Address>, D::Error> {
-    Vec::<String>::deserialize(d)?
-        .into_iter()
-        .map(|text| text.parse().map_err(serde::de::Error::custom))
-        .collect()
+    crate::serde_wire::deserialize_addresses(d)
 }
 
 fn optional_address<S: Serializer>(
     address: &Option<Address>,
     serializer: S,
 ) -> Result<S::Ok, S::Error> {
-    address.map(|value| value.to_string()).serialize(serializer)
+    crate::serde_wire::serialize_optional_address(address, serializer)
 }
 
 config_method!(

@@ -16,15 +16,7 @@ use solana_kit_core::{Address, accounts::Account};
 pub struct TokenAmount(pub u64);
 impl<'de> Deserialize<'de> for TokenAmount {
     fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
-        let text = String::deserialize(d)?;
-
-        if text.is_empty() || !text.bytes().all(|byte| byte.is_ascii_digit()) {
-            return Err(serde::de::Error::custom(
-                "unsigned decimal token amount required",
-            ));
-        }
-
-        text.parse().map(Self).map_err(serde::de::Error::custom)
+        crate::serde_wire::deserialize_u64_decimal(d).map(Self)
     }
 }
 
@@ -65,7 +57,11 @@ macro_rules! balance_method {
     ($type:ident, $name:literal, $response:ty) => {
         impl Serialize for $type {
             fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
-                params(s, &self.0.to_string(), &self.1)
+                params(
+                    s,
+                    crate::serde_wire::format_address(self.0).as_str(),
+                    &self.1,
+                )
             }
         }
         impl Method for $type {
@@ -102,13 +98,15 @@ impl Serialize for TokenAccountFilter {
         #[derive(Serialize)]
         #[serde(rename_all = "camelCase")]
         enum Wire {
-            Mint(String),
-            ProgramId(String),
+            Mint(crate::serde_wire::SerializeAddress),
+            ProgramId(crate::serde_wire::SerializeAddress),
         }
 
         match self {
-            Self::Mint(address) => Wire::Mint(address.to_string()),
-            Self::ProgramId(address) => Wire::ProgramId(address.to_string()),
+            Self::Mint(address) => Wire::Mint(crate::serde_wire::SerializeAddress(*address)),
+            Self::ProgramId(address) => {
+                Wire::ProgramId(crate::serde_wire::SerializeAddress(*address))
+            }
         }
         .serialize(s)
     }

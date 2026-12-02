@@ -38,6 +38,7 @@ pub mod rest;
 /// Caller-owned bounded subscription protocol.
 pub mod subscriptions;
 
+mod serde_wire;
 mod validate;
 mod wire;
 
@@ -47,7 +48,6 @@ use std::sync::atomic::{AtomicU32, Ordering};
 pub use errors::{Error, RemoteError, TransportError, TransportFailureKind};
 pub use json::{Limits, Presence};
 use methods::Method;
-use serde_json::value::RawValue;
 
 /// Owned JSON request and receive budget for one exchange.
 #[derive(Debug)]
@@ -114,9 +114,14 @@ impl<T: Transport> Client<T> {
     pub async fn call<R: Method>(&self, method: R) -> Result<R::Response, Error> {
         let id = self.reserve_id()?;
         let request = json::request(id, &method, self.limits)?;
-        let reply = self.transport.exchange(request).await?;
-        let result: Box<RawValue> = json::response(id, reply, self.limits)?;
-        method.decode(result.get())
+        let reply = self.exchange_raw(request).await?;
+        let result = json::extract_result(id, &reply, self.limits)?;
+        method.decode(result)
+    }
+
+    #[inline(never)]
+    async fn exchange_raw(&self, request: Request) -> Result<Reply, Error> {
+        self.transport.exchange(request).await.map_err(Error::from)
     }
 
     fn reserve_id(&self) -> Result<u64, Error> {

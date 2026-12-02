@@ -1,11 +1,14 @@
 //! One handshake future owns DNS, TCP and TLS until the caller receives the socket.
 use crate::{ConfigError, WsConfig, WsError, endpoint::Endpoint};
+use std::io;
+use std::pin::Pin;
 use std::sync::Arc;
+use std::task::{Context, Poll};
 use tokio::{
-    io::{AsyncRead, AsyncWrite},
+    io::{AsyncRead, AsyncWrite, ReadBuf},
     net::TcpStream,
 };
-use tokio_rustls::{TlsConnector, rustls::pki_types::ServerName};
+use tokio_rustls::{TlsConnector, client::TlsStream, rustls::pki_types::ServerName};
 use tokio_tungstenite::{
     WebSocketStream,
     tungstenite::{
@@ -14,9 +17,52 @@ use tokio_tungstenite::{
     },
 };
 
-pub(crate) trait SocketIo: AsyncRead + AsyncWrite + Unpin + Send {}
-impl<T: AsyncRead + AsyncWrite + Unpin + Send> SocketIo for T {}
-pub(crate) type Socket = WebSocketStream<Box<dyn SocketIo>>;
+pub(crate) enum WsStream {
+    Plain(TcpStream),
+    Tls(Box<TlsStream<TcpStream>>),
+}
+
+impl AsyncRead for WsStream {
+    fn poll_read(
+        self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+        buf: &mut ReadBuf<'_>,
+    ) -> Poll<io::Result<()>> {
+        match self.get_mut() {
+            Self::Plain(stream) => Pin::new(stream).poll_read(cx, buf),
+            Self::Tls(stream) => Pin::new(stream.as_mut()).poll_read(cx, buf),
+        }
+    }
+}
+
+impl AsyncWrite for WsStream {
+    fn poll_write(
+        self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+        buf: &[u8],
+    ) -> Poll<io::Result<usize>> {
+        match self.get_mut() {
+            Self::Plain(stream) => Pin::new(stream).poll_write(cx, buf),
+            Self::Tls(stream) => Pin::new(stream.as_mut()).poll_write(cx, buf),
+        }
+    }
+
+    fn poll_flush(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
+        match self.get_mut() {
+            Self::Plain(stream) => Pin::new(stream).poll_flush(cx),
+            Self::Tls(stream) => Pin::new(stream.as_mut()).poll_flush(cx),
+        }
+    }
+
+    fn poll_shutdown(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
+        match self.get_mut() {
+            Self::Plain(stream) => Pin::new(stream).poll_shutdown(cx),
+            Self::Tls(stream) => Pin::new(stream.as_mut()).poll_shutdown(cx),
+        }
+    }
+}
+
+pub(crate) type Socket = WebSocketStream<WsStream>;
 
 pub(crate) fn endpoint(value: &str) -> Result<Endpoint, ConfigError> {
     let mapped = if let Some(suffix) = value.strip_prefix("wss://") {
@@ -47,7 +93,7 @@ pub(crate) async fn open_selected(
     config: &WsConfig,
     protocols: Option<&[&str]>,
 ) -> Result<(Socket, Vec<String>), WsError> {
-    let tls = config.tls.build().map_err(WsError::Config)?;
+    let tls = config.tls.build_arc().map_err(WsError::Config)?;
     let stream = connect_stream(&endpoint, tls).await?;
     let request = client_request(value, config, protocols)?;
     let (socket, response) =
@@ -65,23 +111,24 @@ pub(crate) async fn open_selected(
 
 async fn connect_stream(
     endpoint: &Endpoint,
-    tls: tokio_rustls::rustls::ClientConfig,
-) -> Result<Box<dyn SocketIo>, WsError> {
+    tls: Arc<tokio_rustls::rustls::ClientConfig>,
+) -> Result<WsStream, WsError> {
     let tcp = TcpStream::connect((endpoint.host.as_str(), endpoint.port))
         .await
         .map_err(|_| WsError::Io)?;
+    let _ = tcp.set_nodelay(true);
 
     if !endpoint.secure {
-        return Ok(Box::new(tcp));
+        return Ok(WsStream::Plain(tcp));
     }
 
     let name = ServerName::try_from(endpoint.host.clone()).map_err(|_| WsError::Tls)?;
-    let stream = TlsConnector::from(Arc::new(tls))
+    let stream = TlsConnector::from(tls)
         .connect(name, tcp)
         .await
         .map_err(|_| WsError::Tls)?;
 
-    Ok(Box::new(stream))
+    Ok(WsStream::Tls(Box::new(stream)))
 }
 
 fn client_request(

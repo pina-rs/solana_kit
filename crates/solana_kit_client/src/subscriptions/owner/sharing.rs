@@ -53,7 +53,9 @@ impl SharingKey {
             return Ok(None);
         };
         crate::validate::unique(body).map_err(Error::Json)?;
-        let mut value: serde_json::Value = serde_json::from_slice(body).map_err(Error::Json)?;
+        let text = core::str::from_utf8(body)
+            .map_err(|_| Error::Json(<serde_json::Error as serde::de::Error>::custom("UTF-8")))?;
+        let mut value: serde_json::Value = serde_json::from_str(text).map_err(Error::Json)?;
         value.sort_all_objects();
         let params = value.get("params").ok_or(Failure::Method)?;
 
@@ -117,6 +119,7 @@ impl Physical {
         } else {
             None
         };
+
         self.phase = Phase::Ended;
         true
     }
@@ -230,7 +233,13 @@ impl Connection {
         Ok(())
     }
 
+    /// Drives deadline expiration, lazy unsubscribe, and reclamation in one sweep
+    /// because multiple local consumers may share or abandon the same physical slot.
     pub(super) fn tick_physical(&mut self, now: u64, deadline: u64) -> Result<(), Failure> {
+        if !self.has_pending_work(now) {
+            return Ok(());
+        }
+
         let keys: Vec<_> = self.physical.keys().copied().collect();
 
         for key in keys {
@@ -251,6 +260,20 @@ impl Connection {
         Ok(())
     }
 
+    fn has_pending_work(&self, now: u64) -> bool {
+        let needs_work = self.physical.iter().any(|(key, registration)| {
+            registration.phase.expired(now)
+                || (matches!(registration.phase, Phase::Active(_)) && !self.has_receivers(*key))
+                || (matches!(registration.phase, Phase::Ended) && !registration.quarantined)
+        });
+        let has_abandoned = self
+            .entries
+            .values()
+            .any(|entry| entry.ended && entry.abandoned());
+
+        needs_work || has_abandoned
+    }
+
     fn expire_receivers(&mut self, key: u32) {
         for entry in self
             .entries
@@ -262,16 +285,10 @@ impl Connection {
         }
     }
 
+    /// Reclaims abandoned consumer queues before checking whether a terminal,
+    /// non-quarantined physical registration still has any local references.
     pub(super) fn remove_physical_if_unused(&mut self, key: u32) {
-        let abandoned: Vec<_> = self
-            .entries
-            .iter()
-            .filter_map(|(key, entry)| (entry.ended && entry.abandoned()).then_some(*key))
-            .collect();
-
-        for abandoned in abandoned {
-            self.remove_abandoned(abandoned);
-        }
+        self.prune_abandoned_entries();
 
         let terminal = self
             .physical
@@ -285,6 +302,26 @@ impl Connection {
 
         if terminal && certain && !self.entries.values().any(|entry| entry.physical == key) {
             self.physical.remove(&key);
+        }
+    }
+
+    fn prune_abandoned_entries(&mut self) {
+        if !self
+            .entries
+            .values()
+            .any(|entry| entry.ended && entry.abandoned())
+        {
+            return;
+        }
+
+        let abandoned: Vec<_> = self
+            .entries
+            .iter()
+            .filter_map(|(key, entry)| (entry.ended && entry.abandoned()).then_some(*key))
+            .collect();
+
+        for abandoned in abandoned {
+            self.remove_abandoned(abandoned);
         }
     }
 
