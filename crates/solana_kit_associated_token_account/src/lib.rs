@@ -23,13 +23,13 @@ pub use program::*;
 #[cfg(feature = "crypto")]
 pub use pda::*;
 
-use alloc::vec;
+use alloc::vec::Vec;
 use solana_kit_core::{
-    Instruction,
+    AccountMeta, Instruction,
     codecs::{Error, Limits},
 };
 
-/// All three canonical Associated Token Account invocations.
+/// Canonical Associated Token Account invocations.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum AssociatedTokenInstruction {
     /// Creates an account and fails if it exists.
@@ -38,38 +38,47 @@ pub enum AssociatedTokenInstruction {
     CreateIdempotent(CreateAccounts),
     /// Recovers tokens and lamports from a nested associated account.
     RecoverNested(RecoverNestedAccounts),
+    /// Creates an account with optional bump and length hints.
+    CreateWithArgs(CreateWithArgs),
 }
 
 impl AssociatedTokenInstruction {
-    /// Builds exact ordered metadata and the canonical single-byte discriminator.
+    /// Builds exact ordered metadata and the canonical instruction data.
+    ///
+    /// Create, idempotent create, and nested recovery stay one byte. `CreateWithArgs`
+    /// is the seven-byte SIMD-0567 payload.
     ///
     /// # Errors
     /// Rejects byte or account-count budgets that cannot contain this invocation.
+    /// `CreateWithArgs` also rejects a bump or account-length hint of zero.
     pub fn instruction(self, limits: Limits) -> Result<Instruction, Error> {
-        let count = match self {
-            Self::Create(_) | Self::CreateIdempotent(_) => 6,
-            Self::RecoverNested(_) => 7,
-        };
+        let (data, accounts) = self.payload()?;
 
-        if limits.max_bytes < 1 || count > limits.max_items {
+        if data.len() > limits.max_bytes || accounts.len() > limits.max_items {
             return Err(Error::LimitExceeded);
         }
-
-        let (tag, accounts) = match self {
-            Self::Create(accounts) => (0, accounts.metadata().to_vec()),
-            Self::CreateIdempotent(accounts) => (1, accounts.metadata().to_vec()),
-            Self::RecoverNested(accounts) => (2, accounts.metadata().to_vec()),
-        };
 
         Ok(Instruction {
             program_address: PROGRAM,
             accounts,
-            data: vec![tag],
+            data,
         })
+    }
+
+    fn payload(self) -> Result<(Vec<u8>, Vec<AccountMeta>), Error> {
+        match self {
+            Self::Create(accounts) => Ok((Vec::from([0]), accounts.metadata().to_vec())),
+            Self::CreateIdempotent(accounts) => Ok((Vec::from([1]), accounts.metadata().to_vec())),
+            Self::RecoverNested(accounts) => Ok((Vec::from([2]), accounts.metadata().to_vec())),
+            Self::CreateWithArgs(value) => Ok((value.data()?.to_vec(), value.metadata())),
+        }
     }
 }
 
 /// Fully parses a canonical instruction with exact roles and account counts.
+///
+/// `CreateWithArgs` accepts the six create accounts, or seven when the last is a
+/// readonly rent sysvar. Nested recovery still requires exactly seven accounts.
 ///
 /// # Errors
 /// Rejects foreign programs, wrong counts or roles, unknown tags, truncated or
@@ -86,23 +95,33 @@ pub fn parse_instruction(
         return Err(Error::LimitExceeded);
     }
 
-    let tag = *instruction.data.first().ok_or(Error::Truncated)?;
+    match instruction.data.first().copied() {
+        Some(0..=2) => parse_single_byte(instruction),
+        Some(3) => Ok(AssociatedTokenInstruction::CreateWithArgs(
+            CreateWithArgs::parse(&instruction.data, &instruction.accounts)?,
+        )),
+        Some(_) => Err(Error::InvalidDiscriminator),
+        None => Err(Error::Truncated),
+    }
+}
 
+fn parse_single_byte(instruction: &Instruction) -> Result<AssociatedTokenInstruction, Error> {
     if instruction.data.len() != 1 {
         return Err(Error::TrailingBytes);
     }
 
-    match tag {
+    let accounts = &instruction.accounts;
+
+    match instruction.data[0] {
         0 => Ok(AssociatedTokenInstruction::Create(CreateAccounts::parse(
-            &instruction.accounts,
+            accounts,
         )?)),
         1 => Ok(AssociatedTokenInstruction::CreateIdempotent(
-            CreateAccounts::parse(&instruction.accounts)?,
+            CreateAccounts::parse(accounts)?,
         )),
-        2 => Ok(AssociatedTokenInstruction::RecoverNested(
-            RecoverNestedAccounts::parse(&instruction.accounts)?,
+        _ => Ok(AssociatedTokenInstruction::RecoverNested(
+            RecoverNestedAccounts::parse(accounts)?,
         )),
-        _ => Err(Error::InvalidDiscriminator),
     }
 }
 

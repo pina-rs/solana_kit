@@ -23,8 +23,11 @@ The actual Dart low-level builder accepts arbitrary program identities. Rust
 builders accept the three supported Memo identities and full parsing checks them.
 Rust strings exclude the source's possible unpaired surrogate inputs.
 
-ATA canonical data is exactly one byte, with create tag 0, idempotent create tag 1
-and nested recovery tag 2. Metadata contains six or seven exact ordered accounts.
+ATA create, idempotent create and nested recovery stay one byte (tags 0, 1 and 2).
+`CreateWithArgs` (SIMD-0567, tag 3) is exactly seven bytes: mode, bump hint and a
+little-endian account-length hint. Zero means the hint is absent. Its accounts
+match create, plus an optional trailing readonly rent sysvar. Nested recovery
+still requires exactly seven accounts; extended recovery layouts are rejected.
 Canonical parsing checks identity, count, roles, tag and trailing bytes. Source
 low-level parsers decode only data and permit mutable discriminator values.
 Those permissive standalone codecs are not implemented. System and token account
@@ -50,8 +53,9 @@ mutable data classes and wider capabilities. The global ledger remains unchanged
 The independent source tests and literal probes are retained by the coordinator
 in ignored Unit115 evidence. All 32 original Dart Memo and ATA tests execute.
 Public Rust tests cover literal payloads, nulls, BOMs, malformed UTF-8, metadata,
-all three ATA tags, every wrong role, all unknown tags, trailing and empty data,
-foreign programs, budgets and both Token and Token-2022 PDA literals.
+the original three ATA tags, `CreateWithArgs`, every wrong role, unknown tags
+from 4, trailing and empty data, foreign programs, budgets and both Token and
+Token-2022 PDA literals.
 
 Two isolated conformance functions execute natively. They are not registered in
 the central suite, and its identity and case counts remain unchanged. Wasm checks

@@ -6,7 +6,7 @@
 
 # Solana Kit Associated Token Account
 
-A handwritten, `no_std + alloc` off-chain client for all three ATA constructors,
+A handwritten, `no_std + alloc` off-chain client for the ATA constructors,
 exact positional metadata and full canonical parsing. The optional `crypto`
 feature derives associated addresses through the existing Kit core PDA code.
 On-chain programs should use Pina or official Solana program libraries.
@@ -16,10 +16,14 @@ The implementation follows handwritten Dart source
 `0b867b5340cd001e5980d8ca7928effc4e10015c`. It is not generated. The finite
 generator remains unchanged and cannot yet model these account contracts.
 
-`AssociatedTokenInstruction` holds typed create, idempotent create and nested
-recovery inputs. Builders preserve all account positions and duplicates. Parsing
-checks the canonical ATA identity, exact byte length, tags, account count and
-roles. The Dart low-level parsers only decode data and permit caller-supplied
+`AssociatedTokenInstruction` holds typed create, idempotent create, nested
+recovery and `CreateWithArgs` inputs. The first three stay one byte. `CreateWithArgs`
+is the seven-byte SIMD-0567 payload: mode, bump hint and account-length hint, with
+zero meaning the hint is absent. Its account list matches create, plus an optional
+trailing readonly rent sysvar. Builders preserve all account positions and
+duplicates. Parsing checks the canonical ATA identity, exact byte length, tags,
+account count and roles. Nested recovery still requires exactly seven accounts.
+The Dart low-level parsers only decode data and permit caller-supplied
 mutable discriminators. Rust canonical parsing deliberately rejects those inputs.
 System and token account identities remain caller-owned, as in the Dart source.
 PDA seeds accept arbitrary token identities, including both exported Token and

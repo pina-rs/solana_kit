@@ -6,7 +6,9 @@ use futures::executor::block_on;
 use serde_json::{Value, json};
 use solana_kit_client::methods::Method;
 use solana_kit_client::methods::transaction_results::*;
-use solana_kit_client::{Client, Error, Limits, Reply, Request, Transport, TransportError};
+use solana_kit_client::{
+    Client, Error, Limits, Presence, Reply, Request, Transport, TransportError,
+};
 use solana_kit_core::Signature;
 use std::future::{Ready, ready};
 
@@ -98,6 +100,14 @@ fn full(transaction: &str, meta: &str, version: &str) -> String {
 fn transaction(message: &str) -> String {
     format!(r#"{{"signatures":["{SIGNATURE}"],"message":{message}}}"#)
 }
+fn reward_entry(lamports: i64, post_balance: u64, kind: &str) -> String {
+    format!(
+        "{{\"pubkey\":\"{ADDRESS}\",\"lamports\":{lamports},\
+         \"postBalance\":{post_balance},\"rewardType\":\"{kind}\",\
+         \"commission\":null}}"
+    )
+}
+
 fn block(extra: &str) -> String {
     format!(
         r#"{{"blockhash":"{ADDRESS}","previousBlockhash":"{ADDRESS}",
@@ -181,6 +191,56 @@ fn json_and_parsed_messages_have_typed_routing_and_exact_opaque_program_data() {
         panic!("wrong instruction")
     };
     assert_eq!(ix.parsed.get(), r#"{ "amount":1e400 }"#);
+}
+
+#[test]
+fn block_rewards_keep_separate_entries_for_one_account() {
+    let rewards = format!(
+        ",\"rewards\":[{},{},{},{},{},{}]",
+        reward_entry(5, 6, "Staking"),
+        reward_entry(7, 8, "BlockRevenueSharing"),
+        reward_entry(-9, 1, "VATDebit"),
+        reward_entry(4, 2, "DeactivatedStake"),
+        reward_entry(1, 2, "fee"),
+        reward_entry(3, 4, "Voting"),
+    );
+    let config = BlockConfig {
+        transaction_details: Some(TransactionDetails::None),
+        rewards: Some(true),
+        ..Default::default()
+    };
+    let value = call(
+        Block(BLOCK_SLOT, Some(config)),
+        json!([BLOCK_SLOT, {"rewards": true, "transactionDetails": "none"}]),
+        &block(&rewards),
+    )
+    .unwrap()
+    .unwrap();
+    let Presence::Present(entries) = value.rewards else {
+        panic!("rewards missing");
+    };
+    assert_eq!(entries.len(), 6);
+    assert_eq!(entries[0].pubkey, entries[1].pubkey);
+    assert_eq!(entries[0].reward_type, Some(RewardType::Staking));
+    assert_eq!(entries[1].lamports, 7);
+    assert_eq!(
+        entries[1].reward_type,
+        Some(RewardType::BlockRevenueSharing)
+    );
+    assert_eq!(entries[2].reward_type, Some(RewardType::VatDebit));
+    assert_eq!(entries[3].reward_type, Some(RewardType::DeactivatedStake));
+    assert_eq!(entries[4].reward_type, Some(RewardType::Fee));
+    assert_eq!(entries[5].reward_type, Some(RewardType::Voting));
+
+    let rejected = rewards.replace("\"fee\"", "\"block-revenue-sharing\"");
+    assert!(
+        call(
+            Block(BLOCK_SLOT, Some(config)),
+            json!([BLOCK_SLOT, {"rewards": true, "transactionDetails": "none"}]),
+            &block(&rejected),
+        )
+        .is_err()
+    );
 }
 
 #[test]

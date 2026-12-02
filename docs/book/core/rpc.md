@@ -63,6 +63,7 @@ Some details to know:
 - Raw token amounts are parsed from decimal strings straight into `u64`, separately from the display values.
 - Address history returns at most 1000 signatures per page by default.
 - Missing transaction metadata in old blocks and transactions is preserved, not invented.
+- `getBlock` rewards may contain more than one entry for the same stake account. `RewardType` accepts the Agave serde names, including `BlockRevenueSharing`, `DeactivatedStake`, and `VATDebit`, plus the historical lowercase names `fee`, `rent`, `staking`, and `voting`. `getInflationReward` keeps `amount` as the combined total and adds optional `blockRewardAmount`.
 
 The fetch helpers on `Client`, such as `fetch_encoded_account`, are covered in [Accounts and sysvars](accounts.md).
 

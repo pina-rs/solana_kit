@@ -125,7 +125,11 @@ fn malformed_controls(value: AssociatedTokenInstruction) {
     budget_controls(value);
     metadata_controls(&instruction);
 
-    for tag in 3..=255 {
+    bad = instruction.clone();
+    bad.data = vec![3];
+    assert_eq!(parse_instruction(&bad, LIMITS), Err(Error::Truncated));
+
+    for tag in 4..=255 {
         bad = instruction.clone();
         bad.data = vec![tag];
         assert_eq!(

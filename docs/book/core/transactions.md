@@ -147,7 +147,7 @@ let message = Message::compile_v1(payer.address(), lifetime, &[], config)?;
 assert_eq!(message.version(), Version::V1);
 ```
 
-V1 signs the message prefix and then appends fixed-width signatures. The complete envelope can be up to `V1_PACKET_SIZE` (4096) bytes. Legacy and v0 stay at `PACKET_SIZE` (1232) bytes. A node's version number alone does not tell you whether v1 is active on a cluster.
+V1 signs the message prefix and then appends fixed-width signatures. The complete envelope can be up to `V1_PACKET_SIZE` (4096) bytes. Legacy and v0 stay at `PACKET_SIZE` (1232) bytes. V1 may lock `V1_ACCOUNT_LOCKS` (96) accounts. Legacy and v0 keep a validator lock of `LEGACY_ACCOUNT_LOCKS` (64); their messages can still address up to 256 keys because each index is one byte. A v1 transaction can run out of the 4096-byte packet before it reaches 96 accounts. A node's version number alone does not tell you whether v1, or the 96-account feature, is active on a cluster.
 
 ## Decoding received wire
 

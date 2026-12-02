@@ -1,6 +1,8 @@
 use solana_kit_core::{
     AccountMeta, AccountRole, Address, Hash, Instruction,
-    transaction::{Error, HeapSize, Lifetime, Message, Transaction, V1Config, Version},
+    transaction::{
+        Error, HeapSize, Lifetime, Message, Transaction, V1Config, Version, account_lock_limit,
+    },
 };
 
 const LOADED_BIT: u32 = 8;
@@ -190,6 +192,24 @@ fn signatures_cover_message_prefix_and_are_immutable() {
     );
 }
 
+fn static_accounts(count: usize) -> Instruction {
+    let accounts = (0..count)
+        .map(|index| {
+            let mut raw = [10; 32];
+            raw[0] = u8::try_from(index).unwrap();
+            AccountMeta {
+                address: Address::from_bytes(raw),
+                role: AccountRole::Readonly,
+            }
+        })
+        .collect();
+    Instruction {
+        program_address: Address::from_bytes([5; 32]),
+        accounts,
+        data: Vec::new(),
+    }
+}
+
 fn received_counts(addresses: u8, signers: u8, instructions: u8) -> Vec<u8> {
     let mut bytes = minimal();
     bytes.truncate(42);
@@ -210,17 +230,40 @@ fn received_counts(addresses: u8, signers: u8, instructions: u8) -> Vec<u8> {
 
 #[test]
 fn received_v1_maxima_and_builder_lookup_exclusion() {
+    assert_eq!(account_lock_limit(Version::Legacy), 64);
+    assert_eq!(account_lock_limit(Version::V0), 64);
+    assert_eq!(account_lock_limit(Version::V1), 96);
     assert!(Message::decode(&received_counts(12, 12, 0)).is_ok());
     assert!(Message::decode(&received_counts(64, 1, 0)).is_ok());
+    assert!(Message::decode(&received_counts(96, 1, 0)).is_ok());
     assert!(Message::decode(&received_counts(2, 1, 64)).is_ok());
 
     for bytes in [
         received_counts(13, 13, 0),
-        received_counts(65, 1, 0),
+        received_counts(97, 1, 0),
         received_counts(2, 1, 65),
     ] {
         assert_eq!(Message::decode(&bytes), Err(Error::InvalidV1Limits));
     }
+
+    let payer = Address::from_bytes([3; 32]);
+    let wide = Message::compile_v1(
+        payer,
+        lifetime(),
+        &[static_accounts(94)],
+        V1Config::default(),
+    )
+    .unwrap();
+    assert_eq!(wide.static_accounts().len(), 96);
+    assert_eq!(
+        Message::compile_v1(
+            payer,
+            lifetime(),
+            &[static_accounts(95)],
+            V1Config::default(),
+        ),
+        Err(Error::InvalidV1Limits)
+    );
 
     let table = solana_kit_core::transaction::LookupTable {
         address: Address::from_bytes([8; 32]),

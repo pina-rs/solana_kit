@@ -8,7 +8,8 @@ pub use encode::encode;
 
 pub const MAX_PACKET: usize = 4096;
 const MAX_SIGNERS: u8 = 12;
-const MAX_ADDRESSES: usize = 64;
+/// SIMD-0596. The pinned solana-message 4.4.1 oracle still rejects above 64.
+const MAX_ADDRESSES: usize = 96;
 const MAX_INSTRUCTIONS: usize = 64;
 const HEAP_BIT: u32 = 16;
 const MIN_HEAP: u32 = 32768;

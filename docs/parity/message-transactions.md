@@ -79,9 +79,13 @@ Version one has no lookup tables. The complete envelope is the signed message
 prefix followed by exactly one 64-byte signature per required signer, with no
 signature count prefix or padding. Its inclusive limit is 4096 bytes, including
 reserved signature slots; legacy/v0 retain 1232. Version one also bounds required
-signatures to 12, distinct addresses to 64, instructions to 64, and account
+signatures to 12, distinct addresses to 96, instructions to 64, and account
 positions per instruction to 255. Received addresses cannot repeat. Compiler
 privilege ordering and received protocol checks retain their separate contracts.
+The pinned solana-message 4.4.1 oracle still rejects more than 64 addresses; the
+96-address case is checked with the public SDK decoder only. Legacy and v0
+validator account locks remain 64. SIMD-0596 activation is a cluster feature,
+and `getVersion` does not advertise it.
 
 Three pinned Dart signed vectors and an independent literal envelope match the
 public decode/encode API, strict crypto and official solana-message 4.4.1. The
