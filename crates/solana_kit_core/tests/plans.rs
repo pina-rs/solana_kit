@@ -1,9 +1,9 @@
 use solana_kit_core::{
-    Address, Hash, Instruction,
+    AccountMeta, AccountRole, Address, Hash, Instruction,
     plans::{
         Error, InstructionBatch, InstructionLeaf, InstructionPlan, Linear, MaxInstructions,
         MessageBuilder, MessageDraft, MessagePacker, PackerFactory, Plan, PlanInput, Planner,
-        append_instruction_plan,
+        append_instruction_plan, signers_from_instruction_plan,
     },
     transaction::{self, Lifetime, Transaction, Version},
 };
@@ -491,4 +491,34 @@ fn custom_rejections_try_fresh_candidates_and_factories_restart_each_invocation(
         planner.plan(&rejecting),
         Err(Error::Rejected("requires empty message".into()))
     );
+}
+
+fn signer_instruction(address: [u8; 32], role: AccountRole) -> Instruction {
+    Instruction {
+        program_address: Address::from_bytes([9; 32]),
+        accounts: vec![AccountMeta {
+            address: Address::from_bytes(address),
+            role,
+        }],
+        data: vec![],
+    }
+}
+
+#[test]
+fn instruction_plan_signers_skip_packers_and_keep_first_seen_order() {
+    let first = Address::from_bytes([1; 32]);
+    let second = Address::from_bytes([2; 32]);
+    let plan = Plan::sequential(vec![
+        signer_instruction([1; 32], AccountRole::WritableSigner).into(),
+        Plan::Single(InstructionLeaf::Packer(InstructionBatch(vec![
+            signer_instruction([4; 32], AccountRole::WritableSigner),
+        ]))),
+        Plan::Parallel(vec![
+            signer_instruction([2; 32], AccountRole::ReadonlySigner).into(),
+            signer_instruction([1; 32], AccountRole::WritableSigner).into(),
+            signer_instruction([3; 32], AccountRole::Writable).into(),
+        ]),
+    ]);
+
+    assert_eq!(signers_from_instruction_plan(&plan), vec![first, second]);
 }

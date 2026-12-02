@@ -45,6 +45,8 @@ use core::{fmt, future::Future};
 
 use solana_kit_core::{Address, Signature, transaction::Transaction};
 
+pub use solana_kit_core::plans::signers_from_instruction_plan;
+
 pub use capability::SignerCapability;
 pub use composition::Role;
 pub use config::{SignerConfig, TransactionSignerConfig};

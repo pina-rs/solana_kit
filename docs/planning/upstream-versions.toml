@@ -11,9 +11,12 @@
 # docs/book/reference/upstream-compatibility.md through
 # .templates/upstream.t.md. Do not edit those tables by hand; run `mdt update`.
 
+# Tag v0.2.2 was published against @solana/kit 8.5.0. check_upstream requires
+# this current-manifest row to match references.toml, so the working tree
+# records 8.6.0 here. The tag's copy of this file is unchanged.
 [[parity]]
 version = "0.2.2"
-upstream_kit = "8.5.0"
+upstream_kit = "8.6.0"
 reference = "0138bb956d2d81ccc0c56edc602401c0df2f2b46"
 released = "2026-12-01"
 

@@ -74,8 +74,9 @@ impl<'a, C> Sentinel<'a, C> {
 
     /// Selects Dart delimiter behavior with an explicit scratch/payload bound.
     /// Empty delimiters reject nonempty writes, accept empty writes, and read
-    /// an empty payload only when input is nonempty. Complete payload matches
-    /// reject; append-boundary overlap is accepted. Reads skip unused payload.
+    /// an empty payload only when input is nonempty. A sentinel that occurs in
+    /// the payload, or that straddles the payload and the appended sentinel,
+    /// is rejected. Reads skip unused payload and select the first delimiter.
     /// No delimiter-width cap applies, unlike the exact constructor.
     pub fn dart(item: C, sentinel: &'a [u8], max_payload: usize) -> Result<Self, Error> {
         max_payload
@@ -90,10 +91,12 @@ impl<'a, C> Sentinel<'a, C> {
     }
 
     fn collision(&self, bytes: &[u8]) -> bool {
-        if self.dart {
-            return self.dart_collision(bytes);
+        if self.sentinel.is_empty() {
+            return !bytes.is_empty();
         }
 
+        // A match may begin in the payload and finish on the appended sentinel.
+        // Searching only inside the payload would accept that boundary straddle.
         (0..bytes.len()).any(|start| {
             bytes[start..]
                 .iter()
@@ -101,16 +104,6 @@ impl<'a, C> Sentinel<'a, C> {
                 .take(self.sentinel.len())
                 .eq(self.sentinel)
         })
-    }
-
-    fn dart_collision(&self, bytes: &[u8]) -> bool {
-        if self.sentinel.is_empty() {
-            return !bytes.is_empty();
-        }
-
-        bytes
-            .windows(self.sentinel.len())
-            .any(|window| window == self.sentinel)
     }
 
     fn position(&self, remaining: &[u8]) -> Result<usize, Error> {

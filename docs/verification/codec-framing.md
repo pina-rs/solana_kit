@@ -52,10 +52,11 @@ the nested exit position. Callback contexts are immutable Rust borrows, unlike
 Dart's mutable Uint8List. Default optional callbacks become explicit identities.
 
 `Sentinel::dart` extends the existing type with bounded Dart delimiter rules.
-Complete payload collisions reject. Append-boundary overlap is permitted and
-reading selects the first delimiter. Empty delimiters reject nonempty encoded
-payloads, permit empty encodings, and decode an empty payload only when the
-remaining input is nonempty. Delimiters wider than 256 bytes are accepted.
+Complete payload collisions reject, including a sentinel that straddles the
+payload and the appended delimiter. Reading selects the first delimiter. Empty
+delimiters reject nonempty encoded payloads, permit empty encodings, and decode
+an empty payload only when the remaining input is nonempty. Delimiters wider
+than 256 bytes are accepted.
 Payload scratch and search remain bounded by the caller. Reads accept unused
 nested payload bytes. The existing `Sentinel::new` keeps its exact, nonempty,
 1..256-byte, overlap-rejecting contract.
@@ -68,7 +69,9 @@ choice. Dart direct writes preserve old destination padding.
 
 The direct original Dart test runner executes all 71 tests in the seven source
 families without pub resolution or source mutation. The checked-in oracle
-executes the original pinned implementation and produces 299 rows. Public Rust
+executes the original pinned implementation and produces 299 rows. Two sentinel
+rows that straddle the delimiter now expect rejection, matching `@solana/kit`
+8.6.0. Public Rust
 tests replay each row and independently test nonzero offsets, literal bytes,
 nested frames, shared claims, malformed prefixes, empty/overlapping/wide
 delimiters, zero/exact/oversized widths, and failure cursor state.

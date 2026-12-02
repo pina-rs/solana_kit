@@ -117,12 +117,24 @@ impl V1Config {
     }
 
     /// Canonical supported mask; the two priority bits are always atomic.
+    ///
+    /// This is upstream `getTransactionConfigMask`.
     #[must_use]
     pub fn mask(self) -> u32 {
         (u32::from(self.priority_fee.is_some()) * PRIORITY_MASK)
             | (u32::from(self.compute_unit_limit.is_some()) * COMPUTE_BIT)
             | (u32::from(self.loaded_accounts_data_limit.is_some()) * LOADED_BIT)
             | (u32::from(self.heap_size.is_some()) * HEAP_BIT)
+    }
+
+    /// Little-endian values in mask order, without the mask itself.
+    ///
+    /// This is upstream `getTransactionConfigValues`.
+    #[must_use]
+    pub fn value_bytes(self) -> Vec<u8> {
+        let mut bytes = Vec::new();
+        self.encode(&mut bytes);
+        bytes
     }
 
     pub(super) fn encode(self, bytes: &mut Vec<u8>) {

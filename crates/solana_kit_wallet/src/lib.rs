@@ -22,6 +22,7 @@ pub mod ui;
 pub mod mwa;
 
 mod capabilities;
+mod feature_version;
 mod logo_assets;
 mod logos;
 mod metadata;
@@ -29,6 +30,7 @@ mod registry;
 mod solana;
 
 pub use capabilities::*;
+pub use feature_version::{FeatureVersionMismatch, require_feature_version};
 pub use logos::*;
 pub use metadata::*;
 pub use registry::*;
