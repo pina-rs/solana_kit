@@ -6,6 +6,7 @@ use super::{
 use js_sys::{Array, Function, Object};
 use solana_kit_wallet::{
     Wallet, WalletAccount, WalletErrorCode, WalletFeature, WalletFeatures, WalletIcon,
+    require_feature_version,
 };
 use std::{
     cell::{Cell, RefCell},
@@ -126,10 +127,19 @@ impl BrowserWallet {
                 )
             })?;
 
-        if feature.version != "1.0.0" {
-            return Err(WalletFailure::new(
+        if let Err(mismatch) = require_feature_version(identifier, &feature.version, "1.0.0") {
+            let diagnostic = solana_kit_core::errors::wallet_feature_version_unsupported(
+                self.name(),
+                &mismatch.feature_name,
+                &mismatch.actual_version,
+                &mismatch.required_version,
+            )
+            .map_err(|_| WalletFailure::invalid())?;
+
+            return Err(WalletFailure::with_cause(
                 WalletErrorCode::UnsupportedFeature,
                 "wallet capability version is unsupported",
+                diagnostic,
             ));
         }
 

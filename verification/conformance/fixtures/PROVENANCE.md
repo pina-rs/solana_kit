@@ -40,8 +40,10 @@ Only public test seeds are present; no user keys are involved.
 The weak-key negative fixture uses compressed identity points for both the public
 key and signature's R component, with a zero S scalar. These values satisfy the
 unrestricted group equation for any message; strict verification must reject
-the small-order points. This exercises weak-key rejection independently of a
-randomly invalid signature.
+the small-order points. It also rejects the all-zero address
+`11111111111111111111111111111111` and a small-order R on the RFC 8032 test 1
+key. This exercises weak-key rejection independently of a randomly invalid
+signature.
 
 SHA-256: [RFC 6234's test driver](https://www.rfc-editor.org/rfc/rfc6234), SHA256
 test 1 (`TEST1 = "abc"`). The expected digest is

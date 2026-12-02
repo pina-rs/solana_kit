@@ -8,7 +8,7 @@ use solana_kit_core::errors::{CodeDefinition, Context, ErrorCode};
 use std::{collections::HashSet, format, string::String, vec::Vec};
 
 /// Number of `SolanaErrorCode` constants pinned by the source.
-pub const CODES: usize = 365;
+pub const CODES: usize = 366;
 
 const ROW_FIELDS: usize = 4;
 const HEX_RADIX: u32 = 16;
@@ -157,20 +157,20 @@ fn check_lookup_and_message(definition: &CodeDefinition) -> Result<(), Mismatch>
     Ok(())
 }
 
-/// Enforces the three independent 365-row count and uniqueness guards.
+/// Enforces the three independent 366-row count and uniqueness guards.
 fn check_totals(fixture: &str, values: &HashSet<i64>) -> Result<(), Mismatch> {
     if ErrorCode::definitions().count() != CODES {
-        return Err(Mismatch::new("<catalog>", "definition count is not 365"));
+        return Err(Mismatch::new("<catalog>", "definition count is not 366"));
     }
 
     if fixture.lines().count() != CODES {
-        return Err(Mismatch::new("<catalog>", "fixture row count is not 365"));
+        return Err(Mismatch::new("<catalog>", "fixture row count is not 366"));
     }
 
     if values.len() != CODES {
         return Err(Mismatch::new(
             "<catalog>",
-            "unique integer count is not 365",
+            "unique integer count is not 366",
         ));
     }
 

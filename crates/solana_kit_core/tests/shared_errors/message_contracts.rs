@@ -8,7 +8,7 @@ use solana_kit_core::errors::{Context, ContextError, ContextValue, ErrorCode};
 use std::{collections::BTreeMap, format, string::String, vec, vec::Vec};
 
 const HEX_RADIX: u32 = 16;
-const CODES: usize = 365;
+const CODES: usize = 366;
 const FALLBACK_VALUE: i64 = 9_901_007;
 const FALLBACK_MESSAGE: &str = "Solana error #9901007";
 const MAX_TEXT: usize = 1024;
@@ -39,7 +39,7 @@ pub fn exact(fixture: &str) -> Result<(), Mismatch> {
     check_interpolation()
 }
 
-/// Renders each fixture row and enforces the exact 365-row totals.
+/// Renders each fixture row and enforces the exact 366-row totals.
 fn check_templates(fixture: &str) -> Result<(), Mismatch> {
     let mut rendered = 0;
 
@@ -51,7 +51,7 @@ fn check_templates(fixture: &str) -> Result<(), Mismatch> {
     if rendered != CODES || rendered != ErrorCode::definitions().count() {
         return Err(Mismatch::new(
             "<messages>",
-            "rendered template count differs from 365",
+            "rendered template count differs from 366",
         ));
     }
 

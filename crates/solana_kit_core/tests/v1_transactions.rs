@@ -1,7 +1,9 @@
 use solana_kit_core::{
     AccountMeta, AccountRole, Address, Hash, Instruction,
     transaction::{
-        Error, HeapSize, Lifetime, Message, Transaction, V1Config, Version, account_lock_limit,
+        Error, HeapSize, LEGACY_TRANSACTION_SIZE_LIMIT, Lifetime, Message, Transaction,
+        V1_TRANSACTION_SIZE_LIMIT, V1Config, Version, account_lock_limit,
+        decompile_transaction_config,
     },
 };
 
@@ -15,6 +17,30 @@ fn lifetime() -> Lifetime {
         blockhash: Hash::from_bytes([2; 32]),
         last_valid_block_height: 42,
     }
+}
+
+#[test]
+fn size_limits_and_config_values_roundtrip_through_decompile() {
+    assert_eq!(LEGACY_TRANSACTION_SIZE_LIMIT, 1232);
+    assert_eq!(V1_TRANSACTION_SIZE_LIMIT, 4096);
+
+    let config = V1Config::default()
+        .with_priority_fee(7)
+        .with_loaded_accounts_data_limit(9);
+    let values = config.value_bytes();
+
+    assert_eq!(
+        decompile_transaction_config(config.mask(), &values).unwrap(),
+        config
+    );
+    assert_eq!(
+        decompile_transaction_config(1, &[]),
+        Err(Error::InvalidConfig)
+    );
+    assert_eq!(
+        decompile_transaction_config(0, &[0]),
+        Err(Error::TrailingBytes)
+    );
 }
 
 fn minimal() -> Vec<u8> {

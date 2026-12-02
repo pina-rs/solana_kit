@@ -356,7 +356,20 @@ pub(super) fn offset_failures_do_not_rollback_writes_or_refund_claims() {
 pub(super) fn dart_sentinel_matches_empty_and_overlap_semantics() {
     let codec = Sentinel::dart(Bytes, &[1, 1], 8).unwrap();
 
-    assert_eq!(codec.encode(&[1][..], 3).unwrap(), [1, 1, 1]);
+    assert_eq!(codec.encode(&[1][..], 3), Err(Error::InvalidValue));
+    assert_eq!(
+        Sentinel::dart(Bytes, &[0x6c, 0x6c], 8)
+            .unwrap()
+            .encode(&[0x5b, 0x6c][..], 4),
+        Err(Error::InvalidValue)
+    );
+    assert_eq!(
+        Sentinel::dart(Bytes, &[0x6c, 0x6c], 8)
+            .unwrap()
+            .encode(&[0x5a][..], 3)
+            .unwrap(),
+        [0x5a, 0x6c, 0x6c]
+    );
 
     assert_eq!(
         codec.decode_prefix(&[9, 1, 1, 1, 8], 1, LIMITS).unwrap(),

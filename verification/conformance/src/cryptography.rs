@@ -104,12 +104,14 @@ pub(crate) fn altered_message() -> Result<(), &'static str> {
     )
 }
 
-/// A small-order identity point cannot serve as a verification key.
+/// Small-order public keys and small-order R components cannot verify.
 pub(crate) fn weak_key() -> Result<(), &'static str> {
     let mut identity = [0; 32];
     identity[0] = 1;
     let mut forged_signature = [0; 64];
     forged_signature[0] = 1;
+    let mut small_order_nonce = [0; 64];
+    small_order_nonce[32] = 1;
 
     require(
         verify(
@@ -119,5 +121,30 @@ pub(crate) fn weak_key() -> Result<(), &'static str> {
         )
         .is_err(),
         "weak Ed25519 key was accepted",
+    )?;
+    let zero_address: Address = "11111111111111111111111111111111"
+        .parse()
+        .map_err(|_| "all-zero address text")?;
+    require(
+        zero_address == Address::from_bytes([0; 32]),
+        "all-zero address encoding changed",
+    )?;
+    require(
+        verify(
+            &zero_address,
+            b"forged",
+            &Signature::from_bytes(small_order_nonce),
+        )
+        .is_err(),
+        "all-zero public key was accepted",
+    )?;
+    require(
+        verify(
+            &Address::from_bytes(KEY_ONE),
+            b"",
+            &Signature::from_bytes(small_order_nonce),
+        )
+        .is_err(),
+        "small-order signature nonce was accepted",
     )
 }

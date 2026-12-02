@@ -149,6 +149,30 @@ pub(super) fn decode_transaction(bytes: &[u8]) -> Result<Transaction, Error> {
     })
 }
 
+/// Rebuilds a version-one config from its compiled mask and value bytes.
+///
+/// This is upstream `decompileTransactionConfig`. An empty config is a value
+/// whose fields are absent, not a missing config. Unknown masks, a split
+/// priority pair, truncated values, trailing bytes, and an invalid heap fail.
+///
+/// # Errors
+/// Returns [`Error::InvalidConfig`] for a mask or heap this crate rejects, or
+/// [`Error::TrailingBytes`] when `values` continues past the masked fields.
+pub fn decompile_transaction_config(mask: u32, values: &[u8]) -> Result<V1Config, Error> {
+    V1Config::validate_mask(mask)?;
+    let mut reader = Reader {
+        bytes: values,
+        offset: 0,
+    };
+    let config = reader.config(mask)?;
+
+    if reader.offset != values.len() {
+        return Err(Error::TrailingBytes);
+    }
+
+    Ok(config)
+}
+
 impl Reader<'_> {
     fn config(&mut self, mask: u32) -> Result<V1Config, Error> {
         let mut config = V1Config::default();

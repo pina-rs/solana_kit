@@ -12,6 +12,7 @@ pub use decompile::DecompiledMessage;
 pub use nonce::{DurableNonce, NonceAdvance};
 mod v1;
 pub use config::{HeapSize, V1Config};
+pub use v1::decompile_transaction_config;
 mod wire;
 
 use alloc::vec::Vec;
@@ -40,6 +41,12 @@ pub const LEGACY_ACCOUNT_LOCKS: usize = 64;
 /// transaction can run out of bytes before it reaches 96 accounts. Cluster
 /// activation is a separate feature. `getVersion` does not report it.
 pub const V1_ACCOUNT_LOCKS: usize = 96;
+
+/// Upstream `LEGACY_TRANSACTION_SIZE_LIMIT`. Equal to [`PACKET_SIZE`].
+pub const LEGACY_TRANSACTION_SIZE_LIMIT: usize = PACKET_SIZE;
+
+/// Upstream `V1_TRANSACTION_SIZE_LIMIT`. Equal to [`V1_PACKET_SIZE`].
+pub const V1_TRANSACTION_SIZE_LIMIT: usize = V1_PACKET_SIZE;
 
 /// Supported message envelopes; version one has no address lookup tables.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

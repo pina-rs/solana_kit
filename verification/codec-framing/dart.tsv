@@ -283,7 +283,7 @@ sentinel	-	1,1	1,1
 sentinel	-	1,2	1,2
 sentinel	1	-	error
 sentinel	1	1	error
-sentinel	1	1,1	1,1,1
+sentinel	1	1,1	error
 sentinel	1	1,2	1,1,2
 sentinel	1,1	-	error
 sentinel	1,1	1	error
@@ -291,7 +291,7 @@ sentinel	1,1	1,1	error
 sentinel	1,1	1,2	1,1,1,2
 sentinel	2,1	-	error
 sentinel	2,1	1	error
-sentinel	2,1	1,1	2,1,1,1
+sentinel	2,1	1,1	error
 sentinel	2,1	1,2	2,1,1,2
 sentinel	2,2	-	error
 sentinel	2,2	1	2,2,1

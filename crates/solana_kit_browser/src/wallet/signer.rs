@@ -155,14 +155,32 @@ impl WalletSigner {
     ) -> Result<JsValue, WalletFailure> {
         let feature = self.wallet.feature(identifier)?;
         let args = Array::of1(&request);
-        one(Current::new(guard.token.clone(), promise(&feature.raw, method, &args)).await?)
+        one(
+            Current::new(guard.token.clone(), promise(&feature.raw, method, &args)).await?,
+            self.wallet.name(),
+            identifier,
+        )
+    }
+
+    fn rejected_signature(&self, address: Address) -> WalletFailure {
+        match solana_kit_core::errors::wallet_invalid_message_signature(
+            self.wallet.name(),
+            &address.to_string(),
+        ) {
+            Ok(diagnostic) => WalletFailure::with_cause(
+                WalletErrorCode::InvalidResponse,
+                "wallet signature did not verify",
+                diagnostic,
+            ),
+            Err(_) => WalletFailure::invalid(),
+        }
     }
 
     fn signature(&self, bytes: &[u8], signature: Vec<u8>) -> Result<Signature, WalletFailure> {
         let signature =
             Signature::from_bytes(signature.try_into().map_err(|_| WalletFailure::invalid())?);
         solana_kit_core::crypto::verify(&self.address, bytes, &signature)
-            .map_err(|error| WalletFailure::caused("wallet signature did not verify", error))?;
+            .map_err(|_| self.rejected_signature(self.address))?;
         Ok(signature)
     }
 
@@ -300,9 +318,7 @@ impl WalletSigner {
         match slot {
             Some(signature) => {
                 solana_kit_core::crypto::verify(&address, transaction.message().bytes(), &signature)
-                    .map_err(|error| {
-                        WalletFailure::caused("invalid wallet transaction signature", error)
-                    })
+                    .map_err(|_| self.rejected_signature(address))
             }
             None if address == self.address => Err(WalletFailure::invalid()),
             None => Ok(()),
@@ -378,7 +394,11 @@ impl WalletSigner {
                 .is_ok();
         let existing = transaction.signatures().first().and_then(Option::as_ref);
 
-        if !verified || existing.is_some_and(|expected| *expected != signature) {
+        if !verified {
+            return Err(self.rejected_signature(*payer));
+        }
+
+        if existing.is_some_and(|expected| *expected != signature) {
             return Err(WalletFailure::invalid());
         }
 

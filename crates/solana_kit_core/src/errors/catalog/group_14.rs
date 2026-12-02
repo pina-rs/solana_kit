@@ -45,6 +45,8 @@ impl ErrorCode {
     pub const WALLET_INVALID_SIGN_IN_OUTPUT: Self = Self(8900005);
     /// Pinned `walletInvalidNumberOfOutputs` code.
     pub const WALLET_INVALID_NUMBER_OF_OUTPUTS: Self = Self(8900006);
+    /// `@solana/kit` 8.6.0 `walletFeatureVersionUnsupported` code.
+    pub const WALLET_FEATURE_VERSION_UNSUPPORTED: Self = Self(8900007);
     /// Pinned `invariantViolationSubscriptionIteratorStateMissing` code.
     pub const INVARIANT_VIOLATION_SUBSCRIPTION_ITERATOR_STATE_MISSING: Self = Self(9900000);
     /// Pinned `invariantViolationSubscriptionIteratorMustNotPollBeforeResolvingExistingMessagePromise` code.
@@ -160,6 +162,11 @@ pub(super) const DEFINITIONS: &[CodeDefinition] = &[
         code: ErrorCode::WALLET_INVALID_NUMBER_OF_OUTPUTS,
         name: "walletInvalidNumberOfOutputs",
         template: "Wallet $walletName returned $actual outputs for the `$featureName` feature, but exactly $expected were expected.",
+    },
+    CodeDefinition {
+        code: ErrorCode::WALLET_FEATURE_VERSION_UNSUPPORTED,
+        name: "walletFeatureVersionUnsupported",
+        template: "Wallet \"$walletName\" supports version $actualVersion of `$featureName`, but version $requiredVersion or newer is required",
     },
     CodeDefinition {
         code: ErrorCode::INVARIANT_VIOLATION_SUBSCRIPTION_ITERATOR_STATE_MISSING,
