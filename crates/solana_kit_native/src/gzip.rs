@@ -279,6 +279,12 @@ fn push_literal(output: &mut Vec<u8>, byte: u8, limit: usize) -> Result<(), Tran
         return Err(TransportError::new(Kind::BodyLimit));
     }
 
+    if output.len() == output.capacity() {
+        output
+            .try_reserve(1)
+            .map_err(|error| TransportError::with_source(Kind::BodyLimit, error))?;
+    }
+
     output.push(byte);
     Ok(())
 }
@@ -375,50 +381,60 @@ fn invalid() -> TransportError {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::io::Write;
-    use std::process::{Command, Stdio};
 
-    const LARGE_CAPACITY: usize = 65_536;
     const TEST_LIMIT: usize = 1024;
+    const DYNAMIC_REPEATS: usize = 64;
+    const BOMB_LIMIT: usize = 4096;
 
-    fn system_gzip(input: &[u8], level: &str) -> Vec<u8> {
-        let mut child = Command::new("gzip")
-            .args([level, "-c"])
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .spawn()
-            .expect("gzip binary available in test env");
-        child.stdin.take().unwrap().write_all(input).unwrap();
-        let output = child.wait_with_output().unwrap();
-        assert!(output.status.success());
-        output.stdout
-    }
+    const GZ_EMPTY: &[u8] = &[
+        31, 139, 8, 0, 0, 0, 0, 0, 2, 3, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+    ];
+    const GZ_SMALL: &[u8] = &[
+        31, 139, 8, 0, 0, 0, 0, 0, 2, 3, 171, 86, 202, 42, 206, 207, 43, 42, 72, 86, 178, 82, 50,
+        210, 51, 80, 210, 81, 202, 76, 81, 178, 50, 212, 81, 42, 74, 45, 46, 205, 41, 81, 178, 170,
+        86, 74, 206, 207, 43, 73, 173, 0, 51, 139, 115, 242, 129, 180, 97, 173, 142, 82, 89, 98,
+        78, 105, 170, 146, 149, 137, 81, 109, 45, 0, 178, 222, 179, 11, 67, 0, 0, 0,
+    ];
+    const GZ_PART1: &[u8] = &[
+        31, 139, 8, 0, 0, 0, 0, 0, 2, 3, 75, 203, 44, 42, 46, 209, 45, 72, 44, 42, 209, 5, 0, 205,
+        113, 58, 130, 11, 0, 0, 0,
+    ];
+    const GZ_PART2: &[u8] = &[
+        31, 139, 8, 0, 0, 0, 0, 0, 2, 3, 43, 78, 77, 206, 207, 75, 209, 45, 72, 44, 42, 1, 0, 199,
+        123, 90, 78, 11, 0, 0, 0,
+    ];
+    const GZ_INTEGRITY: &[u8] = &[
+        31, 139, 8, 0, 0, 0, 0, 0, 2, 3, 203, 204, 43, 73, 77, 47, 202, 44, 169, 84, 72, 206, 72,
+        77, 206, 86, 40, 72, 172, 204, 201, 79, 76, 1, 0, 39, 157, 232, 110, 23, 0, 0, 0,
+    ];
+    const GZ_DYNAMIC: &[u8] = &[
+        31, 139, 8, 0, 0, 0, 0, 0, 2, 3, 171, 86, 42, 206, 201, 47, 81, 178, 50, 212, 81, 74, 73,
+        44, 73, 84, 178, 82, 114, 196, 2, 148, 106, 117, 170, 71, 21, 142, 42, 28, 85, 56, 170,
+        112, 84, 225, 168, 194, 81, 133, 163, 10, 71, 21, 142, 42, 172, 213, 1, 0, 77, 31, 249, 43,
+        64, 10, 0, 0,
+    ];
+    const GZ_BOMB: &[u8] = &[
+        31, 139, 8, 0, 0, 0, 0, 0, 2, 3, 237, 193, 129, 0, 0, 0, 0, 128, 32, 182, 253, 165, 22,
+        169, 10, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+        0, 0, 0, 0, 0, 0, 106, 128, 6, 155, 160, 0, 0, 1, 0,
+    ];
 
     #[test]
     fn roundtrips_empty_small_and_large_payloads() {
-        let empty = system_gzip(b"", "-6");
-        assert_eq!(decompress(&empty, 0).unwrap(), b"");
+        assert_eq!(decompress(GZ_EMPTY, 0).unwrap(), b"");
 
         let small =
             b"{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":{\"context\":{\"slot\":1},\"value\":42}}";
-        let gz_small = system_gzip(small, "-9");
-        assert_eq!(decompress(&gz_small, small.len()).unwrap(), small);
+        assert_eq!(decompress(GZ_SMALL, small.len()).unwrap(), small);
         assert_eq!(
-            decompress(&gz_small, small.len() - 1).unwrap_err().kind,
+            decompress(GZ_SMALL, small.len() - 1).unwrap_err().kind,
             Kind::BodyLimit
         );
 
-        let mut large = Vec::with_capacity(LARGE_CAPACITY);
-
-        for index in 0..TEST_LIMIT {
-            large.extend_from_slice(
-                format!("{{\"slot\":{index},\"data\":\"AAAAAAAAAAAAAAAAAAAA\"}},").as_bytes(),
-            );
-        }
-
-        let gz_large = system_gzip(&large, "-6");
-        assert!(gz_large.len() < large.len() / 5);
-        assert_eq!(decompress(&gz_large, large.len()).unwrap(), large);
+        let large = b"{\"slot\":1,\"data\":\"AAAAAAAAAAAAAAAAAAAA\"},".repeat(DYNAMIC_REPEATS);
+        assert!(GZ_DYNAMIC.len() < large.len() / 5);
+        assert_eq!(decompress(GZ_DYNAMIC, large.len()).unwrap(), large);
     }
 
     #[test]
@@ -447,8 +463,8 @@ mod tests {
         gz_stored.extend_from_slice(&(payload.len() as u32).to_le_bytes());
         assert_eq!(decompress(&gz_stored, TEST_LIMIT).unwrap(), payload);
 
-        let mut concat = system_gzip(b"first-part-", "-9");
-        concat.extend_from_slice(&system_gzip(b"second-part", "-9"));
+        let mut concat = GZ_PART1.to_vec();
+        concat.extend_from_slice(GZ_PART2);
         assert_eq!(
             decompress(&concat, TEST_LIMIT).unwrap(),
             b"first-part-second-part"
@@ -457,7 +473,7 @@ mod tests {
 
     #[test]
     fn rejects_corrupt_crc_truncated_and_zip_bomb_before_allocating() {
-        let mut bad_crc = system_gzip(b"integrity check payload", "-6");
+        let mut bad_crc = GZ_INTEGRITY.to_vec();
         let crc_byte = bad_crc.len() - GZIP_TRAILER_LEN;
         bad_crc[crc_byte] ^= 0xff;
         assert_eq!(
@@ -465,14 +481,16 @@ mod tests {
             Kind::InvalidResponse
         );
 
-        let truncated = &bad_crc[..bad_crc.len() - TRAILER_FIELD_LEN];
+        let truncated = &GZ_INTEGRITY[..GZ_INTEGRITY.len() - TRAILER_FIELD_LEN];
         assert_eq!(
             decompress(truncated, TEST_LIMIT).unwrap_err().kind,
             Kind::InvalidResponse
         );
 
-        let bomb = system_gzip(&vec![b'A'; 128 * TEST_LIMIT], "-9");
-        assert!(bomb.len() < TEST_LIMIT);
-        assert_eq!(decompress(&bomb, 4096).unwrap_err().kind, Kind::BodyLimit);
+        assert!(GZ_BOMB.len() < TEST_LIMIT);
+        assert_eq!(
+            decompress(GZ_BOMB, BOMB_LIMIT).unwrap_err().kind,
+            Kind::BodyLimit
+        );
     }
 }

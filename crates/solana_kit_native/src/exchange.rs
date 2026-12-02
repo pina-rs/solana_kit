@@ -546,7 +546,7 @@ async fn collect_gzip(
         }
     }
 
-    let body = buffer.decompress(limit)?;
+    let body = buffer.decompress(status, limit)?;
     Ok(Reply { status, body })
 }
 
@@ -603,15 +603,26 @@ impl CompressedBuffer {
         Ok(())
     }
 
-    fn decompress(self, limit: usize) -> Result<Vec<u8>, TransportError> {
+    fn decompress(self, status: u16, limit: usize) -> Result<Vec<u8>, TransportError> {
         if !self.combined.is_empty() {
             gzip::decompress(&self.combined, limit)
         } else if let Some(single) = self.first {
             gzip::decompress(&single, limit)
-        } else {
+        } else if is_bodyless_status(status) {
             Ok(Vec::new())
+        } else {
+            Err(TransportError::new(Kind::InvalidResponse))
         }
     }
+}
+
+fn is_bodyless_status(status: u16) -> bool {
+    const INFO_START: u16 = 100;
+    const INFO_END: u16 = 200;
+    const NO_CONTENT: u16 = 204;
+    const NOT_MODIFIED: u16 = 304;
+
+    (INFO_START..INFO_END).contains(&status) || status == NO_CONTENT || status == NOT_MODIFIED
 }
 
 /// Checks untrusted lengths before reserving or copying into the collected body.

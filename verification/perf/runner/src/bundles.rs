@@ -112,6 +112,9 @@ pub(crate) fn run_build(spec: &ProbeSpec, profile: &str) -> Result<PathBuf> {
         .arg("-p")
         .arg(spec.package);
 
+    let dir = target_dir();
+    command.arg("--target-dir").arg(&dir);
+
     if let Some(target) = spec.target {
         command.args(["--target", target]);
     }

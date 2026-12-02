@@ -79,7 +79,8 @@ fn flag_value<'a>(args: &'a [String], flag: &str) -> Option<&'a str> {
         .map(String::as_str)
 }
 
-fn parse_cli_options(args: &[String]) -> CliOptions {
+/// Parses and validates CLI flags, rejecting conflicting modes and unknown probe IDs.
+fn parse_cli_options(args: &[String]) -> Result<CliOptions> {
     let latency_tolerance = flag_value(args, "--latency-tolerance-pct")
         .and_then(|value| value.parse().ok())
         .unwrap_or(DEFAULT_LATENCY_TOLERANCE_PCT);
@@ -89,19 +90,31 @@ fn parse_cli_options(args: &[String]) -> CliOptions {
     let summary_path = flag_value(args, "--summary-file")
         .map(PathBuf::from)
         .or_else(|| std::env::var_os("GITHUB_STEP_SUMMARY").map(PathBuf::from));
-    let only_probes =
+    let only_probes: Option<Vec<String>> =
         flag_value(args, "--probes").map(|csv| csv.split(',').map(str::to_string).collect());
+    let bundles_only = args.iter().any(|arg| arg == "--bundles-only");
+    let bench_only = args.iter().any(|arg| arg == "--bench-only");
 
-    CliOptions {
-        bundles_only: args.iter().any(|arg| arg == "--bundles-only"),
-        bench_only: args.iter().any(|arg| arg == "--bench-only"),
+    if bundles_only && bench_only {
+        bail!("--bundles-only and --bench-only cannot be combined");
+    }
+
+    if let Some(probes) = only_probes.as_deref() {
+        for probe in probes {
+            bundles::find_probe(probe)?;
+        }
+    }
+
+    Ok(CliOptions {
+        bundles_only,
+        bench_only,
         write_baseline: args.iter().any(|arg| arg == "--write-baseline"),
         check: args.iter().any(|arg| arg == "--check"),
         latency_tolerance,
         baseline_path,
         summary_path,
         only_probes,
-    }
+    })
 }
 
 fn run_benchmarks() -> Result<BenchReport> {
@@ -182,6 +195,7 @@ fn append_summary(path: &Path, markdown: &str) -> Result<()> {
     Ok(())
 }
 
+/// Merges partial `--write-baseline` updates into the existing baseline.
 fn merge_baseline(
     snap: &PerfSnapshot,
     existing: Option<&PerfSnapshot>,
@@ -223,7 +237,7 @@ fn main() -> Result<()> {
         return anatomy::analyze_probe(probe);
     }
 
-    let options = parse_cli_options(&args);
+    let options = parse_cli_options(&args)?;
     let snap = collect_snapshot(&options)?;
     let baseline = load_baseline(&options.baseline_path)?;
 

@@ -30,12 +30,12 @@ const HLIT_BASE: usize = 257;
 const MAX_HLIT: usize = 286;
 const HDIST_BITS: u32 = 5;
 const HDIST_BASE: usize = 1;
-const MAX_HDIST: usize = 30;
+const MAX_HDIST: usize = 32;
 
 const HCLEN_BITS: u32 = 4;
 const HCLEN_BASE: usize = 4;
 const CL_LEN_BITS: u32 = 3;
-const MAX_COMBINED_CODES: usize = 316;
+const MAX_COMBINED_CODES: usize = MAX_HLIT + MAX_HDIST;
 const END_OF_BLOCK_SYM: usize = 256;
 
 const MAX_LITERAL_LEN: u16 = 15;
