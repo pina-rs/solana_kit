@@ -33,19 +33,22 @@ pub(crate) fn params<S: Serializer, C: Serialize>(
 pub struct AccountInfoWithConfig(pub Address, pub Option<AccountConfig>);
 impl Serialize for AccountInfoWithConfig {
     fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
-        params(s, &self.0.to_string(), &self.1)
+        params(
+            s,
+            crate::serde_wire::format_address(self.0).as_str(),
+            &self.1,
+        )
     }
 }
 impl Method for AccountInfoWithConfig {
     type Response = Contextual<MaybeAccount<AccountData>>;
     const NAME: &'static str = "getAccountInfo";
     fn decode(&self, result: &str) -> Result<Self::Response, Error> {
-        let wire: crate::wire::NullableContext<WireAccount> =
-            serde_json::from_str(result).map_err(Error::Schema)?;
-        Ok(Contextual {
-            context: wire.context,
-            value: data::maybe(wire.value, self.0, self.1.unwrap_or_default())?,
-        })
+        crate::validate::decode::decode_account_with_config(
+            self.0,
+            self.1.unwrap_or_default(),
+            result,
+        )
     }
 }
 
@@ -59,7 +62,7 @@ impl Serialize for MultipleAccounts {
         }
 
         let mut seq = s.serialize_seq(Some(1 + usize::from(self.1.is_some())))?;
-        seq.serialize_element(&self.0.iter().map(ToString::to_string).collect::<Vec<_>>())?;
+        seq.serialize_element(&crate::serde_wire::SerializeAddresses(&self.0))?;
 
         if let Some(config) = self.1 {
             seq.serialize_element(&config)?;
@@ -128,7 +131,11 @@ impl Serialize for ProgramAccounts {
             ));
         }
 
-        params(s, &self.0.to_string(), &self.1)
+        params(
+            s,
+            crate::serde_wire::format_address(self.0).as_str(),
+            &self.1,
+        )
     }
 }
 /// Shape selected by getProgramAccounts' withContext configuration.
@@ -154,7 +161,7 @@ pub(crate) fn keyed(
     let mut seen = std::collections::BTreeSet::new();
     wire.into_iter()
         .map(|entry| {
-            if !seen.insert(entry.pubkey.to_string()) {
+            if !seen.insert(entry.pubkey) {
                 return Err(Error::AccountData);
             }
 

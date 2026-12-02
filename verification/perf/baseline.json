@@ -1,0 +1,129 @@
+{
+  "bundles": {
+    "browser_dapp_full": {
+      "ecosystem": "browser-wasm",
+      "target": "wasm32-unknown-unknown",
+      "raw_bytes": 730131,
+      "wasm_opt_bytes": 652311,
+      "gzip_bytes": 196779,
+      "brotli_bytes": 145102,
+      "wasm_code_bytes": 209764,
+      "wasm_data_bytes": 21300,
+      "wasm_functions": 2201
+    },
+    "browser_rpc_default": {
+      "ecosystem": "browser-wasm",
+      "target": "wasm32-unknown-unknown",
+      "raw_bytes": 633637,
+      "wasm_opt_bytes": 567317,
+      "gzip_bytes": 158696,
+      "brotli_bytes": 113178,
+      "wasm_code_bytes": 133906,
+      "wasm_data_bytes": 14744,
+      "wasm_functions": 1887
+    },
+    "browser_rpc_min": {
+      "ecosystem": "browser-wasm",
+      "target": "wasm32-unknown-unknown",
+      "raw_bytes": 633203,
+      "wasm_opt_bytes": 566972,
+      "gzip_bytes": 158726,
+      "brotli_bytes": 113352,
+      "wasm_code_bytes": 133650,
+      "wasm_data_bytes": 14664,
+      "wasm_functions": 1886
+    },
+    "browser_ws": {
+      "ecosystem": "browser-wasm",
+      "target": "wasm32-unknown-unknown",
+      "raw_bytes": 667879,
+      "wasm_opt_bytes": 597991,
+      "gzip_bytes": 170578,
+      "brotli_bytes": 123881,
+      "wasm_code_bytes": 163467,
+      "wasm_data_bytes": 16293,
+      "wasm_functions": 1978
+    },
+    "core_crypto": {
+      "ecosystem": "portable-wasm",
+      "target": "wasm32-unknown-unknown",
+      "raw_bytes": 45678,
+      "wasm_opt_bytes": 40368,
+      "gzip_bytes": 19093,
+      "brotli_bytes": 16127,
+      "wasm_code_bytes": 36253,
+      "wasm_data_bytes": 3854,
+      "wasm_functions": 98
+    },
+    "core_portable": {
+      "ecosystem": "portable-wasm",
+      "target": "wasm32-unknown-unknown",
+      "raw_bytes": 37109,
+      "wasm_opt_bytes": 32035,
+      "gzip_bytes": 14765,
+      "brotli_bytes": 12822,
+      "wasm_code_bytes": 28862,
+      "wasm_data_bytes": 2898,
+      "wasm_functions": 97
+    },
+    "native_rpc": {
+      "ecosystem": "native",
+      "target": "native",
+      "raw_bytes": 1625984,
+      "wasm_opt_bytes": null,
+      "gzip_bytes": 850147,
+      "brotli_bytes": 746508
+    },
+    "wasi_http": {
+      "ecosystem": "wasi-p2",
+      "target": "wasm32-wasip2",
+      "raw_bytes": 70624,
+      "wasm_opt_bytes": null,
+      "gzip_bytes": 27799,
+      "brotli_bytes": 23762,
+      "wasm_code_bytes": 50255,
+      "wasm_data_bytes": 10233,
+      "wasm_functions": 216
+    }
+  },
+  "latency_ns": {
+    "client/rpc_call_get_account_info_4kb": 26538.598,
+    "client/rpc_call_get_balance": 1225.4286,
+    "client/rpc_call_get_multiple_accounts_20x1kb": 121525.655,
+    "client/rpc_call_get_transaction_deep": 24140.824,
+    "client/rpc_call_parsed_token_account": 7319.584,
+    "client/rpc_call_send_tx_b64": 2605.1045,
+    "client/rpc_call_sig_statuses_64": 74187.87666666666,
+    "client/subscription_account_notify_100": 899939.9333333333,
+    "core/address_compare": 307.2487,
+    "core/address_display": 167.87765,
+    "core/address_parse": 124.8234,
+    "core/codec_base64_decode_4kb": 3058.9375,
+    "core/codec_base64_encode_4kb": 5436.6825,
+    "core/crypto_ed25519_sign": 48097.524,
+    "core/crypto_ed25519_verify": 73964.844,
+    "core/crypto_sha256_256b": 1823.8217,
+    "core/pda_find_program_address": 11036.278,
+    "core/signature_display": 424.5717,
+    "core/signature_parse": 324.0706,
+    "core/tx_compile_legacy": 1493.2725,
+    "core/tx_compile_v0_alt": 6599.163,
+    "core/tx_decompile_v0": 979.9886,
+    "core/tx_wire_decode": 364.23,
+    "core/tx_wire_encode": 44.3002,
+    "native/http_large_64kb_response": 417062.0,
+    "native/http_seq_50_balance": 4266287.0,
+    "native/ws_100_frames": 162404.0
+  },
+  "wire_bytes": {
+    "wire/http_large_64kb_resp_bytes": 1589,
+    "wire/http_seq_50_total_bytes": 19982,
+    "wire/rpc_req_get_account_info_bytes": 129,
+    "wire/rpc_req_get_balance_bytes": 103,
+    "wire/rpc_req_send_tx_b64_bytes": 471,
+    "wire/tx_v0_alt_bytes": 286
+  },
+  "network_counts": {
+    "native/http_seq_50_tcp_conns": 1
+  }
+}

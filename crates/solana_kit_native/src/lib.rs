@@ -12,6 +12,7 @@ mod clock;
 mod config;
 mod endpoint;
 mod exchange;
+mod gzip;
 mod rest;
 mod tls;
 
@@ -35,21 +36,26 @@ use std::{
     fmt,
     future::Future,
     pin::Pin,
-    sync::Arc,
+    sync::{Arc, Mutex},
     task::{Context, Poll},
 };
 use tokio_rustls::rustls::ClientConfig;
 
 /// Native HTTP/1 transport; each exchange exclusively owns one connection.
 ///
-/// No runtime, pool, background driver, retry, redirect, proxy, cookie jar or
-/// ambient credential lookup is installed. Dropping a polled exchange drops its
-/// owned socket/TLS/HTTP work. Tokio's OS hostname resolution may finish after
-/// cancellation; it cannot send an HTTP request after the exchange is dropped.
+/// No runtime, background driver, retry, redirect, proxy, cookie jar or ambient
+/// credential lookup is installed. A clean keep-alive connection may be retained
+/// on this handle for reuse by subsequent sequential exchanges; dropping a polled
+/// exchange immediately drops its owned socket/TLS/HTTP work, and dropping this
+/// handle closes any retained idle socket. Tokio's OS hostname resolution may
+/// finish after cancellation; it cannot send an HTTP request after the exchange
+/// is dropped.
 pub struct NativeHttp {
     endpoint: Endpoint,
+    host_header: HeaderValue,
     config: HttpConfig,
     tls: Arc<ClientConfig>,
+    idle: Mutex<Option<exchange::IdleConnection>>,
 }
 
 impl NativeHttp {
@@ -60,12 +66,16 @@ impl NativeHttp {
     pub fn new(endpoint: &str, config: HttpConfig) -> Result<Self, ConfigError> {
         let endpoint = Endpoint::parse(endpoint)?;
         config.validate()?;
-        let tls = config.tls.build()?;
+        let host_header = HeaderValue::from_str(&endpoint.authority)
+            .map_err(|_| ConfigError("invalid endpoint authority header"))?;
+        let tls = config.tls.build_arc()?;
 
         Ok(Self {
             endpoint,
+            host_header,
             config,
-            tls: Arc::new(tls),
+            tls,
+            idle: Mutex::new(None),
         })
     }
 }

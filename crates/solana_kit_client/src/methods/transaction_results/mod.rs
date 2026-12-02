@@ -15,25 +15,17 @@ pub use requests::*;
 pub use transaction::*;
 
 use crate::Error;
-use serde::{Deserialize, Deserializer};
+use serde::Deserializer;
 use solana_kit_core::{Address, Signature};
 
 pub(crate) fn address<'de, D: Deserializer<'de>>(d: D) -> Result<Address, D::Error> {
-    String::deserialize(d)?
-        .parse()
-        .map_err(serde::de::Error::custom)
+    crate::serde_wire::deserialize_address(d)
 }
 pub(crate) fn addresses<'de, D: Deserializer<'de>>(d: D) -> Result<Vec<Address>, D::Error> {
-    Vec::<String>::deserialize(d)?
-        .into_iter()
-        .map(|s| s.parse().map_err(serde::de::Error::custom))
-        .collect()
+    crate::serde_wire::deserialize_addresses(d)
 }
 pub(crate) fn signatures<'de, D: Deserializer<'de>>(d: D) -> Result<Vec<Signature>, D::Error> {
-    Vec::<String>::deserialize(d)?
-        .into_iter()
-        .map(|s| s.parse().map_err(serde::de::Error::custom))
-        .collect()
+    crate::serde_wire::deserialize_signatures(d)
 }
 pub(crate) fn parse<T: serde::de::DeserializeOwned>(raw: &str) -> Result<T, Error> {
     serde_json::from_str(raw).map_err(Error::Schema)

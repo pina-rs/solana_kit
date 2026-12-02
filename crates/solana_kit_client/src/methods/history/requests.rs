@@ -188,10 +188,16 @@ impl Serialize for SignaturesConfig {
         #[derive(Serialize)]
         #[serde(rename_all = "camelCase")]
         struct Wire {
-            #[serde(skip_serializing_if = "Option::is_none")]
-            before: Option<String>,
-            #[serde(skip_serializing_if = "Option::is_none")]
-            until: Option<String>,
+            #[serde(
+                skip_serializing_if = "Option::is_none",
+                serialize_with = "crate::serde_wire::serialize_optional_signature"
+            )]
+            before: Option<Signature>,
+            #[serde(
+                skip_serializing_if = "Option::is_none",
+                serialize_with = "crate::serde_wire::serialize_optional_signature"
+            )]
+            until: Option<Signature>,
             #[serde(skip_serializing_if = "Option::is_none")]
             limit: Option<u16>,
             #[serde(skip_serializing_if = "Option::is_none")]
@@ -207,8 +213,8 @@ impl Serialize for SignaturesConfig {
         }
 
         Wire {
-            before: self.before.map(|v| v.to_string()),
-            until: self.until.map(|v| v.to_string()),
+            before: self.before,
+            until: self.until,
             limit: self.limit,
             commitment: self.commitment,
             min_context_slot: self.min_context_slot,
@@ -223,7 +229,7 @@ pub struct SignaturesForAddress(pub Address, pub Option<SignaturesConfig>);
 impl Serialize for SignaturesForAddress {
     fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
         let mut seq = s.serialize_seq(None)?;
-        seq.serialize_element(&self.0.to_string())?;
+        seq.serialize_element(&crate::serde_wire::SerializeAddress(self.0))?;
 
         if let Some(config) = self.1 {
             seq.serialize_element(&config)?;

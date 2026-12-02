@@ -1,5 +1,4 @@
 //! Typed filters make ambiguous maps and invalid encoded filter bytes unnecessary.
-use base64::{Engine, engine::general_purpose::STANDARD};
 use serde::{Serialize, Serializer};
 
 /// Representation used for a validated byte comparison.
@@ -62,7 +61,7 @@ impl Serialize for Memcmp {
             FilterEncoding::Base64 => Encoded {
                 offset: self.offset,
                 encoding: "base64",
-                bytes: STANDARD.encode(&self.bytes),
+                bytes: crate::serde_wire::encode_base64(&self.bytes),
             }
             .serialize(serializer),
             FilterEncoding::Bytes => Raw {

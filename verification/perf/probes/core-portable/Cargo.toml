@@ -1,0 +1,11 @@
+[package]
+name = "perf_probe_core_portable"
+version = "0.1.0"
+edition.workspace = true
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+solana_kit_core = { path = "../../../../crates/solana_kit_core", default-features = false }

@@ -1,4 +1,5 @@
 use alloc::{collections::BTreeMap, rc::Rc, string::String, vec::Vec};
+#[cfg(not(target_arch = "wasm32"))]
 use base64::{Engine, engine::general_purpose::STANDARD};
 use core::{any::Any, fmt};
 
@@ -50,21 +51,20 @@ impl WalletIcon {
     /// Parses SVG, WebP, PNG, or GIF. Empty image data is accepted by the source.
     pub fn parse(data_uri: impl Into<String>) -> Result<Self, MetadataError> {
         let data_uri = data_uri.into();
-        let (prefix, payload) = data_uri
-            .split_once(";base64,")
-            .ok_or(MetadataError::InvalidIcon)?;
+        let (mime_type, payload) =
+            if let Some(rest) = data_uri.strip_prefix("data:image/svg+xml;base64,") {
+                ("image/svg+xml", rest)
+            } else if let Some(rest) = data_uri.strip_prefix("data:image/webp;base64,") {
+                ("image/webp", rest)
+            } else if let Some(rest) = data_uri.strip_prefix("data:image/png;base64,") {
+                ("image/png", rest)
+            } else if let Some(rest) = data_uri.strip_prefix("data:image/gif;base64,") {
+                ("image/gif", rest)
+            } else {
+                return Err(MetadataError::InvalidIcon);
+            };
 
-        let mime_type = match prefix {
-            "data:image/svg+xml" => "image/svg+xml",
-            "data:image/webp" => "image/webp",
-            "data:image/png" => "image/png",
-            "data:image/gif" => "image/gif",
-            _ => return Err(MetadataError::InvalidIcon),
-        };
-
-        let bytes = STANDARD
-            .decode(payload)
-            .map_err(|_| MetadataError::InvalidIcon)?;
+        let bytes = decode_icon_base64(payload)?;
 
         Ok(Self {
             data_uri,
@@ -245,4 +245,72 @@ pub trait Wallet {
     fn features(&self) -> WalletFeatures;
     /// Current owned account authorization snapshot.
     fn accounts(&self) -> Vec<WalletAccount>;
+}
+
+#[inline(never)]
+fn decode_icon_base64(payload: &str) -> Result<Vec<u8>, MetadataError> {
+    #[cfg(not(target_arch = "wasm32"))]
+    {
+        STANDARD
+            .decode(payload)
+            .map_err(|_| MetadataError::InvalidIcon)
+    }
+    #[cfg(target_arch = "wasm32")]
+    {
+        let input = payload.as_bytes();
+
+        if input.is_empty() {
+            return Ok(Vec::new());
+        }
+
+        if !input.len().is_multiple_of(4) {
+            return Err(MetadataError::InvalidIcon);
+        }
+
+        let chunks = input.len() / 4;
+        let mut out = Vec::with_capacity(chunks * 3);
+
+        for (index, chunk) in input.as_chunks::<4>().0.iter().enumerate() {
+            let is_last = index + 1 == chunks;
+            let a = decode_b64_char(chunk[0]).ok_or(MetadataError::InvalidIcon)?;
+            let b = decode_b64_char(chunk[1]).ok_or(MetadataError::InvalidIcon)?;
+
+            if is_last && chunk[2] == b'=' {
+                if chunk[3] != b'=' || (b & 0x0f) != 0 {
+                    return Err(MetadataError::InvalidIcon);
+                }
+
+                out.push((a << 2) | (b >> 4));
+            } else if is_last && chunk[3] == b'=' {
+                let c = decode_b64_char(chunk[2]).ok_or(MetadataError::InvalidIcon)?;
+
+                if (c & 0x03) != 0 {
+                    return Err(MetadataError::InvalidIcon);
+                }
+
+                out.push((a << 2) | (b >> 4));
+                out.push((b << 4) | (c >> 2));
+            } else {
+                let c = decode_b64_char(chunk[2]).ok_or(MetadataError::InvalidIcon)?;
+                let d = decode_b64_char(chunk[3]).ok_or(MetadataError::InvalidIcon)?;
+                out.push((a << 2) | (b >> 4));
+                out.push((b << 4) | (c >> 2));
+                out.push((c << 6) | d);
+            }
+        }
+
+        Ok(out)
+    }
+}
+
+#[cfg(target_arch = "wasm32")]
+fn decode_b64_char(byte: u8) -> Option<u8> {
+    match byte {
+        b'A'..=b'Z' => Some(byte - b'A'),
+        b'a'..=b'z' => Some(byte - b'a' + 26),
+        b'0'..=b'9' => Some(byte - b'0' + 52),
+        b'+' => Some(62),
+        b'/' => Some(63),
+        _ => None,
+    }
 }

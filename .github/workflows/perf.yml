@@ -1,0 +1,36 @@
+name: Performance & Bundle Size Regression Check
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  perf-regression:
+    runs-on: "ubuntu-24.04"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install Rust toolchain and WASM targets
+        run: |
+          rustup toolchain install 1.99.1 --profile minimal \
+            --target wasm32-unknown-unknown \
+            --target wasm32-wasip2
+
+      - name: Install binaryen and brotli
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends binaryen brotli
+
+      - name: Check WASM/native bundle sizes, wire bytes, and latency budgets
+        run: |
+          cargo +1.99.1 run --release \
+            --manifest-path verification/perf/Cargo.toml \
+            -p perf_runner -- \
+            --check \
+            --latency-tolerance-pct 45

@@ -1,9 +1,7 @@
 //! One mutable owner serializes registration, acknowledgements and bounded queues.
 use super::{NotificationKind, SubscriptionMethod};
-use crate::{Error, Limits, Presence};
-use serde::{Deserialize, Serialize};
-use serde_json::value::RawValue;
-use std::borrow::Cow;
+use crate::{Error, Limits};
+use serde::Serialize;
 use std::collections::{BTreeMap, VecDeque};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, Weak};
@@ -200,7 +198,7 @@ impl Entry {
 struct Early {
     server: u64,
     method: String,
-    result: Box<RawValue>,
+    result: Box<str>,
 }
 /// Deterministic protocol owner. I/O, monotonic ticks and lifecycle are explicit.
 ///
@@ -509,31 +507,46 @@ impl Connection {
     /// Missing acknowledgements become observable per-subscription deadline errors.
     pub fn tick(&mut self, now: u64, cleanup_deadline: u64) -> Result<(), Failure> {
         self.open()?;
-        let keys: Vec<_> = self.entries.keys().copied().collect();
 
-        for key in keys {
-            let entry = self.entries.get_mut(&key).ok_or(Failure::Closed)?;
-            let registration = self.physical.get(&entry.physical).ok_or(Failure::Closed)?;
-
-            if !entry.ended
-                && matches!(registration.phase, Phase::Subscribing { .. })
+        let needs_entry_work = self.entries.values().any(|entry| {
+            let subscribing_expired = !entry.ended
                 && now >= entry.deadline
-            {
-                entry.ended = true;
-                entry.failure = Some(PendingFailure::Local(Failure::Deadline));
-            }
+                && self
+                    .physical
+                    .get(&entry.physical)
+                    .is_some_and(|reg| matches!(reg.phase, Phase::Subscribing { .. }));
+            subscribing_expired
+                || (entry.abandoned() && !entry.cancelled)
+                || (entry.cancelled && !entry.ended)
+        });
 
-            if entry.abandoned() && !entry.cancelled {
-                entry.cancelled = true;
-                entry.bytes = 0;
-                let queue = std::mem::take(&mut entry.queue);
+        if needs_entry_work {
+            let keys: Vec<_> = self.entries.keys().copied().collect();
 
-                for raw in queue {
-                    self.release(raw.len());
+            for key in keys {
+                let entry = self.entries.get_mut(&key).ok_or(Failure::Closed)?;
+                let registration = self.physical.get(&entry.physical).ok_or(Failure::Closed)?;
+
+                if !entry.ended
+                    && matches!(registration.phase, Phase::Subscribing { .. })
+                    && now >= entry.deadline
+                {
+                    entry.ended = true;
+                    entry.failure = Some(PendingFailure::Local(Failure::Deadline));
                 }
-            }
 
-            self.detach_if_shared(key)?;
+                if entry.abandoned() && !entry.cancelled {
+                    entry.cancelled = true;
+                    entry.bytes = 0;
+                    let queue = std::mem::take(&mut entry.queue);
+
+                    for raw in queue {
+                        self.release(raw.len());
+                    }
+                }
+
+                self.detach_if_shared(key)?;
+            }
         }
 
         self.tick_physical(now, cleanup_deadline)?;
@@ -698,21 +711,30 @@ impl Connection {
         Ok(())
     }
     fn receive(&mut self, body: &[u8]) -> Result<(), Failure> {
-        crate::json::check_limits(body, self.budget.frame)?;
-        crate::validate::unique(body).map_err(Error::Json)?;
-        #[derive(Deserialize)]
-        struct Kind {
-            #[serde(default)]
-            id: Presence<u32>,
-        }
-        let kind: Kind = serde_json::from_slice(body).map_err(Error::Json)?;
+        let frame = crate::validate::parse_ws_frame(body, self.budget.frame)?;
 
-        match kind.id {
-            Presence::Present(id) => self.ack(id, body),
-            Presence::Missing => self.notification(body),
+        match frame {
+            crate::validate::WsFrame::Ack {
+                id,
+                jsonrpc,
+                result,
+                error,
+            } => self.ack(id, &jsonrpc, result, error),
+            crate::validate::WsFrame::Notification {
+                jsonrpc,
+                method,
+                subscription,
+                result,
+            } => self.notification(&jsonrpc, &method, subscription, result),
         }
     }
-    fn ack(&mut self, id: u32, body: &[u8]) -> Result<(), Failure> {
+    fn ack(
+        &mut self,
+        id: u32,
+        jsonrpc: &str,
+        result: Option<&str>,
+        error: Option<&str>,
+    ) -> Result<(), Failure> {
         let key = self
             .physical
             .iter()
@@ -725,34 +747,31 @@ impl Connection {
                 _ => None,
             })
             .ok_or(Failure::Correlation)?;
-        let raw = crate::json::response::<Box<RawValue>>(
-            u64::from(id),
-            crate::Reply {
-                status: 200,
-                body: body.to_vec(),
-            },
-            self.budget.frame,
-        );
 
-        match raw {
-            Err(Error::Remote(error)) => {
-                self.remote_error(key, error)?;
+        if jsonrpc != "2.0" {
+            return Err(Failure::Protocol(Error::Envelope));
+        }
+
+        match (result, error) {
+            (Some(raw), None) => self.accept(key, raw)?,
+            (None, Some(err_raw)) => {
+                let remote = crate::validate::decode::decode_remote_error(err_raw)?;
+                self.remote_error(key, remote)?;
             }
-            Err(error) => return Err(error.into()),
-            Ok(raw) => self.accept(key, &raw)?,
+            _ => return Err(Failure::Protocol(Error::Envelope)),
         }
 
         self.discard_early_if_settled();
         Ok(())
     }
-    fn accept(&mut self, key: u32, raw: &RawValue) -> Result<(), Failure> {
+    fn accept(&mut self, key: u32, raw: &str) -> Result<(), Failure> {
         let entry = self.physical.get(&key).ok_or(Failure::Closed)?;
 
         if matches!(entry.phase, Phase::Unsubscribing { .. }) {
             return self.accept_unsubscribe(key, raw);
         }
 
-        let server: u64 = serde_json::from_str(raw.get()).map_err(Error::Schema)?;
+        let server = crate::validate::decode::decode_u64(raw)?;
 
         if self
             .physical
@@ -766,8 +785,8 @@ impl Connection {
         self.route_early(key, server)
     }
 
-    fn accept_unsubscribe(&mut self, key: u32, raw: &RawValue) -> Result<(), Failure> {
-        let accepted: bool = serde_json::from_str(raw.get()).map_err(Error::Schema)?;
+    fn accept_unsubscribe(&mut self, key: u32, raw: &str) -> Result<(), Failure> {
+        let accepted = crate::validate::decode::decode_bool(raw)?;
         let entry = self.physical.get_mut(&key).ok_or(Failure::Closed)?;
         entry.reserved_server = if !accepted && entry.sharing.is_some() {
             entry.phase.server()
@@ -805,43 +824,31 @@ impl Connection {
                 continue;
             }
 
-            self.release(early.method.len() + early.result.get().len());
+            self.release(early.method.len() + early.result.len());
             self.route(key, &early.method, &early.result)?;
         }
 
         Ok(())
     }
     // Unknown server IDs are retained only while subscribe replies can identify them.
-    fn notification(&mut self, body: &[u8]) -> Result<(), Failure> {
-        #[derive(Deserialize)]
-        #[serde(deny_unknown_fields)]
-        struct Frame<'a> {
-            #[serde(borrow)]
-            jsonrpc: Cow<'a, str>,
-            #[serde(borrow)]
-            method: Cow<'a, str>,
-            #[serde(borrow)]
-            params: Params<'a>,
-        }
-        #[derive(Deserialize)]
-        #[serde(deny_unknown_fields)]
-        struct Params<'a> {
-            subscription: u64,
-            #[serde(borrow)]
-            result: &'a RawValue,
-        }
-        let frame: Frame = serde_json::from_slice(body).map_err(Error::Json)?;
-
-        if frame.jsonrpc != "2.0" {
+    fn notification(
+        &mut self,
+        jsonrpc: &str,
+        method: &str,
+        subscription: u64,
+        result: &str,
+    ) -> Result<(), Failure> {
+        if jsonrpc != "2.0" {
             return Err(Failure::Protocol(Error::Envelope));
         }
 
-        let key = self.physical.iter().find_map(|(key, entry)| {
-            (entry.server() == Some(frame.params.subscription)).then_some(*key)
-        });
+        let key = self
+            .physical
+            .iter()
+            .find_map(|(key, entry)| (entry.server() == Some(subscription)).then_some(*key));
 
         if let Some(key) = key {
-            return self.route(key, &frame.method, frame.params.result);
+            return self.route(key, method, result);
         }
 
         if self
@@ -849,30 +856,57 @@ impl Connection {
             .values()
             .any(|e| matches!(e.phase, Phase::Subscribing { .. }))
         {
-            self.retain(frame.params.result.get().len() + frame.method.len())?;
+            self.retain(result.len() + method.len())?;
             self.early.push_back(Early {
-                server: frame.params.subscription,
-                method: frame.method.into_owned(),
-                result: frame.params.result.to_owned(),
+                server: subscription,
+                method: method.to_owned(),
+                result: Box::from(result),
             });
         }
         Ok(())
     }
-    fn route(&mut self, key: u32, method: &str, raw: &RawValue) -> Result<(), Failure> {
+    fn route(&mut self, key: u32, method: &str, raw: &str) -> Result<(), Failure> {
         let entry = self.physical.get(&key).ok_or(Failure::Closed)?;
 
         if entry.notification != method || entry.kind != NotificationKind::Json {
             return Err(Failure::Method);
         }
 
-        let bytes = raw.get().len();
+        let bytes = raw.len();
+        let mut first = None;
+        let mut multiple = false;
+
+        for (&entry_key, entry) in &self.entries {
+            if entry.physical == key && sharing::receives(entry) {
+                if first.is_none() {
+                    first = Some(entry_key);
+                } else {
+                    multiple = true;
+                    break;
+                }
+            }
+        }
+
+        let Some(single_key) = first else {
+            return Ok(());
+        };
+
+        if !multiple {
+            self.preflight(core::slice::from_ref(&single_key), bytes)?;
+            let entry = self.entries.get_mut(&single_key).ok_or(Failure::Closed)?;
+            entry.bytes += bytes;
+            entry.queue.push_back(Payload::Json(Box::from(raw)));
+
+            return Ok(());
+        }
+
         let keys = self.receivers(key);
         self.preflight(&keys, bytes)?;
 
         for key in keys {
             let entry = self.entries.get_mut(&key).ok_or(Failure::Closed)?;
             entry.bytes += bytes;
-            entry.queue.push_back(Payload::Json(raw.to_owned()));
+            entry.queue.push_back(Payload::Json(Box::from(raw)));
         }
 
         Ok(())
@@ -888,7 +922,7 @@ impl Connection {
         let early = std::mem::take(&mut self.early);
 
         for frame in early {
-            self.release(frame.result.get().len() + frame.method.len());
+            self.release(frame.result.len() + frame.method.len());
         }
     }
 }

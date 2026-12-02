@@ -1,8 +1,9 @@
 //! One owned socket and HTTP driver, polled in the exchange itself.
-use crate::NativeHttp;
+use crate::{NativeHttp, gzip};
 use bytes::Bytes;
 use http_body_util::{BodyExt, Full};
 use hyper::{
+    Version,
     body::{Body, Incoming},
     client::conn::http1,
     http::header,
@@ -10,12 +11,76 @@ use hyper::{
 use hyper_util::rt::TokioIo;
 use solana_kit_client::{Reply, Request, TransportError, TransportFailureKind as Kind};
 use std::borrow::Cow;
+use std::future::Future;
+use std::io;
+use std::pin::Pin;
+use std::task::{Context, Poll};
+use std::time::{Duration, Instant};
 use tokio::{
-    io::{AsyncRead, AsyncWrite},
+    io::{AsyncRead, AsyncWrite, ReadBuf},
     net::TcpStream,
     time::timeout,
 };
-use tokio_rustls::{TlsConnector, rustls::pki_types::ServerName};
+use tokio_rustls::{TlsConnector, client::TlsStream, rustls::pki_types::ServerName};
+
+const IDLE_TTL: Duration = Duration::from_secs(30);
+
+enum HttpStream {
+    Plain(TcpStream),
+    Tls(Box<TlsStream<TcpStream>>),
+}
+
+impl AsyncRead for HttpStream {
+    fn poll_read(
+        self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+        buf: &mut ReadBuf<'_>,
+    ) -> Poll<io::Result<()>> {
+        match self.get_mut() {
+            Self::Plain(stream) => Pin::new(stream).poll_read(cx, buf),
+            Self::Tls(stream) => Pin::new(stream.as_mut()).poll_read(cx, buf),
+        }
+    }
+}
+
+impl AsyncWrite for HttpStream {
+    fn poll_write(
+        self: Pin<&mut Self>,
+        cx: &mut Context<'_>,
+        buf: &[u8],
+    ) -> Poll<io::Result<usize>> {
+        match self.get_mut() {
+            Self::Plain(stream) => Pin::new(stream).poll_write(cx, buf),
+            Self::Tls(stream) => Pin::new(stream.as_mut()).poll_write(cx, buf),
+        }
+    }
+
+    fn poll_flush(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
+        match self.get_mut() {
+            Self::Plain(stream) => Pin::new(stream).poll_flush(cx),
+            Self::Tls(stream) => Pin::new(stream.as_mut()).poll_flush(cx),
+        }
+    }
+
+    fn poll_shutdown(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<io::Result<()>> {
+        match self.get_mut() {
+            Self::Plain(stream) => Pin::new(stream).poll_shutdown(cx),
+            Self::Tls(stream) => Pin::new(stream.as_mut()).poll_shutdown(cx),
+        }
+    }
+}
+
+pub(crate) struct IdleConnection {
+    sender: http1::SendRequest<Full<Bytes>>,
+    connection: http1::Connection<TokioIo<HttpStream>, Full<Bytes>>,
+    returned_at: Instant,
+}
+
+impl IdleConnection {
+    fn is_fresh(&self) -> bool {
+        self.returned_at.elapsed() < IDLE_TTL && !self.sender.is_closed()
+    }
+}
 
 pub(crate) async fn execute(
     adapter: &NativeHttp,
@@ -46,35 +111,76 @@ pub(crate) async fn execute_http(
     adapter: &NativeHttp,
     request: HttpRequest<'_>,
 ) -> Result<Reply, TransportError> {
-    timeout(adapter.config.exchange_timeout, connect(adapter, request))
+    timeout(adapter.config.exchange_timeout, run(adapter, request))
         .await
         .map_err(|error| TransportError::with_source(Kind::Deadline, error))?
 }
 
-async fn connect(adapter: &NativeHttp, request: HttpRequest<'_>) -> Result<Reply, TransportError> {
-    let stream = timeout(adapter.config.connect_timeout, open(adapter))
-        .await
-        .map_err(|error| TransportError::with_source(Kind::Deadline, error))??;
+async fn run(adapter: &NativeHttp, request: HttpRequest<'_>) -> Result<Reply, TransportError> {
+    let limit = request.max_reply_bytes;
+    let outgoing = outgoing(adapter, request)?;
 
-    match stream {
-        Stream::Plain(stream) => exchange(adapter, request, stream).await,
-        Stream::Tls(stream) => exchange(adapter, request, *stream).await,
+    let (sender, connection) = match take_live_idle(adapter).await {
+        Some(pair) => pair,
+        None => {
+            let stream = timeout(adapter.config.connect_timeout, open(adapter))
+                .await
+                .map_err(|error| TransportError::with_source(Kind::Deadline, error))??;
+            handshake(adapter, stream).await?
+        }
+    };
+
+    drive_exchange(adapter, sender, connection, outgoing, limit).await
+}
+
+async fn take_live_idle(
+    adapter: &NativeHttp,
+) -> Option<(
+    http1::SendRequest<Full<Bytes>>,
+    http1::Connection<TokioIo<HttpStream>, Full<Bytes>>,
+)> {
+    let mut idle = take_idle(adapter)?;
+
+    if is_connection_alive(&mut idle.sender, &mut idle.connection).await {
+        Some((idle.sender, idle.connection))
+    } else {
+        None
     }
 }
 
-enum Stream {
-    Plain(TcpStream),
-    Tls(Box<tokio_rustls::client::TlsStream<TcpStream>>),
+/// Verifies an idle connection has not been closed by the peer before writing any bytes.
+async fn is_connection_alive(
+    sender: &mut http1::SendRequest<Full<Bytes>>,
+    connection: &mut http1::Connection<TokioIo<HttpStream>, Full<Bytes>>,
+) -> bool {
+    if sender.is_closed() {
+        return false;
+    }
+
+    let polled_closed = futures_util::future::poll_fn(|cx| {
+        Poll::Ready(Pin::new(&mut *connection).poll(cx).is_ready())
+    })
+    .await;
+
+    if polled_closed || sender.is_closed() {
+        return false;
+    }
+
+    tokio::select! {
+        ready = sender.ready() => ready.is_ok(),
+        _ = &mut *connection => false,
+    }
 }
 
-async fn open(adapter: &NativeHttp) -> Result<Stream, TransportError> {
+async fn open(adapter: &NativeHttp) -> Result<HttpStream, TransportError> {
     let endpoint = &adapter.endpoint;
     let socket = TcpStream::connect((endpoint.host.as_str(), endpoint.port))
         .await
         .map_err(|error| TransportError::with_source(Kind::Io, error))?;
+    let _ = socket.set_nodelay(true);
 
     if !endpoint.secure {
-        return Ok(Stream::Plain(socket));
+        return Ok(HttpStream::Plain(socket));
     }
 
     let name = ServerName::try_from(endpoint.host.clone())
@@ -84,46 +190,149 @@ async fn open(adapter: &NativeHttp) -> Result<Stream, TransportError> {
         .await
         .map_err(|error| TransportError::with_source(Kind::Io, error))?;
 
-    Ok(Stream::Tls(Box::new(stream)))
+    Ok(HttpStream::Tls(Box::new(stream)))
 }
 
-async fn exchange<S>(
+async fn handshake(
     adapter: &NativeHttp,
-    request: HttpRequest<'_>,
-    stream: S,
-) -> Result<Reply, TransportError>
-where
-    S: AsyncRead + AsyncWrite + Unpin + Send + 'static,
-{
+    stream: HttpStream,
+) -> Result<
+    (
+        http1::SendRequest<Full<Bytes>>,
+        http1::Connection<TokioIo<HttpStream>, Full<Bytes>>,
+    ),
+    TransportError,
+> {
     let mut builder = http1::Builder::new();
     builder
         .max_headers(adapter.config.max_headers)
         .max_header_size(adapter.config.max_header_bytes)
         .max_buf_size(adapter.config.max_read_buffer);
-    let (mut sender, connection) = builder
+    builder
         .handshake(TokioIo::new(stream))
         .await
-        .map_err(http_error)?;
-
-    let limit = request.max_reply_bytes;
-    let outgoing = outgoing(adapter, request)?;
-    let receive = async move {
-        let response = sender.send_request(outgoing).await.map_err(http_error)?;
-        collect(response, limit).await
-    };
-    tokio::pin!(connection, receive);
-
-    // The driver is borrowed here, never spawned; cancellation closes the socket.
-    tokio::select! {
-        result = &mut receive => result,
-        result = &mut connection => {
-            result.map_err(http_error)?;
-            receive.await
-        }
-    }
+        .map_err(http_error)
 }
 
-/// Builds the caller method and target after the connection handshake succeeds.
+async fn drive_exchange(
+    adapter: &NativeHttp,
+    mut sender: http1::SendRequest<Full<Bytes>>,
+    mut connection: http1::Connection<TokioIo<HttpStream>, Full<Bytes>>,
+    outgoing: hyper::Request<Full<Bytes>>,
+    limit: usize,
+) -> Result<Reply, TransportError> {
+    let mut connection_done = false;
+    let response = {
+        let send = sender.send_request(outgoing);
+        tokio::pin!(send);
+
+        // The driver is borrowed here, never spawned; cancellation closes the socket.
+        tokio::select! {
+            biased;
+            result = &mut send => result.map_err(http_error)?,
+            result = &mut connection => {
+                connection_done = true;
+
+                match result {
+                    Ok(()) => send.await.map_err(http_error)?,
+                    Err(conn_err) => match send.await {
+                        Ok(response) => response,
+                        Err(_) => return Err(http_error(conn_err)),
+                    },
+                }
+            }
+        }
+    };
+
+    let keep_alive = !connection_done && response_keep_alive(&response);
+    let reply = if connection_done {
+        collect(response, limit).await?
+    } else {
+        let receive = collect(response, limit);
+        tokio::pin!(receive);
+
+        tokio::select! {
+            biased;
+            result = &mut receive => result?,
+            result = &mut connection => {
+                connection_done = true;
+
+                match result {
+                    Ok(()) => receive.await?,
+                    Err(conn_err) => match receive.await {
+                        Ok(reply) => reply,
+                        Err(_) => return Err(http_error(conn_err)),
+                    },
+                }
+            }
+        }
+    };
+
+    if keep_alive && !connection_done && !sender.is_closed() {
+        store_idle(
+            adapter,
+            IdleConnection {
+                sender,
+                connection,
+                returned_at: Instant::now(),
+            },
+        );
+    }
+
+    Ok(reply)
+}
+
+fn response_keep_alive(response: &hyper::Response<Incoming>) -> bool {
+    let has_close = response
+        .headers()
+        .get_all(header::CONNECTION)
+        .iter()
+        .filter_map(|value| value.to_str().ok())
+        .any(|value| {
+            value
+                .split(',')
+                .any(|token| token.trim().eq_ignore_ascii_case("close"))
+        });
+
+    if has_close {
+        return false;
+    }
+
+    if response.version() == Version::HTTP_11 {
+        return true;
+    }
+
+    response
+        .headers()
+        .get_all(header::CONNECTION)
+        .iter()
+        .filter_map(|value| value.to_str().ok())
+        .any(|value| {
+            value
+                .split(',')
+                .any(|token| token.trim().eq_ignore_ascii_case("keep-alive"))
+        })
+}
+
+fn take_idle(adapter: &NativeHttp) -> Option<IdleConnection> {
+    let slot = adapter
+        .idle
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner())
+        .take()?;
+
+    slot.is_fresh().then_some(slot)
+}
+
+fn store_idle(adapter: &NativeHttp, connection: IdleConnection) {
+    let mut guard = adapter
+        .idle
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    *guard = Some(connection);
+}
+
+/// Builds the caller method and target with default keep-alive and gzip advertisement.
 fn outgoing(
     adapter: &NativeHttp,
     request: HttpRequest<'_>,
@@ -134,27 +343,36 @@ fn outgoing(
         .body(Full::new(Bytes::from(request.body)))
         .map_err(|error| TransportError::with_source(Kind::Denied, error))?;
 
-    *outgoing.headers_mut() = adapter.config.headers.clone();
-    outgoing.headers_mut().insert(
-        header::HOST,
-        adapter
-            .endpoint
-            .authority
-            .parse()
-            .map_err(|error| TransportError::with_source(Kind::Denied, error))?,
-    );
+    let headers = outgoing.headers_mut();
+    *headers = adapter.config.headers.clone();
+    headers.insert(header::HOST, adapter.host_header.clone());
+
     if let Some(content_type) = request.content_type {
-        outgoing.headers_mut().insert(
+        headers.insert(
             header::CONTENT_TYPE,
             header::HeaderValue::from_static(content_type),
         );
     }
-    outgoing.headers_mut().insert(
-        header::CONNECTION,
-        header::HeaderValue::from_static("close"),
-    );
+
+    if !headers.contains_key(header::ACCEPT_ENCODING) {
+        headers.insert(
+            header::ACCEPT_ENCODING,
+            header::HeaderValue::from_static("gzip"),
+        );
+    }
 
     Ok(outgoing)
+}
+
+fn is_gzip_encoded(response: &hyper::Response<Incoming>) -> bool {
+    let Some(value) = response.headers().get(header::CONTENT_ENCODING) else {
+        return false;
+    };
+    let Ok(text) = value.to_str() else {
+        return false;
+    };
+    let trimmed = text.trim();
+    trimmed.eq_ignore_ascii_case("gzip") || trimmed.eq_ignore_ascii_case("x-gzip")
 }
 
 async fn collect(
@@ -162,12 +380,20 @@ async fn collect(
     limit: usize,
 ) -> Result<Reply, TransportError> {
     let status = response.status().as_u16();
+    let gzip_encoded = is_gzip_encoded(&response);
     let mut incoming = response.into_body();
-    let mut body = Vec::new();
 
-    if incoming.size_hint().lower() > u64::try_from(limit).unwrap_or(u64::MAX) {
+    if gzip_encoded {
+        return collect_gzip(status, incoming, limit).await;
+    }
+
+    let lower = incoming.size_hint().lower();
+
+    if lower > u64::try_from(limit).unwrap_or(u64::MAX) {
         return Err(TransportError::new(Kind::BodyLimit));
     }
+
+    let mut body = Vec::with_capacity(usize::try_from(lower).unwrap_or(0).min(65_536));
 
     while let Some(frame) = incoming.frame().await {
         let frame = frame.map_err(http_error)?;
@@ -180,13 +406,80 @@ async fn collect(
     Ok(Reply { status, body })
 }
 
+#[inline(never)]
+async fn collect_gzip(
+    status: u16,
+    mut incoming: Incoming,
+    limit: usize,
+) -> Result<Reply, TransportError> {
+    // Bound raw compressed wire bytes as well as decompressed output bytes.
+    let compressed_limit = limit.saturating_mul(2).saturating_add(4096);
+    let lower = incoming.size_hint().lower();
+
+    if lower > u64::try_from(compressed_limit).unwrap_or(u64::MAX) {
+        return Err(TransportError::new(Kind::BodyLimit));
+    }
+
+    let mut first: Option<Bytes> = None;
+    let mut combined: Vec<u8> = Vec::new();
+
+    while let Some(frame) = incoming.frame().await {
+        let frame = frame.map_err(http_error)?;
+
+        let Ok(bytes) = frame.into_data() else {
+            continue;
+        };
+
+        if bytes.is_empty() {
+            continue;
+        }
+
+        if combined.is_empty() {
+            if let Some(prev) = first.take() {
+                let needed = prev
+                    .len()
+                    .checked_add(bytes.len())
+                    .ok_or_else(|| TransportError::new(Kind::BodyLimit))?;
+
+                if needed > compressed_limit {
+                    return Err(TransportError::new(Kind::BodyLimit));
+                }
+
+                combined
+                    .try_reserve(needed)
+                    .map_err(|error| TransportError::with_source(Kind::BodyLimit, error))?;
+                combined.extend_from_slice(&prev);
+                combined.extend_from_slice(&bytes);
+            } else {
+                if bytes.len() > compressed_limit {
+                    return Err(TransportError::new(Kind::BodyLimit));
+                }
+
+                first = Some(bytes);
+            }
+        } else {
+            append(&mut combined, &bytes, compressed_limit)?;
+        }
+    }
+
+    let body = if !combined.is_empty() {
+        gzip::decompress(&combined, limit)?
+    } else if let Some(single) = first {
+        gzip::decompress(&single, limit)?
+    } else {
+        Vec::new()
+    };
+
+    Ok(Reply { status, body })
+}
+
 /// Checks untrusted lengths before reserving or copying into the collected body.
 fn append(body: &mut Vec<u8>, bytes: &[u8], limit: usize) -> Result<(), TransportError> {
     if bytes.len() > limit.saturating_sub(body.len()) {
         return Err(TransportError::new(Kind::BodyLimit));
     }
 
-    body.try_reserve_exact(bytes.len())
+    body.try_reserve(bytes.len())
         .map_err(|error| TransportError::with_source(Kind::BodyLimit, error))?;
     body.extend_from_slice(bytes);
 
@@ -194,7 +487,7 @@ fn append(body: &mut Vec<u8>, bytes: &[u8], limit: usize) -> Result<(), Transpor
 }
 
 fn http_error(error: hyper::Error) -> TransportError {
-    let kind = if error.is_parse_too_large() {
+    let kind = if error.is_parse() && error.to_string() == "message head is too large" {
         Kind::HeaderLimit
     } else if error.is_parse() || error.is_incomplete_message() || error.is_body_write_aborted() {
         Kind::InvalidResponse

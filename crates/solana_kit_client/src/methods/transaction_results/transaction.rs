@@ -4,7 +4,6 @@ use super::{
     TransactionMeta, addresses, parse, schema, signatures,
 };
 use crate::{Error, Presence};
-use base64::{Engine, engine::general_purpose::STANDARD};
 use serde::{Deserialize, Serialize};
 use serde_json::value::RawValue;
 use solana_kit_core::{Address, Hash, Signature};
@@ -228,13 +227,15 @@ fn decode_transaction(raw: &str, encoding: TransactionEncoding) -> Result<Transa
         TransactionEncoding::Json => parse(raw).map(TransactionView::Json),
         TransactionEncoding::JsonParsed => parse(raw).map(TransactionView::JsonParsed),
         TransactionEncoding::Base58 | TransactionEncoding::Base64 => {
-            let (text, tag): (String, String) = parse(raw)?;
-            let bytes = match (encoding, tag.as_str()) {
-                (TransactionEncoding::Base58, "base58") => bs58::decode(text)
-                    .into_vec()
-                    .map_err(|_| schema("invalid base58 transaction"))?,
-                (TransactionEncoding::Base64, "base64") => STANDARD
-                    .decode(text)
+            let (text, tag): (std::borrow::Cow<'_, str>, std::borrow::Cow<'_, str>) =
+                serde_json::from_str(raw).map_err(Error::Schema)?;
+            let bytes = match (encoding, tag.as_ref()) {
+                (TransactionEncoding::Base58, "base58") => {
+                    bs58::decode(text.as_ref())
+                        .into_vec()
+                        .map_err(|_| schema("invalid base58 transaction"))?
+                }
+                (TransactionEncoding::Base64, "base64") => crate::serde_wire::decode_base64(&text)
                     .map_err(|_| schema("invalid base64 transaction"))?,
                 _ => return Err(schema("transaction encoding contradicts request")),
             };

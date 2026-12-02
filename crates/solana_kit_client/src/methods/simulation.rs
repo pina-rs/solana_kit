@@ -8,7 +8,6 @@ use super::{
     },
 };
 use crate::{Error, Presence};
-use base64::{Engine, engine::general_purpose::STANDARD};
 use serde::{Deserialize, Serialize, Serializer};
 use solana_kit_core::{Address, Hash, accounts::MaybeAccount};
 
@@ -45,13 +44,13 @@ pub struct SimulationAccounts {
 impl Serialize for SimulationAccounts {
     fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
         #[derive(Serialize)]
-        struct Wire {
-            addresses: Vec<String>,
+        struct Wire<'a> {
+            addresses: crate::serde_wire::SerializeAddresses<'a>,
             #[serde(skip_serializing_if = "Option::is_none")]
             encoding: Option<SimulationAccountEncoding>,
         }
         Wire {
-            addresses: self.addresses.iter().map(ToString::to_string).collect(),
+            addresses: crate::serde_wire::SerializeAddresses(&self.addresses),
             encoding: self.encoding,
         }
         .serialize(s)
@@ -102,23 +101,39 @@ pub struct SimulateTransaction<'a> {
 impl Serialize for SimulateTransaction<'_> {
     fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
         #[derive(Serialize)]
+        #[serde(rename_all = "camelCase")]
         struct Wire<'a> {
             encoding: WireEncoding,
-            #[serde(flatten)]
-            options: &'a SimulationConfig,
+            #[serde(skip_serializing_if = "Option::is_none")]
+            commitment: Option<Commitment>,
+            #[serde(skip_serializing_if = "Option::is_none")]
+            min_context_slot: Option<u64>,
+            #[serde(skip_serializing_if = "Option::is_none")]
+            inner_instructions: Option<bool>,
+            #[serde(skip_serializing_if = "Option::is_none")]
+            sig_verify: Option<bool>,
+            #[serde(skip_serializing_if = "Option::is_none")]
+            replace_recent_blockhash: Option<bool>,
+            #[serde(skip_serializing_if = "Option::is_none")]
+            accounts: Option<&'a SimulationAccounts>,
         }
         self.config.validate().map_err(serde::ser::Error::custom)?;
 
         let bytes = match self.encoding {
             WireEncoding::Base58 => bs58::encode(self.wire).into_string(),
-            WireEncoding::Base64 => STANDARD.encode(self.wire),
+            WireEncoding::Base64 => crate::serde_wire::encode_base64(self.wire),
         };
 
         (
             bytes,
             Wire {
                 encoding: self.encoding,
-                options: &self.config,
+                commitment: self.config.commitment,
+                min_context_slot: self.config.min_context_slot,
+                inner_instructions: self.config.inner_instructions,
+                sig_verify: self.config.sig_verify,
+                replace_recent_blockhash: self.config.replace_recent_blockhash,
+                accounts: self.config.accounts.as_ref(),
             },
         )
             .serialize(s)

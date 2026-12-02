@@ -53,7 +53,9 @@ impl SharingKey {
             return Ok(None);
         };
         crate::validate::unique(body).map_err(Error::Json)?;
-        let mut value: serde_json::Value = serde_json::from_slice(body).map_err(Error::Json)?;
+        let text = core::str::from_utf8(body)
+            .map_err(|_| Error::Json(<serde_json::Error as serde::de::Error>::custom("UTF-8")))?;
+        let mut value: serde_json::Value = serde_json::from_str(text).map_err(Error::Json)?;
         value.sort_all_objects();
         let params = value.get("params").ok_or(Failure::Method)?;
 
@@ -231,6 +233,20 @@ impl Connection {
     }
 
     pub(super) fn tick_physical(&mut self, now: u64, deadline: u64) -> Result<(), Failure> {
+        let needs_work = self.physical.iter().any(|(key, registration)| {
+            registration.phase.expired(now)
+                || (matches!(registration.phase, Phase::Active(_)) && !self.has_receivers(*key))
+                || (matches!(registration.phase, Phase::Ended) && !registration.quarantined)
+        });
+        let has_abandoned = self
+            .entries
+            .values()
+            .any(|entry| entry.ended && entry.abandoned());
+
+        if !needs_work && !has_abandoned {
+            return Ok(());
+        }
+
         let keys: Vec<_> = self.physical.keys().copied().collect();
 
         for key in keys {
@@ -263,14 +279,20 @@ impl Connection {
     }
 
     pub(super) fn remove_physical_if_unused(&mut self, key: u32) {
-        let abandoned: Vec<_> = self
+        if self
             .entries
-            .iter()
-            .filter_map(|(key, entry)| (entry.ended && entry.abandoned()).then_some(*key))
-            .collect();
+            .values()
+            .any(|entry| entry.ended && entry.abandoned())
+        {
+            let abandoned: Vec<_> = self
+                .entries
+                .iter()
+                .filter_map(|(key, entry)| (entry.ended && entry.abandoned()).then_some(*key))
+                .collect();
 
-        for abandoned in abandoned {
-            self.remove_abandoned(abandoned);
+            for abandoned in abandoned {
+                self.remove_abandoned(abandoned);
+            }
         }
 
         let terminal = self

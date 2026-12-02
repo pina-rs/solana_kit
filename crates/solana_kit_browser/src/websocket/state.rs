@@ -109,13 +109,29 @@ impl Shared {
     }
 }
 enum Incoming {
+    ReadyText(String),
     Text(js_sys::JsString, usize),
     Binary(js_sys::Uint8Array, usize),
 }
 impl Incoming {
     fn new(data: wasm_bindgen::JsValue, max: usize) -> Result<Self, WsError> {
         let incoming = if let Some(text) = data.dyn_ref::<js_sys::JsString>() {
-            let bytes = utf8_len(text, max)?;
+            let units = usize::try_from(text.length()).map_err(|_| WsError::MessageLimit)?;
+
+            // Every UTF-16 code unit encodes to at least 1 UTF-8 byte.
+            if units > max {
+                return Err(WsError::MessageLimit);
+            }
+
+            // Every UTF-16 code unit encodes to at most 3 UTF-8 bytes; when the worst-case
+            // bound already fits in `max`, copy once in a single FFI call instead of scanning.
+            if units.saturating_mul(3) <= max {
+                let owned = text.as_string().ok_or(WsError::Binary)?;
+
+                return Ok(Self::ReadyText(owned));
+            }
+
+            let bytes = utf8_len_chunked(text, units, max)?;
             Self::Text(text.clone(), bytes)
         } else if data.is_instance_of::<js_sys::ArrayBuffer>() {
             let bytes = js_sys::Uint8Array::new(&data);
@@ -134,12 +150,14 @@ impl Incoming {
 
     fn len(&self) -> usize {
         match self {
+            Self::ReadyText(text) => text.len(),
             Self::Text(_, len) | Self::Binary(_, len) => *len,
         }
     }
 
     fn copy(self) -> Result<ReceivedFrame, WsError> {
         match self {
+            Self::ReadyText(text) => Ok(ReceivedFrame::Text(text)),
             Self::Text(text, _) => text
                 .as_string()
                 .map(ReceivedFrame::Text)
@@ -149,45 +167,42 @@ impl Incoming {
     }
 }
 
-fn utf8_len(text: &js_sys::JsString, max: usize) -> Result<usize, WsError> {
-    let mut index = 0;
-    let mut bytes = 0_usize;
+/// Measures exact UTF-8 byte length in 4 KiB UTF-16 chunks without splitting surrogate pairs,
+/// cutting FFI crossings from 2 per code unit to 1 per 4096 code units while bounding memory.
+fn utf8_len_chunked(text: &js_sys::JsString, units: usize, max: usize) -> Result<usize, WsError> {
+    const CHUNK_UNITS: u32 = 4096;
+    const HIGH_SURROGATE_MIN: f64 = 55296.0;
+    const HIGH_SURROGATE_MAX: f64 = 56319.0;
 
-    while index < text.length() {
-        let (width, units) = utf8_width(text, index);
-        bytes = bytes.checked_add(width).ok_or(WsError::MessageLimit)?;
+    let total = u32::try_from(units).map_err(|_| WsError::MessageLimit)?;
+    let mut offset = 0u32;
+    let mut bytes = 0usize;
+
+    while offset < total {
+        let mut end = offset.saturating_add(CHUNK_UNITS).min(total);
+
+        if end < total {
+            let last = text.char_code_at(end - 1);
+
+            if (HIGH_SURROGATE_MIN..=HIGH_SURROGATE_MAX).contains(&last) {
+                end += 1;
+            }
+        }
+
+        let chunk = text.slice(offset, end);
+        let chunk_str = chunk.as_string().ok_or(WsError::Binary)?;
+        bytes = bytes
+            .checked_add(chunk_str.len())
+            .ok_or(WsError::MessageLimit)?;
 
         if bytes > max {
             return Err(WsError::MessageLimit);
         }
 
-        index += units;
+        offset = end;
     }
 
     Ok(bytes)
-}
-
-// A paired surrogate consumes two code units; isolated surrogates become replacement characters.
-fn utf8_width(text: &js_sys::JsString, index: u32) -> (usize, u32) {
-    const ASCII_MAX: f64 = 127.0;
-    const TWO_BYTE_MAX: f64 = 2047.0;
-    const HIGH_SURROGATE: std::ops::RangeInclusive<f64> = 55296.0..=56319.0;
-    const LOW_SURROGATE: std::ops::RangeInclusive<f64> = 56320.0..=57343.0;
-    let unit = text.char_code_at(index);
-
-    if unit <= ASCII_MAX {
-        return (1, 1);
-    }
-
-    if unit <= TWO_BYTE_MAX {
-        return (2, 1);
-    }
-
-    let paired = HIGH_SURROGATE.contains(&unit)
-        && index + 1 < text.length()
-        && LOW_SURROGATE.contains(&text.char_code_at(index + 1));
-
-    if paired { (4, 2) } else { (3, 1) }
 }
 fn wake(waker: Option<Waker>) {
     if let Some(waker) = waker {

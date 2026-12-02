@@ -1,9 +1,9 @@
 //! Solana's hash domain and curve checks for derived account addresses.
 
-use alloc::vec::Vec;
 use core::fmt;
 
 use curve25519_dalek::edwards::CompressedEdwardsY;
+use sha2::{Digest, Sha256};
 
 use crate::{Address, crypto::hash};
 
@@ -121,11 +121,15 @@ fn validate_seeds(seeds: &[&[u8]], maximum: usize) -> Result<(), PdaError> {
 /// Rejects more than 16 seeds, any seed longer than 32 bytes, or an on-curve hash.
 pub fn create_program_address(seeds: &[&[u8]], program: &Address) -> Result<Address, PdaError> {
     validate_seeds(seeds, MAX_SEEDS)?;
-    let mut input = Vec::with_capacity(seeds.len() + 2);
-    input.extend_from_slice(seeds);
-    input.push(program.as_ref());
-    input.push(PDA_MARKER);
-    let address = Address::from_bytes(hash(&input).to_bytes());
+    let mut hasher = Sha256::new();
+
+    for seed in seeds {
+        hasher.update(seed);
+    }
+
+    hasher.update(program.as_ref());
+    hasher.update(PDA_MARKER);
+    let address = Address::from_bytes(hasher.finalize().into());
 
     if is_on_curve(&address) {
         return Err(PdaError::OnCurve);
@@ -144,18 +148,21 @@ pub fn find_program_address(
     program: &Address,
 ) -> Result<ProgramDerivedAddress, PdaError> {
     validate_seeds(seeds, MAX_SEEDS - 1)?;
+    let mut prefix = Sha256::new();
+
+    for seed in seeds {
+        prefix.update(seed);
+    }
 
     for bump in (0..=u8::MAX).rev() {
-        let bump_seed = [bump];
-        let mut input = Vec::with_capacity(seeds.len() + 1);
-        input.extend_from_slice(seeds);
-        input.push(&bump_seed);
-        let candidate = create_program_address(&input, program);
+        let mut hasher = prefix.clone();
+        hasher.update([bump]);
+        hasher.update(program.as_ref());
+        hasher.update(PDA_MARKER);
+        let address = Address::from_bytes(hasher.finalize().into());
 
-        match candidate {
-            Ok(address) => return Ok(ProgramDerivedAddress { address, bump }),
-            Err(PdaError::OnCurve) => {}
-            Err(error) => return Err(error),
+        if !is_on_curve(&address) {
+            return Ok(ProgramDerivedAddress { address, bump });
         }
     }
 

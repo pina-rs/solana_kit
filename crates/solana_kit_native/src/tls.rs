@@ -1,6 +1,9 @@
 //! Explicit trust roots with mandatory certificate and destination verification.
 use crate::ConfigError;
+use std::sync::{Arc, OnceLock};
 use tokio_rustls::rustls::{self, ClientConfig, RootCertStore, pki_types::CertificateDer};
+
+static WEB_PKI_CONFIG: OnceLock<Arc<ClientConfig>> = OnceLock::new();
 
 /// Certificate authorities selected explicitly by the caller.
 #[derive(Clone, Default)]
@@ -13,6 +16,21 @@ pub enum TlsRoots {
 }
 
 impl TlsRoots {
+    pub(crate) fn build_arc(&self) -> Result<Arc<ClientConfig>, ConfigError> {
+        if matches!(self, Self::WebPki) {
+            if let Some(cached) = WEB_PKI_CONFIG.get() {
+                return Ok(Arc::clone(cached));
+            }
+
+            let config = Arc::new(self.build()?);
+            let _ = WEB_PKI_CONFIG.set(Arc::clone(&config));
+
+            return Ok(config);
+        }
+
+        self.build().map(Arc::new)
+    }
+
     pub(crate) fn build(&self) -> Result<ClientConfig, ConfigError> {
         let roots = root_store(self)?;
         ClientConfig::builder_with_provider(rustls::crypto::ring::default_provider().into())

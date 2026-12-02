@@ -78,7 +78,7 @@ pub struct Balance(pub Address, pub Option<ReadConfig>);
 impl Serialize for Balance {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         let mut seq = serializer.serialize_seq(Some(1 + usize::from(self.1.is_some())))?;
-        seq.serialize_element(&self.0.to_string())?;
+        seq.serialize_element(&crate::serde_wire::SerializeAddress(self.0))?;
 
         if let Some(config) = &self.1 {
             seq.serialize_element(config)?;
@@ -92,7 +92,7 @@ impl Method for Balance {
     type Response = Contextual<u64>;
     const NAME: &'static str = "getBalance";
     fn decode(&self, result: &str) -> Result<Self::Response, Error> {
-        serde_json::from_str(result).map_err(Error::Schema)
+        crate::validate::decode::decode_balance(result)
     }
 }
 
@@ -116,7 +116,7 @@ impl Method for LatestBlockhash {
     type Response = Contextual<BlockhashValue>;
     const NAME: &'static str = "getLatestBlockhash";
     fn decode(&self, result: &str) -> Result<Self::Response, Error> {
-        serde_json::from_str(result).map_err(Error::Schema)
+        crate::validate::decode::decode_blockhash(result)
     }
 }
 
@@ -141,16 +141,20 @@ pub struct AccountInfo(pub Address, pub ReadConfig);
 impl Serialize for AccountInfo {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         #[derive(Serialize)]
-        struct Config<'a> {
+        #[serde(rename_all = "camelCase")]
+        struct Config {
             encoding: &'static str,
-            #[serde(flatten)]
-            read: &'a ReadConfig,
+            #[serde(skip_serializing_if = "Option::is_none")]
+            commitment: Option<Commitment>,
+            #[serde(skip_serializing_if = "Option::is_none")]
+            min_context_slot: Option<u64>,
         }
         let mut seq = serializer.serialize_seq(Some(2))?;
-        seq.serialize_element(&self.0.to_string())?;
+        seq.serialize_element(&crate::serde_wire::SerializeAddress(self.0))?;
         seq.serialize_element(&Config {
             encoding: "base64",
-            read: &self.1,
+            commitment: self.1.commitment,
+            min_context_slot: self.1.min_context_slot,
         })?;
         seq.end()
     }

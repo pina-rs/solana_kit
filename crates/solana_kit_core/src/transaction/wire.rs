@@ -40,7 +40,7 @@ pub(super) fn decode(bytes: &[u8]) -> Result<Message, Error> {
         return Err(Error::InvalidIndex);
     }
 
-    let mut static_accounts = Vec::new();
+    let mut static_accounts = Vec::with_capacity(count);
 
     for _ in 0..count {
         static_accounts.push(Address::from_bytes(reader.array()?));
@@ -158,15 +158,15 @@ pub(super) fn encode_message(message: &Message) -> Result<Vec<u8>, Error> {
         return v1::encode_message(message);
     }
 
-    // Version-dependent sections are necessary because legacy omits both the
-    // version prefix and lookup count, while v0 always carries them.
-    let mut bytes = Vec::new();
+    let estimated = (40 + message.static_accounts.len() * 32 + message.instructions.len() * 16)
+        .min(PACKET_SIZE);
+    let mut bytes = Vec::with_capacity(estimated);
 
     if message.version == Version::V0 {
         bytes.push(VERSION_MASK);
     }
 
-    bytes.extend([
+    bytes.extend_from_slice(&[
         message.header.required_signatures,
         message.header.readonly_signers,
         message.header.readonly_unsigned,
@@ -174,10 +174,10 @@ pub(super) fn encode_message(message: &Message) -> Result<Vec<u8>, Error> {
     length(&mut bytes, message.static_accounts.len())?;
 
     for address in &message.static_accounts {
-        bytes.extend(address.as_bytes());
+        bytes.extend_from_slice(address.as_bytes());
     }
 
-    bytes.extend(message.lifetime.token().as_bytes());
+    bytes.extend_from_slice(message.lifetime.token().as_bytes());
     length(&mut bytes, message.instructions.len())?;
 
     for instruction in &message.instructions {
@@ -190,7 +190,7 @@ pub(super) fn encode_message(message: &Message) -> Result<Vec<u8>, Error> {
         length(&mut bytes, message.lookups.len())?;
 
         for lookup in &message.lookups {
-            bytes.extend(lookup.address.as_bytes());
+            bytes.extend_from_slice(lookup.address.as_bytes());
             sequence(&mut bytes, &lookup.writable)?;
             sequence(&mut bytes, &lookup.readonly)?;
         }
@@ -217,7 +217,7 @@ pub(super) fn decode_transaction(bytes: &[u8]) -> Result<Transaction, Error> {
         return Err(Error::InvalidLength);
     }
 
-    let mut signatures = Vec::new();
+    let mut signatures = Vec::with_capacity(count);
 
     for _ in 0..count {
         let bytes = reader.array()?;
@@ -245,9 +245,10 @@ pub(super) fn encode_transaction(
         transaction.message.bytes.len(),
         transaction.signatures.len(),
     )?;
-    let mut bytes = Vec::new();
+    let total = transaction.message.bytes.len() + transaction.signatures.len() * SIGNATURE_SIZE + 3;
+    let mut bytes = Vec::with_capacity(total);
     if transaction.message.version == Version::V1 {
-        bytes.extend(&transaction.message.bytes);
+        bytes.extend_from_slice(&transaction.message.bytes);
     } else {
         length(&mut bytes, transaction.signatures.len())?;
     }
@@ -257,11 +258,11 @@ pub(super) fn encode_transaction(
             return Err(Error::MissingSignature);
         }
 
-        bytes.extend(signature.map_or([0; 64], Signature::to_bytes));
+        bytes.extend_from_slice(&signature.map_or([0; 64], Signature::to_bytes));
     }
 
     if transaction.message.version != Version::V1 {
-        bytes.extend(&transaction.message.bytes);
+        bytes.extend_from_slice(&transaction.message.bytes);
     }
 
     Ok(bytes)

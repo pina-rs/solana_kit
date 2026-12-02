@@ -353,3 +353,87 @@ async fn dropping_directly_polled_exchange_closes_without_a_driver_task() {
     drop(exchange);
     server.await.unwrap();
 }
+
+#[tokio::test]
+async fn keep_alive_reuses_one_connection_and_reconnects_after_peer_close() {
+    let listener = listener().await;
+    let address = listener.local_addr().unwrap();
+    let accepts = Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let accepts_server = Arc::clone(&accepts);
+
+    let server = tokio::spawn(async move {
+        // First connection serves 3 requests on the same socket, then closes.
+        let (mut socket, _) = listener.accept().await.unwrap();
+        accepts_server.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+
+        for i in 0..3 {
+            let req = read_request(&mut socket).await;
+            let req_text = std::str::from_utf8(&req).unwrap();
+            assert!(req_text.contains("accept-encoding: gzip\r\n"));
+            let body = format!("reply-{i}");
+            let resp = format!(
+                "HTTP/1.1 200 OK\r\nContent-Length: {}\r\n\r\n{body}",
+                body.len()
+            );
+            socket.write_all(resp.as_bytes()).await.unwrap();
+        }
+        drop(socket);
+
+        // Second connection serves the 4th request after idle peer close.
+        let (mut socket, _) = listener.accept().await.unwrap();
+        accepts_server.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+        let _ = read_request(&mut socket).await;
+        socket
+            .write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 7\r\nConnection: close\r\n\r\nreply-3")
+            .await
+            .unwrap();
+    });
+
+    let adapter = NativeHttp::new(&format!("http://{address}/rpc"), HttpConfig::default()).unwrap();
+
+    for i in 0..3 {
+        let reply = adapter.exchange(request(64)).await.unwrap();
+        assert_eq!(reply.body, format!("reply-{i}").as_bytes());
+    }
+    assert_eq!(accepts.load(std::sync::atomic::Ordering::Relaxed), 1);
+
+    // Wait briefly so the peer's FIN reaches the idle socket, then send 4th request.
+    tokio::time::sleep(Duration::from_millis(20)).await;
+    let reply = adapter.exchange(request(64)).await.unwrap();
+    assert_eq!(reply.body, b"reply-3");
+    assert_eq!(accepts.load(std::sync::atomic::Ordering::Relaxed), 2);
+    server.await.unwrap();
+}
+
+#[tokio::test]
+async fn gzip_responses_decompress_within_max_reply_bytes() {
+    use std::io::Write;
+    use std::process::{Command, Stdio};
+
+    let plain = b"{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":\"compressed-payload-ok\"}".repeat(32);
+    let mut child = Command::new("gzip")
+        .args(["-9", "-c"])
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    child.stdin.take().unwrap().write_all(&plain).unwrap();
+    let gz = child.wait_with_output().unwrap().stdout;
+
+    let mut wire = format!(
+        "HTTP/1.1 200 OK\r\nContent-Encoding: gzip\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+        gz.len()
+    )
+    .into_bytes();
+    wire.extend_from_slice(&gz);
+
+    let reply = raw(wire.clone(), plain.len(), HttpConfig::default())
+        .await
+        .unwrap();
+    assert_eq!(reply.body, plain);
+
+    let err = raw(wire, plain.len() - 1, HttpConfig::default())
+        .await
+        .unwrap_err();
+    assert_eq!(err.kind, Kind::BodyLimit);
+}

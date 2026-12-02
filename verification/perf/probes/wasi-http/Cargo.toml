@@ -1,0 +1,10 @@
+[package]
+name = "perf_probe_wasi_http"
+version = "0.1.0"
+edition.workspace = true
+publish = false
+
+[dependencies]
+solana_kit_client = { path = "../../../../crates/solana_kit_client", default-features = false }
+solana_kit_core = { path = "../../../../crates/solana_kit_core", default-features = false }
+solana_kit_wasi = { path = "../../../../crates/solana_kit_wasi" }

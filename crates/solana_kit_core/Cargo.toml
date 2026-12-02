@@ -24,7 +24,7 @@ curve25519-dalek = { version = "5.1.0", default-features = false, optional = tru
 ed25519-dalek = { version = "3.0.0", default-features = false, features = ["zeroize"], optional = true }
 num-bigint = { version = "0.4.6", default-features = false, optional = true }
 num-traits = { version = "0.2.19", default-features = false, optional = true }
-sha2 = { version = "0.10.9", default-features = false, optional = true }
+sha2 = { version = "0.11.1", default-features = false, optional = true }
 sha3 = { version = "=0.10.8", default-features = false, optional = true }
 subtle = { version = "2.6.1", default-features = false, optional = true }
 zeroize = { version = "1.8.2", default-features = false, optional = true }

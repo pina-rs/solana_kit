@@ -2,7 +2,6 @@
 mod requests;
 mod responses;
 pub use requests::*;
-pub(crate) use responses::signature;
 pub use responses::*;
 
 use crate::Error;

@@ -1,7 +1,6 @@
 //! The account encoding boundary never claims compressed bytes are decoded.
 use super::{AccountConfig, DataSlice};
 use crate::Error;
-use base64::{Engine, engine::general_purpose::STANDARD};
 use serde::{Deserialize, Serialize};
 use serde_json::value::RawValue;
 use solana_kit_core::{
@@ -92,9 +91,7 @@ pub(crate) struct WireAccount {
 }
 
 pub(crate) fn address<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Address, D::Error> {
-    String::deserialize(d)?
-        .parse()
-        .map_err(serde::de::Error::custom)
+    crate::serde_wire::deserialize_address(d)
 }
 
 impl WireAccount {
@@ -128,6 +125,14 @@ impl WireAccount {
     }
 }
 
+pub(crate) fn decode_raw_data(
+    raw: &str,
+    config: AccountConfig,
+    space: Option<u64>,
+) -> Result<AccountData, Error> {
+    decode(raw, config, space)
+}
+
 fn decode(raw: &str, config: AccountConfig, space: Option<u64>) -> Result<AccountData, Error> {
     let expected = config.encoding.unwrap_or(AccountEncoding::Binary);
 
@@ -135,7 +140,7 @@ fn decode(raw: &str, config: AccountConfig, space: Option<u64>) -> Result<Accoun
         Some(b'{') => parsed(raw, config, space),
 
         Some(b'"') if expected == AccountEncoding::Binary => {
-            let text: String = serde_json::from_str(raw).map_err(Error::Schema)?;
+            let text = crate::validate::decode::decode_json_str(raw)?;
             binary(&text, AccountEncoding::Base58, config, space)
         }
 
@@ -149,29 +154,13 @@ fn parsed(raw: &str, config: AccountConfig, space: Option<u64>) -> Result<Accoun
         return Err(Error::AccountData);
     }
 
-    let parsed: ParsedAccount = serde_json::from_str(raw).map_err(Error::Schema)?;
-
-    if let Some(space) = space {
-        #[derive(Deserialize)]
-        struct RequiredMetadata {
-            program: String,
-            space: u64,
-        }
-
-        let required: RequiredMetadata = serde_json::from_str(raw).map_err(Error::Schema)?;
-
-        if required.space != space || required.program != parsed.program {
-            return Err(Error::AccountData);
-        }
-    }
-
+    let parsed = crate::validate::decode::decode_parsed_account(raw, space)?;
     Ok(AccountData::Parsed(parsed))
 }
 
 fn tagged(raw: &str, config: AccountConfig, space: Option<u64>) -> Result<AccountData, Error> {
     let expected = config.encoding.unwrap_or(AccountEncoding::Binary);
-    let (text, encoding): (String, AccountEncoding) =
-        serde_json::from_str(raw).map_err(Error::Schema)?;
+    let (text, encoding) = crate::validate::decode::decode_tagged_account_data(raw)?;
     let parsed_fallback =
         expected == AccountEncoding::JsonParsed && encoding == AccountEncoding::Base64;
 
@@ -193,7 +182,7 @@ fn binary(
             .into_vec()
             .map_err(|_| Error::AccountData)?,
         AccountEncoding::Base64 | AccountEncoding::Base64Zstd => {
-            STANDARD.decode(text).map_err(|_| Error::AccountData)?
+            crate::serde_wire::decode_base64(text)?
         }
         _ => return Err(Error::AccountData),
     };
@@ -243,7 +232,7 @@ pub(crate) fn parse_account(
     };
     let raw = wire.data.get();
     let data = if raw.trim_start().starts_with('"') {
-        let text: String = serde_json::from_str(raw).map_err(Error::Schema)?;
+        let text: std::borrow::Cow<'_, str> = serde_json::from_str(raw).map_err(Error::Schema)?;
         binary(&text, encoding, config, None)?
     } else {
         decode(raw, config, None)?

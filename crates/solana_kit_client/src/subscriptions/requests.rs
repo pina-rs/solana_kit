@@ -330,22 +330,40 @@ macro_rules! empty {
         family!($name, $unsubscribe, $notification, $unstable);
     };
 }
-empty!(
-    Root,
-    u64,
-    "rootSubscribe",
-    "rootUnsubscribe",
-    "rootNotification",
-    false
-);
-empty!(
-    Slot,
-    SlotInfo,
-    "slotSubscribe",
-    "slotUnsubscribe",
-    "slotNotification",
-    false
-);
+/// Typed rootSubscribe request without parameters.
+#[derive(Debug)]
+pub struct Root;
+impl Serialize for Root {
+    fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        s.serialize_seq(Some(0))?.end()
+    }
+}
+impl Method for Root {
+    type Response = u64;
+    const NAME: &'static str = "rootSubscribe";
+    fn decode(&self, raw: &str) -> Result<Self::Response, Error> {
+        crate::validate::decode::decode_u64(raw)
+    }
+}
+family!(Root, "rootUnsubscribe", "rootNotification", false);
+
+/// Typed slotSubscribe request without parameters.
+#[derive(Debug)]
+pub struct Slot;
+impl Serialize for Slot {
+    fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        s.serialize_seq(Some(0))?.end()
+    }
+}
+impl Method for Slot {
+    type Response = SlotInfo;
+    const NAME: &'static str = "slotSubscribe";
+    fn decode(&self, raw: &str) -> Result<Self::Response, Error> {
+        crate::validate::decode::decode_slot_info(raw)
+    }
+}
+family!(Slot, "slotUnsubscribe", "slotNotification", false);
+
 empty!(
     Vote,
     VoteInfo,

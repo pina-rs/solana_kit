@@ -61,7 +61,10 @@ macro_rules! fixed_value {
 
         impl fmt::Display for $name {
             fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-                formatter.write_str(&bs58::encode(self.0).into_string())
+                let mut buffer = [0u8; $maximum];
+                let len = encoding::encode_fixed(&self.0, &mut buffer);
+                let text = core::str::from_utf8(&buffer[..len]).unwrap_or("");
+                formatter.write_str(text)
             }
         }
 
