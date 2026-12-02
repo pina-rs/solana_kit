@@ -74,7 +74,7 @@ Helius publishes the prover and the circuit artifacts:
 - The gnark circuits are in that repository, under `prover/server`. This crate's witness builder follows `sdk-libs/client` at tag `v0.8.0`.
 - Proving keys are public at `https://d3gbdb0egjwcw9.cloudfront.net/` plus the `prefix` (`proving-keys/78751f5d1c591777`) in `prover/server/prover/provingkeys/proving-keys.lock`. `transfer_confidential_1_2.key` is 9,268,304 bytes and matches pin `c0b5c1a1081136911a6ad5496fb989ed26d85b09e983a4d5048cff96e0833d85`. `transfer_confidential_2_2.key` is 16,407,649 bytes and matches pin `51380b1264737ebd4d31f40ebf6874db039078ce998d4fa187c049ace99798bb`. The full set is several gigabytes, and one batch key is about 74 GB.
 
-This repository has no devenv or Nix setup, so the prover stays an external binary:
+This repository's devenv shell provides the Surfpool CLI only, so the prover stays an external binary:
 
 ```bash
 set -euo pipefail

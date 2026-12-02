@@ -25,7 +25,9 @@ Some verification crates are excluded from the main workspace (listed under `exc
 
 `rust-toolchain.toml` pins Rust **1.99.1** with `clippy`, `rustfmt` and three Wasm targets: `wasm32-unknown-unknown`, `wasm32-wasip1` and `wasm32-wasip2`. The workspace uses edition 2024 and declares an MSRV of **1.89** (`rust-version`). CI checks the MSRV for the core and selected crates with `cargo +1.89.0`.
 
-There is no devenv or Nix setup. Runtime journeys need a few external executables, which you point at with environment variables:
+`devenv shell` installs the Surfpool CLI used by local validator tests. Rust stays on rustup; devenv does not replace the Rust toolchain. The package comes from `ifiokjr/nixpkgs` because NixOS nixpkgs has no `surfpool` attribute. `devenv.yaml` pins commit `4b275a28f5f33944734cfd322a8eee54d45390ed`, which publishes Surfpool 1.8.0 (TPU QUIC for Agave 4.5). That package builds on `x86_64-linux` and `aarch64-darwin`. It throws on `aarch64-linux`, and `x86_64-darwin` is not a flake output even though the tarball hash exists. Enter the shell from the repository root, then run Cargo as usual. `SOLANA_KIT_SURFPOOL` overrides the executable. Tests that need the CLI skip when it is absent.
+
+Other runtime journeys need external executables, which you point at with environment variables:
 
 | Tool                    | Version                      | Used by                                                                                                     |
 | ----------------------- | ---------------------------- | ----------------------------------------------------------------------------------------------------------- |
@@ -35,6 +37,7 @@ There is no devenv or Nix setup. Runtime journeys need a few external executable
 | Monostyle               | 0.3.27 (pinned git revision) | `cargo xtask style`                                                                                         |
 | mdt                     | 0.9.8                        | Reusable documentation in `.templates/` (`mdt update`, `mdt check`)                                         |
 | dprint                  | 0.64.1                       | Markdown and TOML formatting, including mdt output                                                          |
+| `surfpool`              | 1.8.0 via `devenv shell`     | Local Surfpool CLI tests. `SOLANA_KIT_SURFPOOL` overrides the path. Tests skip when the binary is absent    |
 
 ## Build and test
 

@@ -1,0 +1,10 @@
+# yaml-language-server: $schema=https://devenv.sh/devenv.schema.json
+# Surfpool only. Rust stays on rustup. NixOS nixpkgs has no surfpool package,
+# so the CLI comes from ifiokjr/nixpkgs. The commit below publishes Surfpool
+# 1.8.0 (packages/surfpool/package.nix). Bump this URL only after that file's
+# version is the intended CLI, then run `devenv update`.
+inputs:
+  nixpkgs:
+    url: github:NixOS/nixpkgs/nixpkgs-unstable
+  ifiokjr-nixpkgs:
+    url: github:ifiokjr/nixpkgs/4b275a28f5f33944734cfd322a8eee54d45390ed

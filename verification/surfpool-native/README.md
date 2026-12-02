@@ -2,7 +2,9 @@
 
 This private workspace binary exercises stock Surfpool **1.7.0** through the
 current `NativeHttp`, `Client` and typed `Surfnet`. It adds no public SDK API and
-does not install, download or select a binary implicitly.
+does not install, download or select a binary implicitly. It is separate from
+the devenv Surfpool 1.8.0 CLI used by `solana_kit_native` process tests, and it
+still expects the caller to supply a verified 1.7.0 executable.
 
 Root must independently verify the executable, provide a fresh private runtime
 path, a fresh base58 genesis hash, a fresh 16–64 character alphanumeric nonce,
