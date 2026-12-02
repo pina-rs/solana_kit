@@ -86,6 +86,9 @@ image; Agave 4.2 otherwise rejects its **loader deployment** with
 `Detected sbpf_version required by the executable which are not enabled`. Genesis `--bpf-program`
 loads it without that deployment gate. This is a local verification configuration, not a production
 or SDK change; it is required only to exercise the loader deploy/upgrade path.
+Agave 4.5 requires sBPF v3 for new program deployments (SIMD-0500). This SDK does
+not compile or retarget programs, so it has no sBPF v3 build default. Surfpool
+deploys caller-supplied bytes and does not select an sBPF version.
 
 After the final suite run, `pgrep -fl solana-test-validator` printed no process and no
 `solana-kit-program-integration-*` directory remained under the temp directory.

@@ -13,7 +13,6 @@ use super::config::{COMPUTE_BIT, HEAP_BIT, LOADED_BIT, PRIORITY_MASK};
 use super::wire::Reader;
 
 pub(super) const MAX_SIGNERS: u8 = 12;
-pub(super) const MAX_ADDRESSES: usize = 64;
 pub(super) const MAX_INSTRUCTIONS: usize = 64;
 
 // Version-one's additional bounds and uniqueness are wire constraints, unlike
@@ -197,7 +196,10 @@ impl Reader<'_> {
 }
 
 fn validate_counts(signers: u8, addresses: usize, instructions: usize) -> Result<(), Error> {
-    if signers > MAX_SIGNERS || addresses > MAX_ADDRESSES || instructions > MAX_INSTRUCTIONS {
+    if signers > MAX_SIGNERS
+        || addresses > super::account_lock_limit(Version::V1)
+        || instructions > MAX_INSTRUCTIONS
+    {
         return Err(Error::InvalidV1Limits);
     }
 

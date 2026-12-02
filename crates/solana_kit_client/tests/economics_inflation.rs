@@ -165,6 +165,73 @@ fn reward_preserves_nullable_positions_exact_lamports_and_commission_evolution()
 }
 
 #[test]
+fn block_reward_amount_stays_optional_and_amount_stays_combined() {
+    let body = r#"[{"epoch":1,"effectiveSlot":2,"amount":12,"postBalance":20,"commission":null}]"#;
+    let params = format!(r#"[["{ADDRESS}"]]"#);
+    let omitted = call(
+        InflationReward(vec![address()], None),
+        "getInflationReward",
+        &params,
+        body,
+    )
+    .unwrap();
+    let omitted = omitted[0].as_ref().unwrap();
+    assert_eq!(omitted.amount, 12);
+    assert_eq!(omitted.block_reward_amount, None);
+
+    let absent = body.replace(
+        "\"commission\":null",
+        "\"commission\":null,\"blockRewardAmount\":null",
+    );
+    let absent = call(
+        InflationReward(vec![address()], None),
+        "getInflationReward",
+        &params,
+        &absent,
+    )
+    .unwrap();
+    assert_eq!(absent[0].as_ref().unwrap().block_reward_amount, None);
+    assert_eq!(absent[0].as_ref().unwrap().amount, 12);
+
+    let present = body.replace(
+        "\"commission\":null",
+        "\"commission\":null,\"blockRewardAmount\":7",
+    );
+    let present = call(
+        InflationReward(vec![address()], None),
+        "getInflationReward",
+        &params,
+        &present,
+    )
+    .unwrap();
+    let present = present[0].as_ref().unwrap();
+    assert_eq!(present.amount, 12);
+    assert_eq!(present.block_reward_amount, Some(7));
+
+    for malformed in [
+        body.replace(
+            "\"commission\":null",
+            "\"commission\":null,\"blockRewardAmount\":-1",
+        ),
+        body.replace(
+            "\"commission\":null",
+            "\"commission\":null,\"blockRewardAmount\":\"7\"",
+        ),
+    ] {
+        assert!(
+            call(
+                InflationReward(vec![address()], None),
+                "getInflationReward",
+                &params,
+                &malformed,
+            )
+            .is_err(),
+            "{malformed}"
+        );
+    }
+}
+
+#[test]
 fn reward_rejects_cardinality_numeric_null_and_schema_errors() {
     let body = r#"[{"epoch":1,"effectiveSlot":2,"amount":3,"postBalance":4,"commission":0}]"#;
     let params = format!(r#"[["{ADDRESS}"]]"#);

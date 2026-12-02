@@ -87,7 +87,7 @@ UTF-8 is strict. NUL characters are kept, and decoding removes a leading BOM, as
 
 ## Associated Token Account
 
-The ATA client is also handwritten. `AssociatedTokenInstruction` has three variants, `Create`, `CreateIdempotent`, and `RecoverNested`, each holding a typed accounts struct. You pass the System and token program addresses yourself. The constants `SYSTEM_PROGRAM`, `TOKEN_PROGRAM`, and `TOKEN_2022_PROGRAM` are exported for convenience.
+The ATA client is also handwritten. `AssociatedTokenInstruction` has `Create`, `CreateIdempotent`, `RecoverNested`, and `CreateWithArgs`. The first three keep their one-byte tags. `CreateWithArgs` (SIMD-0567, tag 3) is exactly seven bytes: a mode (`CreateMode::Always` or `CreateMode::Idempotent`), a bump hint, and a little-endian account-length hint. Zero means that hint is absent, and `instruction` rejects `Some(0)`. Its accounts match create, plus an optional trailing readonly rent sysvar. You pass the System and token program addresses yourself. The constants `SYSTEM_PROGRAM`, `TOKEN_PROGRAM`, and `TOKEN_2022_PROGRAM` are exported for convenience.
 
 Enable the `crypto` feature to derive the address with `AssociatedTokenSeeds`:
 
@@ -128,7 +128,7 @@ fn create_ata(payer: Address, owner: Address, mint: Address) -> Result<(), Box<d
 
 For a Token-2022 mint, use `TOKEN_2022_PROGRAM` in both the seeds and the accounts. `find_with_program` derives against a non-canonical ATA program. The derivation accepts any token program, and it does not require the owner to be on the curve.
 
-`parse_instruction` checks the ATA program identity, the one-byte tag, the exact account count, and each account's role. It does not accept the mutable discriminators the Dart low-level parsers allow. `error_message(ERROR_INVALID_OWNER)` returns the program's single custom error text.
+`parse_instruction` checks the ATA program identity, the tag, the account count, and each account's role. Create and idempotent create take six accounts. Nested recovery still takes exactly seven. `CreateWithArgs` takes six, or seven when the last account is a readonly rent sysvar. It does not accept the mutable discriminators the Dart low-level parsers allow. `error_message(ERROR_INVALID_OWNER)` returns the program's single custom error text.
 
 ## Status
 

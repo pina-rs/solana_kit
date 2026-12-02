@@ -10,17 +10,60 @@ use serde_json::value::RawValue;
 use solana_kit_core::Address;
 
 /// Reward category reported by the node.
-#[derive(Debug, Deserialize)]
-#[serde(rename_all = "lowercase")]
+///
+/// Canonical JSON names are the `solana-reward-info` 9.0.0 serde names: `Fee`,
+/// `Rent`, `Staking`, `Voting`, `DeactivatedStake`, `VATDebit`, and
+/// `BlockRevenueSharing`. The original four also accept the lowercase names
+/// older fixtures used. Display spellings such as `block-revenue-sharing` are
+/// rejected.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum RewardType {
-    /// Transaction fees.
+    /// Transaction fees. JSON `Fee` or `fee`.
     Fee,
-    /// Rent distribution.
+    /// Rent distribution. JSON `Rent` or `rent`.
     Rent,
-    /// Staking yield.
+    /// Staking yield. JSON `Staking` or `staking`.
     Staking,
-    /// Vote participation.
+    /// Vote participation. JSON `Voting` or `voting`.
     Voting,
+    /// Stake deactivated this epoch. JSON `DeactivatedStake`.
+    DeactivatedStake,
+    /// Validator admission ticket debit. JSON `VATDebit`.
+    VatDebit,
+    /// Block revenue share for a stake account. JSON `BlockRevenueSharing`.
+    ///
+    /// Agave 4.5 can emit this beside a [`Staking`](Self::Staking) entry for the
+    /// same account when block revenue sharing is enabled.
+    BlockRevenueSharing,
+}
+
+const REWARD_TYPES: &[&str] = &[
+    "Fee",
+    "fee",
+    "Rent",
+    "rent",
+    "Staking",
+    "staking",
+    "Voting",
+    "voting",
+    "DeactivatedStake",
+    "VATDebit",
+    "BlockRevenueSharing",
+];
+
+impl<'de> Deserialize<'de> for RewardType {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        match <&str>::deserialize(deserializer)? {
+            "Fee" | "fee" => Ok(Self::Fee),
+            "Rent" | "rent" => Ok(Self::Rent),
+            "Staking" | "staking" => Ok(Self::Staking),
+            "Voting" | "voting" => Ok(Self::Voting),
+            "DeactivatedStake" => Ok(Self::DeactivatedStake),
+            "VATDebit" => Ok(Self::VatDebit),
+            "BlockRevenueSharing" => Ok(Self::BlockRevenueSharing),
+            other => Err(serde::de::Error::unknown_variant(other, REWARD_TYPES)),
+        }
+    }
 }
 /// Signed reward change and exact resulting account balance.
 #[derive(Debug, Deserialize)]

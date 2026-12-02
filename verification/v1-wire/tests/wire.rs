@@ -131,6 +131,29 @@ fn inclusive_packet_cap_includes_signature_and_fixed_lengths() {
     assert!(decode(&oversized).is_err());
 }
 
+const V1_ADDRESS_LOCK: u8 = 96;
+
+#[test]
+fn version_one_address_lock_is_ninety_six() {
+    let mut message = minimal();
+    message.addresses = (1..=V1_ADDRESS_LOCK).map(|value| [value; 32]).collect();
+    let wide = encode(&message, &[[0; 64]]).unwrap();
+
+    let public = solana_kit_core::transaction::Transaction::decode(&wide).unwrap();
+    assert_eq!(public.encode(false).unwrap(), wide);
+    let message_end = wide.len() - SIGNATURE_SIZE;
+    let oracle_accepts = solana_message::v1::deserialize(&wide[1..message_end])
+        .ok()
+        .and_then(|decoded| decoded.validate().ok())
+        .is_some();
+    assert!(!oracle_accepts);
+
+    message
+        .addresses
+        .push([V1_ADDRESS_LOCK.saturating_add(1); 32]);
+    assert!(encode(&message, &[[0; 64]]).is_err());
+}
+
 #[test]
 fn structural_maxima_and_config_order_match_official() {
     let mut message = minimal();
@@ -144,8 +167,6 @@ fn structural_maxima_and_config_order_match_official() {
     message = minimal();
     message.addresses = (1..=64).map(|value| [value; 32]).collect();
     official(&encode(&message, &[[0; 64]]).unwrap());
-    message.addresses.push([65; 32]);
-    assert!(encode(&message, &[[0; 64]]).is_err());
 
     message = minimal();
     message.addresses.push([9; 32]);

@@ -25,6 +25,22 @@ pub const PACKET_SIZE: usize = 1232;
 /// Maximum complete version-one transaction size, including signatures.
 pub const V1_PACKET_SIZE: usize = 4096;
 
+/// Validator account-lock limit for legacy and version-zero transactions.
+///
+/// SIMD-0596 leaves this at 64. Message bytes can still name up to 256 keys
+/// because each account index is one byte. That structural bound is not this
+/// lock limit, and this client does not reject a legacy or version-zero
+/// message solely for having more than 64 keys.
+pub const LEGACY_ACCOUNT_LOCKS: usize = 64;
+
+/// Validator account-lock limit for version-one transactions.
+///
+/// SIMD-0596 raises the version-one limit from 64 to 96. Compilation and
+/// decoding enforce it. The packet must still fit in [`V1_PACKET_SIZE`], so a
+/// transaction can run out of bytes before it reaches 96 accounts. Cluster
+/// activation is a separate feature. `getVersion` does not report it.
+pub const V1_ACCOUNT_LOCKS: usize = 96;
+
 /// Supported message envelopes; version one has no address lookup tables.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Version {
@@ -34,6 +50,17 @@ pub enum Version {
     V0,
     /// Version one with inline configuration and a message-first envelope.
     V1,
+}
+
+/// Returns the validator account-lock limit for `version`.
+///
+/// See [`LEGACY_ACCOUNT_LOCKS`] and [`V1_ACCOUNT_LOCKS`].
+#[must_use]
+pub const fn account_lock_limit(version: Version) -> usize {
+    match version {
+        Version::Legacy | Version::V0 => LEGACY_ACCOUNT_LOCKS,
+        Version::V1 => V1_ACCOUNT_LOCKS,
+    }
 }
 
 /// Explicit local lifetime metadata, or an uninterpreted received wire token.

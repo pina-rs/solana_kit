@@ -45,6 +45,15 @@ Official source SHA-256: response.rs
 config.rs `78b26ca126c79d0138f60b212933551841abfba504485298760ca6db3c034a00`.
 [Immutable official source](https://github.com/anza-xyz/agave/tree/c9c6f3287e26f24e3476e13e751aebe710191e89/rpc-client-types/src).
 
+Agave 4.5 adds `blockRewardAmount` to `getInflationReward`. `amount` stays the
+combined inflation plus block-revenue total. The new field is missing on older
+nodes, null when block revenue sharing is off, and a number when it is on.
+`getBlock` rewards can list a `Staking` entry and a `BlockRevenueSharing` entry
+for one stake account. Reward JSON uses the `solana-reward-info` 9.0.0 serde
+names (`Fee`, `Rent`, `Staking`, `Voting`, `DeactivatedStake`, `VATDebit`,
+`BlockRevenueSharing`). The original four also accept the lowercase spellings
+already stored in fixtures. This note does not re-hash the 4.2.2 oracle above.
+
 ## Evidence and remaining boundaries
 
 `tests/economics_inflation.rs` and `tests/economics_accounts.rs` execute all eight

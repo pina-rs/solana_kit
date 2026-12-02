@@ -32,7 +32,11 @@ prefix. Signers approve every preceding message byte. No trailing data or paddin
 is permitted; no compact-u16 length appears in this format.
 
 The inclusive 4096-byte cap includes signatures. Bounds are 12 signatures,
-64 distinct addresses, 64 instructions and 255 account positions per instruction.
+96 distinct addresses, 64 instructions and 255 account positions per instruction.
+The pinned solana-message 4.4.1 oracle still rejects more than 64 addresses, so
+that oracle is applied to the 64-address case. The public SDK decoder accepts 96
+and rejects 97. Legacy and v0 validator locks stay at 64. `getVersion` does not
+advertise SIMD-0596 activation.
 The fee payer is address zero and writable. A program cannot be address zero;
 all indexes must reference the static address list. No ALT section exists.
 
@@ -83,7 +87,8 @@ Five wire tests and a specific RPC-error negative control compare an independent
 three Dart fixtures and boundary cases against official Rust deserialization,
 validation and exact serialization. They reject every truncated fixture prefix,
 trailing bytes, wrong versions/masks, duplicates, invalid signer partitions and
-packet overflow; exercise inclusive 12/64/64 maxima and all 16 valid low-bit masks.
+packet overflow; exercise inclusive 12-signature, 96-address and 64-instruction
+maxima and all 16 valid low-bit masks. The 4.4.1 oracle still stops at 64 addresses.
 
 Start a separate installed 4.2.0 test validator with isolated temporary ledger,
 `--bind-address 127.0.0.1 --rpc-port 19899 --gossip-port 19898 --faucet-port 19902

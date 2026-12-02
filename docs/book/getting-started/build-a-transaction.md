@@ -101,7 +101,7 @@ let transaction = Transaction::new(message);
 - `Version::V0`: adds address lookup tables. Pass table snapshots as `&[LookupTable]` in the last argument.
 - `Version::V1`: uses an inline resource configuration and has no lookup tables. Use `Message::compile_v1(payer, lifetime, &instructions, config)` to set a `V1Config`.
 
-Legacy and v0 packets are limited to 1232 bytes. Complete v1 envelopes are limited to 4096 bytes. Before you choose v1, check that your target cluster accepts it.
+Legacy and v0 packets are limited to 1232 bytes, and their validator account lock stays at 64. Complete v1 envelopes are limited to 4096 bytes and may include up to 96 accounts. Before you choose v1, check that your target cluster accepts it. `getVersion` does not say whether v1 or the 96-account feature is active.
 
 ## Your own instructions
 

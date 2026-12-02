@@ -68,7 +68,7 @@ The client owns protocol rules. It handles JSON-RPC framing, request IDs, correl
 Every decoder that reads untrusted input takes an explicit budget:
 
 - Binary codecs take `codecs::Limits { max_bytes, max_items }`. Nested decoders share one element budget. Oversized claims fail with `Error::LimitExceeded` before allocating. See [Codecs](codecs.md).
-- Transactions are capped at 1232 bytes for legacy/v0 packets (`PACKET_SIZE`) and 4096 bytes for v1 envelopes (`V1_PACKET_SIZE`).
+- Transactions are capped at 1232 bytes for legacy/v0 packets (`PACKET_SIZE`) and 4096 bytes for v1 envelopes (`V1_PACKET_SIZE`). V1 may lock `V1_ACCOUNT_LOCKS` (96) accounts. Legacy and v0 validator locks stay at `LEGACY_ACCOUNT_LOCKS` (64).
 - The RPC client takes `Limits { bytes, depth }`. The default is 8192 bytes and 32 levels of JSON nesting. Adapters must enforce the body limit while receiving.
 - Subscription connections take a `Budget` covering registrations, queued frames, retained bytes and per-frame limits. An overflow is reported as an error and never drops data silently.
 

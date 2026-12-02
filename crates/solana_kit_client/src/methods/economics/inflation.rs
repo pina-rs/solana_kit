@@ -124,7 +124,10 @@ pub struct InflationRewardValue {
     pub epoch: u64,
     /// Slot at which the reward was credited.
     pub effective_slot: u64,
-    /// Reward in lamports.
+    /// Combined inflation and block-revenue lamports.
+    ///
+    /// Agave 4.5 keeps this as the sum. [`block_reward_amount`](Self::block_reward_amount)
+    /// is the block portion when the node reports it.
     pub amount: u64,
     /// Account balance after credit, in lamports.
     pub post_balance: u64,
@@ -133,6 +136,13 @@ pub struct InflationRewardValue {
     pub commission: Option<u8>,
     /// Newer nodes' optional basis-point commission, retained when available.
     pub commission_bps: Option<u16>,
+    /// Block-revenue portion of [`amount`](Self::amount), in lamports.
+    ///
+    /// Missing on nodes older than Agave 4.5, null when block revenue sharing
+    /// is off, and a number (including zero) when the feature is on. It is not
+    /// added again to `amount`.
+    #[serde(default)]
+    pub block_reward_amount: Option<u64>,
 }
 
 fn nullable_commission<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<u8>, D::Error> {
