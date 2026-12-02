@@ -46,15 +46,15 @@ pub(crate) struct PerfSnapshot {
     pub(crate) network_counts: BTreeMap<String, u64>,
 }
 
-struct CliOptions {
-    bundles_only: bool,
-    bench_only: bool,
-    write_baseline: bool,
-    check: bool,
-    latency_tolerance: f64,
-    baseline_path: PathBuf,
-    summary_path: Option<PathBuf>,
-    only_probes: Option<Vec<String>>,
+pub(crate) struct CliOptions {
+    pub(crate) bundles_only: bool,
+    pub(crate) bench_only: bool,
+    pub(crate) write_baseline: bool,
+    pub(crate) check: bool,
+    pub(crate) latency_tolerance: f64,
+    pub(crate) baseline_path: PathBuf,
+    pub(crate) summary_path: Option<PathBuf>,
+    pub(crate) only_probes: Option<Vec<String>>,
 }
 
 pub(crate) fn perf_root() -> PathBuf {
@@ -182,6 +182,38 @@ fn append_summary(path: &Path, markdown: &str) -> Result<()> {
     Ok(())
 }
 
+fn merge_baseline(
+    snap: &PerfSnapshot,
+    existing: Option<&PerfSnapshot>,
+    options: &CliOptions,
+) -> PerfSnapshot {
+    let is_partial = options.bundles_only || options.bench_only || options.only_probes.is_some();
+
+    let Some(base) = existing.filter(|_| is_partial) else {
+        return snap.clone();
+    };
+
+    let mut merged = base.clone();
+
+    if !options.bench_only {
+        if options.only_probes.is_some() {
+            for (id, metrics) in &snap.bundles {
+                merged.bundles.insert(id.clone(), metrics.clone());
+            }
+        } else {
+            merged.bundles = snap.bundles.clone();
+        }
+    }
+
+    if !options.bundles_only {
+        merged.latency_ns = snap.latency_ns.clone();
+        merged.wire_bytes = snap.wire_bytes.clone();
+        merged.network_counts = snap.network_counts.clone();
+    }
+
+    merged
+}
+
 fn main() -> Result<()> {
     let args: Vec<String> = std::env::args().skip(1).collect();
 
@@ -203,9 +235,10 @@ fn main() -> Result<()> {
     }
 
     if options.write_baseline {
+        let to_write = merge_baseline(&snap, baseline.as_ref(), &options);
         fs::write(
             &options.baseline_path,
-            serde_json::to_string_pretty(&snap)? + "\n",
+            serde_json::to_string_pretty(&to_write)? + "\n",
         )?;
         eprintln!(
             "[perf] wrote baseline to {}",
@@ -215,7 +248,7 @@ fn main() -> Result<()> {
 
     if options.check {
         let base = baseline.context("baseline.json is required for --check")?;
-        check::check_regressions(&snap, &base, options.latency_tolerance)?;
+        check::check_regressions(&snap, &base, &options)?;
         eprintln!("[perf] all regression checks PASSED");
     }
 

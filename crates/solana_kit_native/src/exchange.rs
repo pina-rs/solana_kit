@@ -122,17 +122,75 @@ async fn run(adapter: &NativeHttp, request: HttpRequest<'_>) -> Result<Reply, Tr
     let limit = request.max_reply_bytes;
     let outgoing = outgoing(adapter, request)?;
 
-    let (sender, connection) = match take_live_idle(adapter).await {
-        Some(pair) => pair,
-        None => {
-            let stream = timeout(adapter.config.connect_timeout, open(adapter))
-                .await
-                .map_err(|error| TransportError::with_source(Kind::Deadline, error))??;
-            handshake(adapter, stream).await?
+    let unsent = match take_live_idle(adapter).await {
+        Some((sender, connection)) => {
+            match try_drive_idle(adapter, sender, connection, outgoing, limit).await? {
+                IdleSendOutcome::Reply(reply) => return Ok(reply),
+                IdleSendOutcome::Unsent(request) => *request,
+            }
         }
+        None => outgoing,
     };
 
-    drive_exchange(adapter, sender, connection, outgoing, limit).await
+    let (sender, connection) = open_and_handshake(adapter).await?;
+    drive_exchange(adapter, sender, connection, unsent, limit).await
+}
+
+enum IdleSendOutcome {
+    Reply(Reply),
+    Unsent(Box<hyper::Request<Full<Bytes>>>),
+}
+
+async fn open_and_handshake(
+    adapter: &NativeHttp,
+) -> Result<
+    (
+        http1::SendRequest<Full<Bytes>>,
+        http1::Connection<TokioIo<HttpStream>, Full<Bytes>>,
+    ),
+    TransportError,
+> {
+    let stream = timeout(adapter.config.connect_timeout, open(adapter))
+        .await
+        .map_err(|error| TransportError::with_source(Kind::Deadline, error))??;
+    handshake(adapter, stream).await
+}
+
+/// Attempts to reuse an idle connection, returning the unsent request if the peer closed first.
+async fn try_drive_idle(
+    adapter: &NativeHttp,
+    mut sender: http1::SendRequest<Full<Bytes>>,
+    mut connection: http1::Connection<TokioIo<HttpStream>, Full<Bytes>>,
+    outgoing: hyper::Request<Full<Bytes>>,
+    limit: usize,
+) -> Result<IdleSendOutcome, TransportError> {
+    let send = sender.try_send_request(outgoing);
+    let send_future = async move {
+        match send.await {
+            Ok(response) => Ok(Ok(response)),
+            Err(mut error) => match error.take_message() {
+                Some(unsent) => Ok(Err(Box::new(unsent))),
+                None => Err(http_error(error.into_error())),
+            },
+        }
+    };
+    let (send_result, connection_done) = poll_with_connection(send_future, &mut connection).await?;
+
+    let response = match send_result {
+        Ok(response) => response,
+        Err(unsent) => return Ok(IdleSendOutcome::Unsent(unsent)),
+    };
+
+    let reply = finish_response(
+        adapter,
+        sender,
+        connection,
+        response,
+        connection_done,
+        limit,
+    )
+    .await?;
+    Ok(IdleSendOutcome::Reply(reply))
 }
 
 async fn take_live_idle(
@@ -226,8 +284,26 @@ async fn drive_exchange(
 ) -> Result<Reply, TransportError> {
     let send = sender.send_request(outgoing);
     let send_future = async move { send.await.map_err(http_error) };
-    let (response, mut connection_done) =
-        poll_with_connection(send_future, &mut connection).await?;
+    let (response, connection_done) = poll_with_connection(send_future, &mut connection).await?;
+    finish_response(
+        adapter,
+        sender,
+        connection,
+        response,
+        connection_done,
+        limit,
+    )
+    .await
+}
+
+async fn finish_response(
+    adapter: &NativeHttp,
+    sender: http1::SendRequest<Full<Bytes>>,
+    mut connection: http1::Connection<TokioIo<HttpStream>, Full<Bytes>>,
+    response: hyper::Response<Incoming>,
+    mut connection_done: bool,
+    limit: usize,
+) -> Result<Reply, TransportError> {
     let keep_alive = !connection_done && response_keep_alive(&response);
 
     let reply = if connection_done {
@@ -369,15 +445,44 @@ fn outgoing(
     Ok(outgoing)
 }
 
-fn is_gzip_encoded(response: &hyper::Response<Incoming>) -> bool {
-    let Some(value) = response.headers().get(header::CONTENT_ENCODING) else {
-        return false;
-    };
-    let Ok(text) = value.to_str() else {
-        return false;
-    };
-    let trimmed = text.trim();
-    trimmed.eq_ignore_ascii_case("gzip") || trimmed.eq_ignore_ascii_case("x-gzip")
+enum BodyEncoding {
+    Plain,
+    Gzip,
+}
+
+fn parse_content_encoding(
+    response: &hyper::Response<Incoming>,
+) -> Result<BodyEncoding, TransportError> {
+    let mut encoding = BodyEncoding::Plain;
+
+    for value in response.headers().get_all(header::CONTENT_ENCODING) {
+        let text = value
+            .to_str()
+            .map_err(|_| TransportError::new(Kind::InvalidResponse))?;
+
+        for token in text.split(',') {
+            encoding = apply_encoding_token(encoding, token.trim())?;
+        }
+    }
+
+    Ok(encoding)
+}
+
+fn apply_encoding_token(
+    current: BodyEncoding,
+    token: &str,
+) -> Result<BodyEncoding, TransportError> {
+    if token.is_empty() || token.eq_ignore_ascii_case("identity") {
+        return Ok(current);
+    }
+
+    let is_gzip = token.eq_ignore_ascii_case("gzip") || token.eq_ignore_ascii_case("x-gzip");
+
+    if is_gzip && matches!(current, BodyEncoding::Plain) {
+        return Ok(BodyEncoding::Gzip);
+    }
+
+    Err(TransportError::new(Kind::InvalidResponse))
 }
 
 async fn collect(
@@ -385,10 +490,10 @@ async fn collect(
     limit: usize,
 ) -> Result<Reply, TransportError> {
     let status = response.status().as_u16();
-    let gzip_encoded = is_gzip_encoded(&response);
+    let encoding = parse_content_encoding(&response)?;
     let mut incoming = response.into_body();
 
-    if gzip_encoded {
+    if matches!(encoding, BodyEncoding::Gzip) {
         return collect_gzip(status, incoming, limit).await;
     }
 

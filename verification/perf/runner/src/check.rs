@@ -75,11 +75,20 @@ fn check_bundle_entry(
 fn check_bundle_regressions(
     snap: &PerfSnapshot,
     baseline: &PerfSnapshot,
+    only_probes: Option<&[String]>,
     failures: &mut Vec<String>,
 ) {
     // Strict bundle size guard: max +2% or +512 bytes over baseline (including WASM code section)
-    for (id, curr) in &snap.bundles {
-        let Some(base) = baseline.bundles.get(id) else {
+    for (id, base) in &baseline.bundles {
+        if let Some(selected) = only_probes
+            && !selected.iter().any(|probe| probe == id)
+        {
+            continue;
+        }
+
+        let Some(curr) = snap.bundles.get(id) else {
+            failures.push(format!("bundle {id} missing from current snapshot"));
+
             continue;
         };
 
@@ -94,8 +103,10 @@ fn check_wire_regressions(
 ) {
     // Strict wire bytes guard: 0% regression allowed on deterministic wire metrics
     // (+1% for gzip variance)
-    for (key, &curr) in &snap.wire_bytes {
-        let Some(&base) = baseline.wire_bytes.get(key) else {
+    for (key, &base) in &baseline.wire_bytes {
+        let Some(&curr) = snap.wire_bytes.get(key) else {
+            failures.push(format!("wire metric {key} missing from current snapshot"));
+
             continue;
         };
 
@@ -114,8 +125,10 @@ fn check_network_regressions(
     baseline: &PerfSnapshot,
     failures: &mut Vec<String>,
 ) {
-    for (key, &curr) in &snap.network_counts {
-        let Some(&base) = baseline.network_counts.get(key) else {
+    for (key, &base) in &baseline.network_counts {
+        let Some(&curr) = snap.network_counts.get(key) else {
+            failures.push(format!("network count {key} missing from current snapshot"));
+
             continue;
         };
 
@@ -136,8 +149,10 @@ fn check_latency_regressions(
     // Latency guard with configurable tolerance for shared CI runners.
     let mult = 1.0 + (latency_tolerance / PERCENT_SCALE);
 
-    for (key, &curr) in &snap.latency_ns {
-        let Some(&base) = baseline.latency_ns.get(key) else {
+    for (key, &base) in &baseline.latency_ns {
+        let Some(&curr) = snap.latency_ns.get(key) else {
+            failures.push(format!("latency {key} missing from current snapshot"));
+
             continue;
         };
 
@@ -154,13 +169,24 @@ fn check_latency_regressions(
 pub(crate) fn check_regressions(
     snap: &PerfSnapshot,
     baseline: &PerfSnapshot,
-    latency_tolerance: f64,
+    options: &crate::CliOptions,
 ) -> Result<()> {
     let mut failures = Vec::new();
-    check_bundle_regressions(snap, baseline, &mut failures);
-    check_wire_regressions(snap, baseline, &mut failures);
-    check_network_regressions(snap, baseline, &mut failures);
-    check_latency_regressions(snap, baseline, latency_tolerance, &mut failures);
+
+    if !options.bench_only {
+        check_bundle_regressions(
+            snap,
+            baseline,
+            options.only_probes.as_deref(),
+            &mut failures,
+        );
+    }
+
+    if !options.bundles_only {
+        check_wire_regressions(snap, baseline, &mut failures);
+        check_network_regressions(snap, baseline, &mut failures);
+        check_latency_regressions(snap, baseline, options.latency_tolerance, &mut failures);
+    }
 
     if failures.is_empty() {
         return Ok(());

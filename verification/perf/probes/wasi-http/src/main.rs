@@ -17,10 +17,15 @@ fn main() {
     )
     .unwrap();
     let client = Client::new(http, Limits::default());
-    let addr: Address = "11111111111111111111111111111111".parse().unwrap();
-    let _bal = client.call(Balance(addr, None));
-    let _bh = client.call(LatestBlockhash(None));
-    let _ = reactor.drive();
+    let address: Address = "11111111111111111111111111111111".parse().unwrap();
+    let total = reactor.block_on(async {
+        let balance = client.call(Balance(address, None)).await;
+        let blockhash = client.call(LatestBlockhash(None)).await;
+
+        balance.map_or(0, |reply| reply.value)
+            + blockhash.map_or(0, |reply| reply.value.last_valid_block_height)
+    });
+    let _ = std::hint::black_box(total);
 }
 
 #[cfg(not(all(target_os = "wasi", target_env = "p2")))]

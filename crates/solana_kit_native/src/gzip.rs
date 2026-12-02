@@ -92,7 +92,7 @@ fn decompress_member(
     loop {
         let bfinal = reader.read_bits(1)?;
         let btype = reader.read_bits(2)?;
-        decode_block(&mut reader, btype, output, limit)?;
+        decode_block(&mut reader, btype, output, member_out_start, limit)?;
 
         if bfinal != 0 {
             break;
@@ -107,17 +107,18 @@ fn decode_block(
     reader: &mut BitReader<'_>,
     btype: u32,
     output: &mut Vec<u8>,
+    member_out_start: usize,
     limit: usize,
 ) -> Result<(), TransportError> {
     match btype {
         0 => decode_stored(reader, output, limit),
         1 => {
             let (lit, dist) = fixed_tables();
-            decode_huffman(reader, &lit, &dist, output, limit)
+            decode_huffman(reader, &lit, &dist, output, member_out_start, limit)
         }
         2 => {
             let (lit, dist) = read_dynamic_tables(reader)?;
-            decode_huffman(reader, &lit, &dist, output, limit)
+            decode_huffman(reader, &lit, &dist, output, member_out_start, limit)
         }
         _ => Err(invalid()),
     }
@@ -250,6 +251,7 @@ fn decode_huffman(
     lit_table: &HuffTable,
     dist_table: &HuffTable,
     output: &mut Vec<u8>,
+    member_out_start: usize,
     limit: usize,
 ) -> Result<(), TransportError> {
     loop {
@@ -267,7 +269,7 @@ fn decode_huffman(
 
         let length = read_match_length(reader, sym)?;
         let distance = read_match_distance(reader, dist_table)?;
-        copy_match(output, distance, length, limit)?;
+        copy_match(output, member_out_start, distance, length, limit)?;
     }
 }
 
@@ -326,11 +328,12 @@ fn read_optional_extra(
 #[inline]
 fn copy_match(
     output: &mut Vec<u8>,
+    member_out_start: usize,
     distance: usize,
     length: usize,
     limit: usize,
 ) -> Result<(), TransportError> {
-    if distance == 0 || distance > output.len() {
+    if distance == 0 || distance > output.len() - member_out_start {
         return Err(invalid());
     }
 
@@ -454,15 +457,15 @@ mod tests {
 
     #[test]
     fn rejects_corrupt_crc_truncated_and_zip_bomb_before_allocating() {
-        let mut compressed = system_gzip(b"integrity check payload", "-6");
-        let last = compressed.len() - 1;
-        compressed[last] ^= 0xff;
+        let mut bad_crc = system_gzip(b"integrity check payload", "-6");
+        let crc_byte = bad_crc.len() - GZIP_TRAILER_LEN;
+        bad_crc[crc_byte] ^= 0xff;
         assert_eq!(
-            decompress(&compressed, TEST_LIMIT).unwrap_err().kind,
+            decompress(&bad_crc, TEST_LIMIT).unwrap_err().kind,
             Kind::InvalidResponse
         );
 
-        let truncated = &compressed[..compressed.len() - TRAILER_FIELD_LEN];
+        let truncated = &bad_crc[..bad_crc.len() - TRAILER_FIELD_LEN];
         assert_eq!(
             decompress(truncated, TEST_LIMIT).unwrap_err().kind,
             Kind::InvalidResponse

@@ -10,8 +10,10 @@ use crate::Error;
 #[path = "validate_decode.rs"]
 pub(crate) mod decode;
 mod envelope;
+mod key_index;
 
 pub(crate) use envelope::{WsFrame, parse_response_envelope, parse_ws_frame};
+use key_index::ObjectKeyIndex;
 
 // Match serde_json's container limit even though we scan iteratively/recursively without serde.
 const MAX_CONTAINERS: usize = 127;
@@ -184,7 +186,11 @@ impl<'a, 'k> Scanner<'a, 'k> {
         result
     }
 
-    fn scan_object_key(&mut self, keys_base: usize) -> Result<(), ScanError> {
+    fn scan_object_key(
+        &mut self,
+        keys_base: usize,
+        index: &mut ObjectKeyIndex,
+    ) -> Result<(), ScanError> {
         if self.peek() != Some(b'"') {
             return Err(ScanError::Syntax("expected object key string"));
         }
@@ -199,7 +205,7 @@ impl<'a, 'k> Scanner<'a, 'k> {
             return Ok(());
         };
 
-        if has_duplicate(&keys[keys_base..], key.as_bytes()) {
+        if index.check_and_record(&keys[keys_base..], key.as_bytes()) {
             return Err(ScanError::DuplicateKey);
         }
 
@@ -208,9 +214,11 @@ impl<'a, 'k> Scanner<'a, 'k> {
     }
 
     fn scan_object_members(&mut self, keys_base: usize) -> Result<(), ScanError> {
+        let mut index = ObjectKeyIndex::new();
+
         loop {
             self.skip_ws();
-            self.scan_object_key(keys_base)?;
+            self.scan_object_key(keys_base, &mut index)?;
             self.skip_ws();
 
             if self.peek() != Some(b':') {
@@ -558,11 +566,6 @@ fn invalid_u64_error(slice: &[u8]) -> ScanError {
     message.push_str(found);
     message.push_str(", expected u64");
     ScanError::InvalidValue(message)
-}
-
-#[inline]
-fn has_duplicate(existing: &[Key<'_>], needle: &[u8]) -> bool {
-    existing.iter().any(|entry| entry.as_bytes() == needle)
 }
 
 fn fallback_unique_error(text: &str, error: ScanError) -> serde_json::Error {

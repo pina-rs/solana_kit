@@ -438,21 +438,46 @@ async fn keep_alive_reuses_one_connection_and_reconnects_after_peer_close() {
     server.await.unwrap();
 }
 
+fn encode_stored_gzip(payload: &[u8]) -> Vec<u8> {
+    const GZIP_HEADER: [u8; 10] = [0x1f, 0x8b, 0x08, 0, 0, 0, 0, 0, 0, 0xff];
+    const FINAL_STORED_BLOCK: u8 = 0x01;
+    const CRC_POLY: u32 = 0xedb8_8320;
+    const BITS_PER_BYTE: usize = 8;
+    const STORED_OVERHEAD: usize = 5;
+    const TRAILER_BYTES: usize = 8;
+
+    let mut crc = 0xffff_ffff_u32;
+
+    for &byte in payload {
+        crc ^= u32::from(byte);
+
+        for _ in 0..BITS_PER_BYTE {
+            crc = if crc & 1 != 0 {
+                (crc >> 1) ^ CRC_POLY
+            } else {
+                crc >> 1
+            };
+        }
+    }
+
+    let len = u16::try_from(payload.len()).unwrap();
+    let mut out =
+        Vec::with_capacity(GZIP_HEADER.len() + STORED_OVERHEAD + payload.len() + TRAILER_BYTES);
+    out.extend_from_slice(&GZIP_HEADER);
+    out.push(FINAL_STORED_BLOCK);
+    out.extend_from_slice(&len.to_le_bytes());
+    out.extend_from_slice(&(!len).to_le_bytes());
+    out.extend_from_slice(payload);
+    out.extend_from_slice(&(!crc).to_le_bytes());
+    out.extend_from_slice(&(payload.len() as u32).to_le_bytes());
+    out
+}
+
 #[tokio::test]
 async fn gzip_responses_decompress_within_max_reply_bytes() {
-    use std::io::Write;
-    use std::process::{Command, Stdio};
-
     let plain = b"{\"jsonrpc\":\"2.0\",\"id\":1,\"result\":\"compressed-payload-ok\"}"
         .repeat(GZIP_PAYLOAD_REPEATS);
-    let mut child = Command::new("gzip")
-        .args(["-9", "-c"])
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .spawn()
-        .unwrap();
-    child.stdin.take().unwrap().write_all(&plain).unwrap();
-    let compressed = child.wait_with_output().unwrap().stdout;
+    let compressed = encode_stored_gzip(&plain);
 
     let mut wire = format!(
         concat!(

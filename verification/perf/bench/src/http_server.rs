@@ -158,7 +158,11 @@ pub(crate) async fn read_http_request(
     })
 }
 
-async fn write_balance_response(socket: &mut TcpStream, req: &HttpRequestInfo) -> Option<usize> {
+async fn write_balance_response(
+    socket: &mut TcpStream,
+    req: &HttpRequestInfo,
+    bytes_counter: &AtomicUsize,
+) -> Option<()> {
     let body = format!(
         concat!(
             r#"{{"jsonrpc":"2.0","id":{id},"result":{{"#,
@@ -182,11 +186,13 @@ async fn write_balance_response(socket: &mut TcpStream, req: &HttpRequestInfo) -
         body = body,
     );
 
+    bytes_counter.fetch_add(resp.len(), Ordering::Relaxed);
     socket.write_all(resp.as_bytes()).await.ok()?;
 
-    Some(resp.len())
+    Some(())
 }
 
+/// Serves sequential keep-alive balance requests on a single connection while counting bytes.
 async fn serve_balance_connection(mut socket: TcpStream, bytes_counter: Arc<AtomicUsize>) {
     let mut buf = vec![0u8; BALANCE_BUF_BYTES];
 
@@ -197,11 +203,12 @@ async fn serve_balance_connection(mut socket: TcpStream, bytes_counter: Arc<Atom
 
         bytes_counter.fetch_add(req.total_bytes, Ordering::Relaxed);
 
-        let Some(resp_len) = write_balance_response(&mut socket, &req).await else {
+        if write_balance_response(&mut socket, &req, &bytes_counter)
+            .await
+            .is_none()
+        {
             break;
-        };
-
-        bytes_counter.fetch_add(resp_len, Ordering::Relaxed);
+        }
 
         if req.want_close {
             break;
@@ -232,7 +239,8 @@ async fn write_large_response(
     req: &HttpRequestInfo,
     plain: &[Vec<u8>],
     gzip: &[Vec<u8>],
-) -> Option<usize> {
+    resp_bytes: &AtomicUsize,
+) -> Option<()> {
     let idx = (req.id as usize).min(plain.len() - 1);
     let (body, enc_hdr) = if req.accepts_gzip {
         (&gzip[idx][..], "Content-Encoding: gzip\r\n")
@@ -256,12 +264,14 @@ async fn write_large_response(
         len = body.len(),
     );
 
+    resp_bytes.store(head.len() + body.len(), Ordering::Relaxed);
     socket.write_all(head.as_bytes()).await.ok()?;
     socket.write_all(body).await.ok()?;
 
-    Some(head.len() + body.len())
+    Some(())
 }
 
+/// Serves large plain or gzipped HTTP responses on a connection while recording wire size.
 async fn serve_large_connection(
     mut socket: TcpStream,
     resp_bytes: Arc<AtomicUsize>,
@@ -275,11 +285,12 @@ async fn serve_large_connection(
             break;
         };
 
-        let Some(sent_len) = write_large_response(&mut socket, &req, &plain, &gzip).await else {
+        if write_large_response(&mut socket, &req, &plain, &gzip, &resp_bytes)
+            .await
+            .is_none()
+        {
             break;
-        };
-
-        resp_bytes.store(sent_len, Ordering::Relaxed);
+        }
 
         if req.want_close {
             break;
