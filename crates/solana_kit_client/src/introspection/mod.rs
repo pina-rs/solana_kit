@@ -103,6 +103,33 @@ pub struct DecodedRpcTransaction<'a> {
     lifetime: transaction::Lifetime,
 }
 
+fn config_from_json(
+    config: &crate::Presence<rpc::TransactionConfig>,
+) -> Result<transaction::V1Config, Error> {
+    let crate::Presence::Present(config) = config else {
+        return Ok(transaction::V1Config::default());
+    };
+    let mut decoded = transaction::V1Config::default();
+
+    if let Some(fee) = config.priority_fee {
+        decoded = decoded.with_priority_fee(fee);
+    }
+
+    if let Some(limit) = config.compute_unit_limit {
+        decoded = decoded.with_compute_unit_limit(limit);
+    }
+
+    if let Some(limit) = config.loaded_accounts_data_size_limit {
+        decoded = decoded.with_loaded_accounts_data_limit(limit);
+    }
+
+    if let Some(heap) = config.heap_size {
+        decoded = decoded.with_heap_size(transaction::HeapSize::new(heap).map_err(Error::Wire)?);
+    }
+
+    Ok(decoded)
+}
+
 /// Validates a typed transaction result for account and instruction inspection.
 ///
 /// # Errors
@@ -239,6 +266,35 @@ impl<'a> DecodedRpcTransaction<'a> {
     #[must_use]
     pub const fn version(&self) -> transaction::Version {
         self.version
+    }
+
+    /// Version-one execution config from the binary message or the JSON object.
+    ///
+    /// Legacy and version-zero results have no config. A version-one JSON
+    /// response uses `transactionConfig` instead of an empty config. Absent
+    /// JSON fields stay absent.
+    ///
+    /// # Errors
+    /// Returns [`Error::Wire`] when a JSON heap size is outside the v1 range,
+    /// or [`Error::AccountsOnly`] for an accounts-only result.
+    pub fn transaction_config(&self) -> Result<Option<transaction::V1Config>, Error> {
+        if self.version != transaction::Version::V1 {
+            return Ok(None);
+        }
+
+        match &self.source.transaction {
+            TransactionView::Binary(_) => Ok(self
+                .transaction
+                .as_ref()
+                .and_then(|transaction| transaction.message().config())),
+            TransactionView::Json(value) => {
+                Ok(Some(config_from_json(&value.message.transaction_config)?))
+            }
+            TransactionView::JsonParsed(value) => {
+                Ok(Some(config_from_json(&value.message.transaction_config)?))
+            }
+            TransactionView::Accounts(_) => Err(Error::AccountsOnly),
+        }
     }
 
     /// Ordered static accounts followed by writable and readonly lookup accounts.

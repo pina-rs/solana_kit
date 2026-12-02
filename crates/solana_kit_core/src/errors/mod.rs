@@ -173,3 +173,91 @@ impl ErrorFacts for Diagnostic {
         self.context.clone()
     }
 }
+
+/// Builds `SOLANA_ERROR__WALLET__INVALID_MESSAGE_SIGNATURE`.
+///
+/// # Errors
+/// Returns [`ContextError`] when a name or address exceeds the context limits.
+pub fn wallet_invalid_message_signature(
+    wallet_name: &str,
+    address: &str,
+) -> Result<Diagnostic, ContextError> {
+    Ok(Diagnostic::new(
+        ErrorCode::WALLET_INVALID_MESSAGE_SIGNATURE,
+        text_context(&[("walletName", wallet_name), ("address", address)])?,
+    ))
+}
+
+/// Builds `SOLANA_ERROR__WALLET__INVALID_NUMBER_OF_OUTPUTS`.
+///
+/// # Errors
+/// Returns [`ContextError`] when a name exceeds the context limits.
+pub fn wallet_invalid_number_of_outputs(
+    wallet_name: &str,
+    feature_name: &str,
+    actual: u64,
+    expected: u64,
+) -> Result<Diagnostic, ContextError> {
+    let mut context = text_context(&[("walletName", wallet_name), ("featureName", feature_name)])?;
+    context.insert("actual", ContextValue::Unsigned(u128::from(actual)))?;
+    context.insert("expected", ContextValue::Unsigned(u128::from(expected)))?;
+    Ok(Diagnostic::new(
+        ErrorCode::WALLET_INVALID_NUMBER_OF_OUTPUTS,
+        context,
+    ))
+}
+
+/// Builds `SOLANA_ERROR__WALLET__FEATURE_VERSION_UNSUPPORTED`.
+///
+/// # Errors
+/// Returns [`ContextError`] when a name or version exceeds the context limits.
+pub fn wallet_feature_version_unsupported(
+    wallet_name: &str,
+    feature_name: &str,
+    actual_version: &str,
+    required_version: &str,
+) -> Result<Diagnostic, ContextError> {
+    Ok(Diagnostic::new(
+        ErrorCode::WALLET_FEATURE_VERSION_UNSUPPORTED,
+        text_context(&[
+            ("walletName", wallet_name),
+            ("featureName", feature_name),
+            ("actualVersion", actual_version),
+            ("requiredVersion", required_version),
+        ])?,
+    ))
+}
+
+fn text_context(pairs: &[(&str, &str)]) -> Result<Context, ContextError> {
+    let mut context = Context::default();
+
+    for (key, value) in pairs {
+        context.insert(key, ContextValue::Text(String::from(*value)))?;
+    }
+
+    Ok(context)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::wallet_feature_version_unsupported;
+
+    #[test]
+    fn feature_version_message_matches_the_kit_template() {
+        let diagnostic =
+            wallet_feature_version_unsupported("Example", "solana:signIn", "1.0.0", "1.1.0")
+                .expect("context");
+        let message = diagnostic
+            .code
+            .message(&diagnostic.context)
+            .expect("message");
+
+        assert_eq!(
+            message,
+            concat!(
+                "Wallet \"Example\" supports version 1.0.0 of `solana:signIn`, ",
+                "but version 1.1.0 or newer is required"
+            )
+        );
+    }
+}

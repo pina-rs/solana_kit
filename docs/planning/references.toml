@@ -9,7 +9,9 @@ sources = ["dart", "wasm_solana", "leptoskit", "surfpool"]
 repository = "https://github.com/openbudgetfun/solana_kit"
 commit = "0138bb956d2d81ccc0c56edc602401c0df2f2b46"
 upstream_kit_repository = "https://github.com/anza-xyz/kit"
-upstream_kit_reference = "8.5.0"
+# Kit release implemented by this workspace. The dart commit below stays the
+# capability-inventory pin; its snapshot predates the 8.6.0 port.
+upstream_kit_reference = "8.6.0"
 top_level_dart_packages = 70
 top_level_renderer_packages = 1
 crates = ["*"]

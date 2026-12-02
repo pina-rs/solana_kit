@@ -4,12 +4,14 @@ mod regressions;
 
 use futures::executor::block_on;
 use serde_json::{Value, json};
+use solana_kit_client::introspection::decode_rpc_transaction;
 use solana_kit_client::methods::Method;
 use solana_kit_client::methods::transaction_results::*;
 use solana_kit_client::{
     Client, Error, Limits, Presence, Reply, Request, Transport, TransportError,
 };
 use solana_kit_core::Signature;
+use solana_kit_core::transaction::V1Config;
 use std::future::{Ready, ready};
 
 const BLOCK_SLOT: u64 = 42;
@@ -241,6 +243,36 @@ fn block_rewards_keep_separate_entries_for_one_account() {
         )
         .is_err()
     );
+}
+
+#[test]
+fn json_v1_transaction_config_is_not_synthesized_empty() {
+    let program = "4vJ9JU1bJJE96FWSJKvHsmmFADCg4gpZQff4P3bkLKi";
+    let message = format!(
+        r#"{{"header":{{"numRequiredSignatures":1,"numReadonlySignedAccounts":0,
+        "numReadonlyUnsignedAccounts":1}},"accountKeys":["{ADDRESS}","{program}"],
+        "recentBlockhash":"{ADDRESS}","instructions":[{{"programIdIndex":1,
+        "accounts":[0],"data":"12","stackHeight":null}}],"addressTableLookups":[],
+        "transactionConfig":{{"priorityFee":7,"computeUnitLimit":null,
+        "loadedAccountsDataSizeLimit":9,"heapSize":null}}}}"#
+    );
+    let config = TransactionReadConfig {
+        max_supported_transaction_version: Some(1),
+        ..Default::default()
+    };
+    let value = call(
+        Transaction(signature(), Some(config)),
+        json!([SIGNATURE, {"maxSupportedTransactionVersion": 1}]),
+        &full(&transaction(&message), "null", r#","version":1"#),
+    )
+    .unwrap()
+    .unwrap();
+    let decoded = decode_rpc_transaction(&value.details).unwrap();
+    let expected = V1Config::default()
+        .with_priority_fee(7)
+        .with_loaded_accounts_data_limit(9);
+
+    assert_eq!(decoded.transaction_config().unwrap(), Some(expected));
 }
 
 #[test]

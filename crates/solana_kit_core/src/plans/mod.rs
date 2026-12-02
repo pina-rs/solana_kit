@@ -162,6 +162,31 @@ pub enum InstructionLeaf<F = InstructionBatch> {
 
 /// Instruction tree. Pattern matching replaces runtime kind assertions.
 pub type InstructionPlan<F = InstructionBatch> = Plan<InstructionLeaf<F>>;
+
+/// Signer addresses required by an instruction plan, in first-seen order.
+///
+/// Message-packer leaves are skipped. An address that signs more than one
+/// instruction is returned once. This is the address-level port of upstream
+/// `getSignersFromInstructionPlan`: instructions carry signer roles rather than
+/// separate signer objects.
+#[must_use]
+pub fn signers_from_instruction_plan<F>(plan: &InstructionPlan<F>) -> Vec<Address> {
+    let mut signers = Vec::new();
+
+    for leaf in plan.flatten() {
+        let InstructionLeaf::Instruction(instruction) = leaf else {
+            continue;
+        };
+
+        for account in &instruction.accounts {
+            if account.role.is_signer() && !signers.contains(&account.address) {
+                signers.push(account.address);
+            }
+        }
+    }
+
+    signers
+}
 /// Immutable compiled transaction tree with preserved lifetime metadata.
 pub type TransactionPlan = Plan<Message>;
 

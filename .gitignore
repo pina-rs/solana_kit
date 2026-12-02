@@ -3,3 +3,5 @@ target/
 .mdt/
 docs/dist/
 docs/book/theme/ink/
+.devenv/
+.devenv.flake.nix

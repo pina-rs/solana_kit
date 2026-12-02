@@ -326,6 +326,8 @@ impl Connection {
     }
 
     fn remove_abandoned(&mut self, key: u32) {
+        // Removal is keyed. A subscription that is already gone returns here,
+        // so disposing it cannot drop a different channel.
         let Some(entry) = self.entries.remove(&key) else {
             return;
         };

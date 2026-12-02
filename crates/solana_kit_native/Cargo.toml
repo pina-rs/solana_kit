@@ -44,5 +44,5 @@ base64 = "=0.22.1"
 log = "=0.4.34"
 serde_json = { version = "1.0.154", features = ["raw_value"] }
 solana_kit_client = { workspace = true, features = ["confirmation-factories"] }
-solana_kit_core.workspace = true
+solana_kit_core = { workspace = true, features = ["crypto"] }
 tokio = { version = "=1.54.1", features = ["rt-multi-thread", "sync"] }

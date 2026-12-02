@@ -146,6 +146,14 @@ offline `SurfnetConfig`, explicit child environment and native RPC limits. All
 fallible path/configuration/client preparation precedes spawn. The child handle is
 retained immediately afterward. No key, port, executable or project is discovered.
 
+`surfpool::cli::locate` resolves the devenv Surfpool 1.8.0 CLI from
+`SOLANA_KIT_SURFPOOL` or `PATH` and returns an absolute executable. It does not
+spawn Surfpool and does not link `surfpool-sdk`. Pass that path to `Command::new`
+before `OwnedSurfpool::spawn`. The owner appends `--tpu-quic-port 0` because
+Surfpool 1.8 otherwise binds UDP 8004. Surfpool 1.7 does not accept that flag.
+`devenv shell` from the repository root installs the pinned CLI. Tests that start
+it skip with a message when the binary is absent.
+
 **Caller-established OS containment is required.** Stock Surfpool 1.7 attempts a
 cloud version request even with `--offline` and `NO_DNA`. Environment clearing is
 not a sandbox. The caller must deny external network and real-home access for the

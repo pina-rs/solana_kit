@@ -29,8 +29,16 @@ impl WalletFailure {
     }
 
     pub(super) fn caused<E: Error + 'static>(context: &'static str, cause: E) -> Self {
+        Self::with_cause(WalletErrorCode::InvalidResponse, context, cause)
+    }
+
+    pub(super) fn with_cause(
+        code: WalletErrorCode,
+        context: &'static str,
+        cause: impl Error + 'static,
+    ) -> Self {
         Self {
-            code: WalletErrorCode::InvalidResponse,
+            code,
             context,
             cause: Some(Rc::new(cause)),
         }
@@ -189,14 +197,35 @@ pub(super) async fn promise(
 }
 
 #[inline(never)]
-pub(super) fn one(value: JsValue) -> Result<JsValue, WalletFailure> {
+pub(super) fn one(
+    value: JsValue,
+    wallet_name: &str,
+    feature_name: &str,
+) -> Result<JsValue, WalletFailure> {
     let outputs = array(value)?;
+    let actual = outputs.length();
 
-    if outputs.length() != 1 {
-        return Err(WalletFailure::invalid());
+    if actual != 1 {
+        return Err(output_count(wallet_name, feature_name, actual));
     }
 
     object(outputs.get(0))
+}
+
+fn output_count(wallet_name: &str, feature_name: &str, actual: u32) -> WalletFailure {
+    match solana_kit_core::errors::wallet_invalid_number_of_outputs(
+        wallet_name,
+        feature_name,
+        u64::from(actual),
+        1,
+    ) {
+        Ok(diagnostic) => WalletFailure::with_cause(
+            WalletErrorCode::InvalidResponse,
+            "wallet returned the wrong number of outputs",
+            diagnostic,
+        ),
+        Err(_) => WalletFailure::invalid(),
+    }
 }
 
 impl From<solana_kit_signers::Error> for WalletFailure {

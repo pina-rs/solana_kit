@@ -13,7 +13,7 @@ use std::{
 };
 
 /// Number of `SolanaErrorCode` constants pinned by the source.
-pub const CODES: usize = 365;
+pub const CODES: usize = 366;
 
 const ROW_FIELDS: usize = 4;
 
@@ -129,17 +129,17 @@ fn row_fields(row: &str) -> Result<[&str; ROW_FIELDS], Mismatch> {
 /// Enforces the three independent count and uniqueness guards.
 fn check_totals(fixture: &str, values: &HashSet<i64>) -> Result<(), Mismatch> {
     if ErrorCode::definitions().count() != CODES {
-        return Err(Mismatch::new("<enum>", "enum definition count is not 365"));
+        return Err(Mismatch::new("<enum>", "enum definition count is not 366"));
     }
 
     if fixture.lines().count() != CODES {
-        return Err(Mismatch::new("<enum>", "enum fixture row count is not 365"));
+        return Err(Mismatch::new("<enum>", "enum fixture row count is not 366"));
     }
 
     if values.len() != CODES {
         return Err(Mismatch::new(
             "<enum>",
-            "enum unique integer count is not 365",
+            "enum unique integer count is not 366",
         ));
     }
 

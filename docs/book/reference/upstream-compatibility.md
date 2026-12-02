@@ -6,7 +6,7 @@ This page records which upstream releases the Rust SDK is based on. The tables a
 
 <!-- {=upstreamSummary|trim} -->
 
-- Upstream `@solana/kit` version in the pinned reference: `8.5.0`
+- Upstream `@solana/kit` version in the pinned reference: `8.6.0`
 - Pinned Dart reference: [`openbudgetfun/solana_kit`](https://github.com/openbudgetfun/solana_kit) at [`0138bb956d2d`](https://github.com/openbudgetfun/solana_kit/tree/0138bb956d2d81ccc0c56edc602401c0df2f2b46)
 - This Rust SDK ports that reference; it does not compare itself to `@solana/kit` directly and makes no direct compatibility claim.
 
@@ -22,7 +22,7 @@ Each row pairs a `solana_kit` workspace version with the upstream `@solana/kit` 
 
 | `solana_kit` workspace | `@solana/kit` | Pinned Dart commit | Released   |
 | ---------------------- | ------------- | ------------------ | ---------- |
-| `0.2.2`                | `8.5.0`       | `0138bb956d2d`     | 2026-12-01 |
+| `0.2.2`                | `8.6.0`       | `0138bb956d2d`     | 2026-12-01 |
 | `0.2.1`                | `8.5.0`       | `0138bb956d2d`     | 2026-11-09 |
 | `0.2.0`                | `8.5.0`       | `0138bb956d2d`     | 2026-11-08 |
 | `0.1.1`                | `8.5.0`       | `0138bb956d2d`     | 2026-11-05 |
@@ -37,7 +37,7 @@ The upstream repositories the workspace is built and verified against. Tag and c
 
 | Upstream repository                                                           | Pin                       | Used by                                                            |
 | ----------------------------------------------------------------------------- | ------------------------- | ------------------------------------------------------------------ |
-| [`anza-xyz/kit`](https://github.com/anza-xyz/kit)                             | `v8.5.0`                  | all crates (upstream marker)                                       |
+| [`anza-xyz/kit`](https://github.com/anza-xyz/kit)                             | `v8.6.0`                  | all crates (upstream marker)                                       |
 | [`openbudgetfun/solana_kit`](https://github.com/openbudgetfun/solana_kit)     | `0138bb956d2d`            | all crates (comparison baseline)                                   |
 | [`pina-rs/wasm_solana`](https://github.com/pina-rs/wasm_solana)               | `6f43f957a069`            | `solana_kit_browser`, `solana_kit_native` (transport research)     |
 | [`leptoskit/leptoskit`](https://github.com/leptoskit/leptoskit)               | `2e575b1e7e81`            | `solana_kit_leptoskit` (released adapter and runtime verification) |
