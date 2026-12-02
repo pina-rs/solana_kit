@@ -38,23 +38,13 @@ impl<'a, 'k> Scanner<'a, 'k> {
     pub(crate) fn read_i64_value(&mut self) -> Result<i64, ScanError> {
         let range = self.scan_value()?;
         let slice = &self.src[range];
-        let (neg, digits) = match slice.strip_prefix(b"-") {
-            Some(rest) => (true, rest),
-            None => (false, slice),
-        };
-        let mag = parse_u64_digits(digits)?;
 
-        if neg {
-            if mag == (i64::MAX as u64) + 1 {
-                Ok(i64::MIN)
-            } else if mag <= i64::MAX as u64 {
-                Ok(-(mag as i64))
-            } else {
-                Err(ScanError::Syntax("i64 overflow"))
-            }
-        } else {
-            i64::try_from(mag).map_err(|_| ScanError::Syntax("i64 overflow"))
+        if let Some(digits) = slice.strip_prefix(b"-") {
+            return parse_negative_i64(digits);
         }
+
+        let mag = parse_u64_digits(slice)?;
+        i64::try_from(mag).map_err(|_| ScanError::Syntax("i64 overflow"))
     }
 
     #[inline(never)]
@@ -167,11 +157,26 @@ impl<'a, 'k> Scanner<'a, 'k> {
     }
 }
 
+fn parse_negative_i64(digits: &[u8]) -> Result<i64, ScanError> {
+    let mag = parse_u64_digits(digits)?;
+
+    if mag == (i64::MAX as u64) + 1 {
+        return Ok(i64::MIN);
+    }
+
+    if mag <= i64::MAX as u64 {
+        return Ok(-(mag as i64));
+    }
+
+    Err(ScanError::Syntax("i64 overflow"))
+}
+
 /// Decodes a JSON-RPC 2.0 `error` object directly via `Scanner`.
 #[inline(never)]
 pub(crate) fn decode_remote_error(raw: &str) -> Result<RemoteError, Error> {
     let (code, message, data_raw) =
         decode_remote_error_scan(raw).map_err(ScanError::into_client_error)?;
+
     let data = match data_raw {
         None => Presence::Missing,
         Some(slice) => {
@@ -356,6 +361,69 @@ struct BorrowedAccount<'a> {
     data_raw: &'a str,
 }
 
+#[derive(Default)]
+struct BorrowedAccountBuilder<'a> {
+    executable: Option<bool>,
+    lamports: Option<u64>,
+    owner: Option<Address>,
+    rent_epoch: Option<u64>,
+    space: Option<u64>,
+    data_raw: Option<&'a str>,
+}
+
+impl<'a> BorrowedAccountBuilder<'a> {
+    fn read_field(
+        &mut self,
+        idx: usize,
+        raw: &'a str,
+        scanner: &mut Scanner<'_, '_>,
+    ) -> Result<(), ScanError> {
+        match idx {
+            0 => self.executable = Some(scanner.read_bool_value()?),
+            1 => self.lamports = Some(scanner.read_u64_value()?),
+            2 => {
+                let text = scanner.read_str_value()?;
+                self.owner =
+                    Some(Address::from_str(&text).map_err(|_| ScanError::Syntax("invalid owner"))?);
+            }
+            3 => self.rent_epoch = Some(scanner.read_u64_value()?),
+            4 => self.space = Some(scanner.read_u64_value()?),
+            _ => {
+                let range = scanner.scan_value()?;
+                self.data_raw = Some(&raw[range]);
+            }
+        }
+
+        Ok(())
+    }
+
+    fn finish(self) -> Result<BorrowedAccount<'a>, ScanError> {
+        let rent_epoch = match self.rent_epoch {
+            Some(epoch) => Presence::Present(epoch),
+            None => Presence::Missing,
+        };
+
+        Ok(BorrowedAccount {
+            executable: self
+                .executable
+                .ok_or(ScanError::Syntax("missing field `executable`"))?,
+            lamports: self
+                .lamports
+                .ok_or(ScanError::Syntax("missing field `lamports`"))?,
+            owner: self
+                .owner
+                .ok_or(ScanError::Syntax("missing field `owner`"))?,
+            rent_epoch,
+            space: self
+                .space
+                .ok_or(ScanError::Syntax("missing field `space`"))?,
+            data_raw: self
+                .data_raw
+                .ok_or(ScanError::Syntax("missing field `data`"))?,
+        })
+    }
+}
+
 #[inline(never)]
 fn decode_borrowed_account(raw: &str) -> Result<Option<BorrowedAccount<'_>>, Error> {
     decode_borrowed_account_scan(raw).map_err(schema_error)
@@ -378,44 +446,16 @@ fn decode_borrowed_account_scan(raw: &str) -> Result<Option<BorrowedAccount<'_>>
         return Ok(None);
     }
 
-    let mut executable: Option<bool> = None;
-    let mut lamports: Option<u64> = None;
-    let mut owner: Option<Address> = None;
-    let mut rent_epoch = Presence::Missing;
-    let mut space: Option<u64> = None;
-    let mut data_raw: Option<&str> = None;
-
+    let mut builder = BorrowedAccountBuilder::default();
     scanner.begin_object()?;
     let mut first = true;
 
     while let Some(idx) = scanner.next_known_field(&mut first, FIELDS)? {
-        match idx {
-            0 => executable = Some(scanner.read_bool_value()?),
-            1 => lamports = Some(scanner.read_u64_value()?),
-            2 => {
-                let text = scanner.read_str_value()?;
-                owner =
-                    Some(Address::from_str(&text).map_err(|_| ScanError::Syntax("invalid owner"))?);
-            }
-            3 => rent_epoch = Presence::Present(scanner.read_u64_value()?),
-            4 => space = Some(scanner.read_u64_value()?),
-            _ => {
-                let range = scanner.scan_value()?;
-                data_raw = Some(&raw[range]);
-            }
-        }
+        builder.read_field(idx, raw, &mut scanner)?;
     }
 
     scanner.finish()?;
-
-    Ok(Some(BorrowedAccount {
-        executable: executable.ok_or(ScanError::Syntax("missing field `executable`"))?,
-        lamports: lamports.ok_or(ScanError::Syntax("missing field `lamports`"))?,
-        owner: owner.ok_or(ScanError::Syntax("missing field `owner`"))?,
-        rent_epoch,
-        space: space.ok_or(ScanError::Syntax("missing field `space`"))?,
-        data_raw: data_raw.ok_or(ScanError::Syntax("missing field `data`"))?,
-    }))
+    builder.finish().map(Some)
 }
 
 /// Decodes strict base64 `getAccountInfo` (`Contextual<MaybeAccount<Vec<u8>>>`) without
@@ -426,6 +466,7 @@ pub(crate) fn decode_base64_account(
     raw: &str,
 ) -> Result<Contextual<MaybeAccount<Vec<u8>>>, Error> {
     let (context, value_raw) = split_contextual(raw)?;
+
     let value = match decode_borrowed_account(value_raw)? {
         None => MaybeAccount::Missing(address),
         Some(acc) => {
@@ -475,6 +516,7 @@ pub(crate) fn decode_account_with_config(
     raw: &str,
 ) -> Result<Contextual<MaybeAccount<AccountData>>, Error> {
     let (context, value_raw) = split_contextual(raw)?;
+
     let value = match decode_borrowed_account(value_raw)? {
         None => MaybeAccount::Missing(address),
         Some(acc) => {
@@ -540,6 +582,28 @@ pub(crate) fn decode_parsed_account(
     })
 }
 
+fn read_nullable_program(
+    scanner: &mut Scanner<'_, '_>,
+    allow_null: bool,
+) -> Result<String, ScanError> {
+    if allow_null && scanner.try_read_null()? {
+        return Ok(String::new());
+    }
+
+    Ok(scanner.read_str_value()?.into_owned())
+}
+
+fn read_nullable_space(
+    scanner: &mut Scanner<'_, '_>,
+    allow_null: bool,
+) -> Result<Option<u64>, ScanError> {
+    if allow_null && scanner.try_read_null()? {
+        return Ok(None);
+    }
+
+    scanner.read_u64_value().map(Some)
+}
+
 fn decode_parsed_account_scan(
     raw: &str,
     allow_null: bool,
@@ -555,24 +619,12 @@ fn decode_parsed_account_scan(
 
     while let Some(idx) = scanner.next_known_field(&mut first, FIELDS)? {
         match idx {
-            0 => {
-                if allow_null && scanner.try_read_null()? {
-                    program = Some(String::new());
-                } else {
-                    program = Some(scanner.read_str_value()?.into_owned());
-                }
-            }
+            0 => program = Some(read_nullable_program(&mut scanner, allow_null)?),
             1 => {
                 let range = scanner.scan_value()?;
                 parsed_raw = Some(&raw[range]);
             }
-            _ => {
-                if allow_null && scanner.try_read_null()? {
-                    space = Some(None);
-                } else {
-                    space = Some(Some(scanner.read_u64_value()?));
-                }
-            }
+            _ => space = Some(read_nullable_space(&mut scanner, allow_null)?),
         }
     }
 
@@ -605,6 +657,7 @@ pub(crate) fn decode_tagged_account_data(
     raw: &str,
 ) -> Result<(Cow<'_, str>, AccountEncoding), Error> {
     let (text, tag) = decode_pair(raw).map_err(schema_error)?;
+
     let encoding = match tag.as_ref() {
         "binary" => AccountEncoding::Binary,
         "base58" => AccountEncoding::Base58,
@@ -613,6 +666,7 @@ pub(crate) fn decode_tagged_account_data(
         "base64+zstd" => AccountEncoding::Base64Zstd,
         _ => return Err(syntax_schema("unknown account data encoding")),
     };
+
     Ok((text, encoding))
 }
 

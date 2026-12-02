@@ -339,15 +339,75 @@ pub(crate) fn encode_base64(bytes: &[u8]) -> String {
 }
 
 #[cfg(any(target_arch = "wasm32", test))]
+const BASE64_LOWER_OFFSET: u8 = 26;
+#[cfg(any(target_arch = "wasm32", test))]
+const BASE64_DIGIT_OFFSET: u8 = 52;
+
+#[cfg(any(target_arch = "wasm32", test))]
+const BASE64_PLUS_VALUE: u8 = 62;
+#[cfg(any(target_arch = "wasm32", test))]
+const BASE64_SLASH_VALUE: u8 = 63;
+
+#[cfg(any(target_arch = "wasm32", test))]
+const BASE64_TOP_TWO_BITS_SHIFT: u8 = 6;
+
+#[cfg(any(target_arch = "wasm32", test))]
 fn decode_base64_char(byte: u8) -> Option<u8> {
     match byte {
         b'A'..=b'Z' => Some(byte - b'A'),
-        b'a'..=b'z' => Some(byte - b'a' + 26),
-        b'0'..=b'9' => Some(byte - b'0' + 52),
-        b'+' => Some(62),
-        b'/' => Some(63),
+        b'a'..=b'z' => Some(byte - b'a' + BASE64_LOWER_OFFSET),
+        b'0'..=b'9' => Some(byte - b'0' + BASE64_DIGIT_OFFSET),
+        b'+' => Some(BASE64_PLUS_VALUE),
+        b'/' => Some(BASE64_SLASH_VALUE),
         _ => None,
     }
+}
+
+#[cfg(any(target_arch = "wasm32", test))]
+fn decode_base64_full_quad(chunk: &[u8; 4], out: &mut Vec<u8>) -> Option<()> {
+    let first = decode_base64_char(chunk[0])?;
+    let second = decode_base64_char(chunk[1])?;
+    let third = decode_base64_char(chunk[2])?;
+    let fourth = decode_base64_char(chunk[3])?;
+
+    out.push((first << 2) | (second >> 4));
+    out.push((second << 4) | (third >> 2));
+    out.push((third << BASE64_TOP_TWO_BITS_SHIFT) | fourth);
+    Some(())
+}
+
+/// Validates RFC 4648 canonical padding and zeroed trailing bits on the final quad.
+#[cfg(any(target_arch = "wasm32", test))]
+fn decode_base64_final_quad(chunk: &[u8; 4], out: &mut Vec<u8>) -> Option<()> {
+    if chunk[2] == b'=' {
+        let first = decode_base64_char(chunk[0])?;
+        let second = decode_base64_char(chunk[1])?;
+
+        if chunk[3] != b'=' || (second & 0x0f) != 0 {
+            return None;
+        }
+
+        out.push((first << 2) | (second >> 4));
+
+        return Some(());
+    }
+
+    if chunk[3] == b'=' {
+        let first = decode_base64_char(chunk[0])?;
+        let second = decode_base64_char(chunk[1])?;
+        let third = decode_base64_char(chunk[2])?;
+
+        if (third & 0x03) != 0 {
+            return None;
+        }
+
+        out.push((first << 2) | (second >> 4));
+        out.push((second << 4) | (third >> 2));
+
+        return Some(());
+    }
+
+    decode_base64_full_quad(chunk, out)
 }
 
 /// Exact canonical padded RFC 4648 standard base64 decoder (~250 B in WASM).
@@ -363,38 +423,15 @@ fn decode_base64_compact(text: &str) -> Option<Vec<u8>> {
         return None;
     }
 
-    let chunks = input.len() / 4;
-    let mut out = Vec::with_capacity(chunks * 3);
+    let (chunks, _) = input.as_chunks::<4>();
+    let (last, leading) = chunks.split_last()?;
+    let mut out = Vec::with_capacity(chunks.len() * 3);
 
-    for (index, chunk) in input.as_chunks::<4>().0.iter().enumerate() {
-        let is_last = index + 1 == chunks;
-        let a = decode_base64_char(chunk[0])?;
-        let b = decode_base64_char(chunk[1])?;
-
-        if is_last && chunk[2] == b'=' {
-            if chunk[3] != b'=' || (b & 0x0f) != 0 {
-                return None;
-            }
-
-            out.push((a << 2) | (b >> 4));
-        } else if is_last && chunk[3] == b'=' {
-            let c = decode_base64_char(chunk[2])?;
-
-            if (c & 0x03) != 0 {
-                return None;
-            }
-
-            out.push((a << 2) | (b >> 4));
-            out.push((b << 4) | (c >> 2));
-        } else {
-            let c = decode_base64_char(chunk[2])?;
-            let d = decode_base64_char(chunk[3])?;
-            out.push((a << 2) | (b >> 4));
-            out.push((b << 4) | (c >> 2));
-            out.push((c << 6) | d);
-        }
+    for chunk in leading {
+        decode_base64_full_quad(chunk, &mut out)?;
     }
 
+    decode_base64_final_quad(last, &mut out)?;
     Some(out)
 }
 
@@ -405,27 +442,31 @@ fn encode_base64_compact(bytes: &[u8]) -> String {
     let mut out = Vec::with_capacity(bytes.len().div_ceil(3) * 4);
 
     for chunk in bytes.chunks(3) {
-        let b0 = chunk[0];
-        out.push(TABLE[usize::from(b0 >> 2)]);
+        let first = chunk[0];
+        out.push(TABLE[usize::from(first >> 2)]);
 
         match chunk.len() {
             1 => {
-                out.push(TABLE[usize::from((b0 & 0x03) << 4)]);
+                out.push(TABLE[usize::from((first & 0x03) << 4)]);
                 out.push(b'=');
                 out.push(b'=');
             }
             2 => {
-                let b1 = chunk[1];
-                out.push(TABLE[usize::from(((b0 & 0x03) << 4) | (b1 >> 4))]);
-                out.push(TABLE[usize::from((b1 & 0x0f) << 2)]);
+                let second = chunk[1];
+                out.push(TABLE[usize::from(((first & 0x03) << 4) | (second >> 4))]);
+                out.push(TABLE[usize::from((second & 0x0f) << 2)]);
                 out.push(b'=');
             }
             _ => {
-                let b1 = chunk[1];
-                let b2 = chunk[2];
-                out.push(TABLE[usize::from(((b0 & 0x03) << 4) | (b1 >> 4))]);
-                out.push(TABLE[usize::from(((b1 & 0x0f) << 2) | (b2 >> 6))]);
-                out.push(TABLE[usize::from(b2 & 0x3f)]);
+                let second = chunk[1];
+                let third = chunk[2];
+                out.push(TABLE[usize::from(((first & 0x03) << 4) | (second >> 4))]);
+                out.push(
+                    TABLE[usize::from(
+                        ((second & 0x0f) << 2) | (third >> BASE64_TOP_TWO_BITS_SHIFT),
+                    )],
+                );
+                out.push(TABLE[usize::from(third & 0x3f)]);
             }
         }
     }

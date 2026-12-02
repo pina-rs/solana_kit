@@ -92,6 +92,10 @@ fn endpoint_url(endpoint: &str) -> Result<String, WsError> {
 
     Ok(url.href())
 }
+const WS_SCHEME: &str = "ws://";
+const WSS_SCHEME: &str = "wss://";
+
+/// Validates raw endpoint syntax before URL parsing, rejecting control chars and userinfo.
 fn spelling(endpoint: &str) -> Result<(), WsError> {
     let forbidden_byte = endpoint
         .bytes()
@@ -101,22 +105,7 @@ fn spelling(endpoint: &str) -> Result<(), WsError> {
         return Err(WsError::Config);
     }
 
-    let rest = if let Some(rest) = endpoint
-        .get(..5)
-        .filter(|prefix| prefix.eq_ignore_ascii_case("ws://"))
-        .map(|_| &endpoint[5..])
-    {
-        rest
-    } else if let Some(rest) = endpoint
-        .get(..6)
-        .filter(|prefix| prefix.eq_ignore_ascii_case("wss://"))
-        .map(|_| &endpoint[6..])
-    {
-        rest
-    } else {
-        return Err(WsError::Config);
-    };
-
+    let rest = strip_ws_scheme(endpoint).ok_or(WsError::Config)?;
     let authority_end = rest
         .bytes()
         .position(|byte| matches!(byte, b'/' | b'?'))
@@ -128,4 +117,17 @@ fn spelling(endpoint: &str) -> Result<(), WsError> {
     }
 
     Ok(())
+}
+
+fn strip_ws_scheme(endpoint: &str) -> Option<&str> {
+    for scheme in [WS_SCHEME, WSS_SCHEME] {
+        if endpoint
+            .get(..scheme.len())
+            .is_some_and(|prefix| prefix.eq_ignore_ascii_case(scheme))
+        {
+            return Some(&endpoint[scheme.len()..]);
+        }
+    }
+
+    None
 }

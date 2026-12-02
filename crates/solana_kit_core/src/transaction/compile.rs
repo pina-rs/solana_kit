@@ -16,6 +16,7 @@ mod collation;
 use collation::address_key;
 
 pub(super) const MAX_ACCOUNTS: usize = 256;
+const INITIAL_ACCOUNT_CAPACITY: usize = 16;
 
 #[derive(Clone, Copy)]
 struct Entry {
@@ -74,27 +75,7 @@ pub(super) fn compile<A: Copy + Into<InstructionAccount>>(
     tables: &[LookupTable],
     config: Option<V1Config>,
 ) -> Result<Message, Error> {
-    match lifetime {
-        Lifetime::Unresolved(_) => return Err(Error::UnresolvedLifetime),
-        Lifetime::DurableNonce(nonce) => {
-            if instructions
-                .first()
-                .and_then(super::NonceAdvance::recognize_accounts)
-                != Some(nonce.advance())
-            {
-                return Err(Error::InvalidNonceAdvance);
-            }
-        }
-        Lifetime::Blockhash { .. } => {}
-    }
-
-    if instructions.len() > PACKET_SIZE || tables.len() > MAX_ACCOUNTS {
-        return Err(Error::PacketTooLarge);
-    }
-
-    if version == Version::V1 && instructions.len() > super::v1::MAX_INSTRUCTIONS {
-        return Err(Error::InvalidV1Limits);
-    }
+    validate_inputs(version, lifetime, instructions, tables)?;
 
     let accounts = collect_accounts(payer, instructions, version)?;
     let sorted_tables = sort_tables(version, tables)?;
@@ -108,35 +89,10 @@ pub(super) fn compile<A: Copy + Into<InstructionAccount>>(
         &mut static_entries,
         &mut loaded,
     )?;
-
-    compact_sort(&mut static_entries, |left, right| {
-        (left.address != payer)
-            .cmp(&(right.address != payer))
-            .then_with(|| (!left.role.is_signer()).cmp(&(!right.role.is_signer())))
-            .then_with(|| (!left.role.is_writable()).cmp(&(!right.role.is_writable())))
-            .then_with(|| left.key.cmp(&right.key))
-    });
-    compact_sort(&mut loaded, |left, right| {
-        (!left.role.is_writable())
-            .cmp(&(!right.role.is_writable()))
-            .then_with(|| left.table_pos.cmp(&right.table_pos))
-            .then_with(|| left.key.cmp(&right.key))
-    });
+    sort_entries(payer, &mut static_entries, &mut loaded);
 
     let header = header(&static_entries)?;
-    let mut static_accounts = Vec::with_capacity(static_entries.len());
-
-    for entry in &static_entries {
-        static_accounts.push(entry.address);
-    }
-
-    let mut ordered = Vec::with_capacity(static_accounts.len() + loaded.len());
-    ordered.extend_from_slice(&static_accounts);
-
-    for entry in &loaded {
-        ordered.push(entry.address);
-    }
-
+    let (static_accounts, ordered) = collect_ordered_accounts(&static_entries, &loaded);
     let instructions = compile_instructions(instructions, &ordered)?;
     let lookups = compile_lookups(&loaded, &sorted_tables);
     let mut message = Message {
@@ -155,6 +111,82 @@ pub(super) fn compile<A: Copy + Into<InstructionAccount>>(
     Ok(message)
 }
 
+fn validate_inputs<A: Copy + Into<InstructionAccount>>(
+    version: Version,
+    lifetime: Lifetime,
+    instructions: &[InstructionWithAccounts<A>],
+    tables: &[LookupTable],
+) -> Result<(), Error> {
+    validate_lifetime(lifetime, instructions)?;
+
+    if instructions.len() > PACKET_SIZE || tables.len() > MAX_ACCOUNTS {
+        return Err(Error::PacketTooLarge);
+    }
+
+    if version == Version::V1 && instructions.len() > super::v1::MAX_INSTRUCTIONS {
+        return Err(Error::InvalidV1Limits);
+    }
+
+    Ok(())
+}
+
+fn validate_lifetime<A: Copy + Into<InstructionAccount>>(
+    lifetime: Lifetime,
+    instructions: &[InstructionWithAccounts<A>],
+) -> Result<(), Error> {
+    match lifetime {
+        Lifetime::Unresolved(_) => Err(Error::UnresolvedLifetime),
+        Lifetime::DurableNonce(nonce) => {
+            if instructions
+                .first()
+                .and_then(super::NonceAdvance::recognize_accounts)
+                != Some(nonce.advance())
+            {
+                return Err(Error::InvalidNonceAdvance);
+            }
+
+            Ok(())
+        }
+        Lifetime::Blockhash { .. } => Ok(()),
+    }
+}
+
+fn sort_entries(payer: Address, static_entries: &mut [StaticEntry], loaded: &mut [LoadedEntry]) {
+    compact_sort(static_entries, |left, right| {
+        (left.address != payer)
+            .cmp(&(right.address != payer))
+            .then_with(|| (!left.role.is_signer()).cmp(&(!right.role.is_signer())))
+            .then_with(|| (!left.role.is_writable()).cmp(&(!right.role.is_writable())))
+            .then_with(|| left.key.cmp(&right.key))
+    });
+    compact_sort(loaded, |left, right| {
+        (!left.role.is_writable())
+            .cmp(&(!right.role.is_writable()))
+            .then_with(|| left.table_pos.cmp(&right.table_pos))
+            .then_with(|| left.key.cmp(&right.key))
+    });
+}
+
+fn collect_ordered_accounts(
+    static_entries: &[StaticEntry],
+    loaded: &[LoadedEntry],
+) -> (Vec<Address>, Vec<Address>) {
+    let mut static_accounts = Vec::with_capacity(static_entries.len());
+
+    for entry in static_entries {
+        static_accounts.push(entry.address);
+    }
+
+    let mut ordered = Vec::with_capacity(static_accounts.len() + loaded.len());
+    ordered.extend_from_slice(&static_accounts);
+
+    for entry in loaded {
+        ordered.push(entry.address);
+    }
+
+    (static_accounts, ordered)
+}
+
 fn sort_tables(version: Version, tables: &[LookupTable]) -> Result<Vec<&LookupTable>, Error> {
     if tables.is_empty() {
         return Ok(Vec::new());
@@ -164,16 +196,17 @@ fn sort_tables(version: Version, tables: &[LookupTable]) -> Result<Vec<&LookupTa
         return Err(Error::InvalidLookup);
     }
 
-    let mut keyed: Vec<(&LookupTable, CollationKey)> = Vec::with_capacity(tables.len());
-
-    for table in tables {
-        if table.addresses.len() > MAX_ACCOUNTS {
-            return Err(Error::InvalidLookup);
-        }
-
-        keyed.push((table, address_key(table.address)));
+    if tables
+        .iter()
+        .any(|table| table.addresses.len() > MAX_ACCOUNTS)
+    {
+        return Err(Error::InvalidLookup);
     }
 
+    let mut keyed: Vec<(&LookupTable, CollationKey)> = tables
+        .iter()
+        .map(|table| (table, address_key(table.address)))
+        .collect();
     compact_sort(&mut keyed, |left, right| left.1.cmp(&right.1));
 
     if keyed
@@ -194,11 +227,7 @@ fn partition(
     loaded: &mut Vec<LoadedEntry>,
 ) -> Result<(), Error> {
     for (address, entry) in accounts {
-        let selected = match entry.origin {
-            Some(origin) => Some(validate_origin(address, entry, version, origin, tables)?),
-            None if !tables.is_empty() => lookup(address, entry, tables),
-            None => None,
-        };
+        let selected = select_lookup(address, entry, version, tables)?;
         let key = address_key(address);
 
         if let Some((table_pos, index)) = selected {
@@ -219,6 +248,23 @@ fn partition(
     }
 
     Ok(())
+}
+
+fn select_lookup(
+    address: Address,
+    entry: Entry,
+    version: Version,
+    tables: &[&LookupTable],
+) -> Result<Option<(usize, u8)>, Error> {
+    if let Some(origin) = entry.origin {
+        return validate_origin(address, entry, version, origin, tables).map(Some);
+    }
+
+    if tables.is_empty() {
+        return Ok(None);
+    }
+
+    Ok(lookup(address, entry, tables))
 }
 
 fn validate_origin(
@@ -252,7 +298,7 @@ fn collect_accounts<A: Copy + Into<InstructionAccount>>(
     instructions: &[InstructionWithAccounts<A>],
     version: Version,
 ) -> Result<Vec<(Address, Entry)>, Error> {
-    let mut accounts = Vec::with_capacity(16);
+    let mut accounts = Vec::with_capacity(INITIAL_ACCOUNT_CAPACITY);
     insert(
         &mut accounts,
         payer,
@@ -279,17 +325,22 @@ fn collect_accounts<A: Copy + Into<InstructionAccount>>(
         for account in &instruction.accounts {
             let account = (*account).into();
             let meta = account.account_meta();
-            let origin = match account {
-                InstructionAccount::Account(_) => None,
-                InstructionAccount::Lookup(lookup) => {
-                    Some((lookup.lookup_table_address, lookup.address_index))
-                }
-            };
+            let origin = account_origin(account);
             insert(&mut accounts, meta.address, meta.role, false, origin)?;
         }
     }
 
     Ok(accounts)
+}
+
+#[inline]
+fn account_origin(account: InstructionAccount) -> Option<(Address, u8)> {
+    match account {
+        InstructionAccount::Account(_) => None,
+        InstructionAccount::Lookup(lookup) => {
+            Some((lookup.lookup_table_address, lookup.address_index))
+        }
+    }
 }
 
 fn insert(
@@ -300,19 +351,7 @@ fn insert(
     origin: Option<(Address, u8)>,
 ) -> Result<(), Error> {
     if let Some((_, entry)) = accounts.iter_mut().find(|(addr, _)| *addr == address) {
-        if origin.is_some() && entry.origin.is_some() && origin != entry.origin {
-            return Err(Error::InvalidLookup);
-        }
-
-        entry.origin = entry.origin.or(origin);
-        entry.role = entry.role.merge(role);
-        entry.invoked |= invoked;
-
-        if entry.invoked && entry.role.is_writable() {
-            return Err(Error::WritableProgram);
-        }
-
-        return Ok(());
+        return merge_entry(entry, role, invoked, origin);
     }
 
     if accounts.len() >= MAX_ACCOUNTS {
@@ -331,6 +370,27 @@ fn insert(
             origin,
         },
     ));
+
+    Ok(())
+}
+
+fn merge_entry(
+    entry: &mut Entry,
+    role: AccountRole,
+    invoked: bool,
+    origin: Option<(Address, u8)>,
+) -> Result<(), Error> {
+    if origin.is_some() && entry.origin.is_some() && origin != entry.origin {
+        return Err(Error::InvalidLookup);
+    }
+
+    entry.origin = entry.origin.or(origin);
+    entry.role = entry.role.merge(role);
+    entry.invoked |= invoked;
+
+    if entry.invoked && entry.role.is_writable() {
+        return Err(Error::WritableProgram);
+    }
 
     Ok(())
 }
@@ -355,14 +415,14 @@ fn header(entries: &[StaticEntry]) -> Result<Header, Error> {
     let mut readonly_unsigned = 0usize;
 
     for entry in entries {
-        if entry.role.is_signer() {
-            required_signatures += 1;
-
-            if !entry.role.is_writable() {
+        match (entry.role.is_signer(), entry.role.is_writable()) {
+            (true, true) => required_signatures += 1,
+            (true, false) => {
+                required_signatures += 1;
                 readonly_signers += 1;
             }
-        } else if !entry.role.is_writable() {
-            readonly_unsigned += 1;
+            (false, false) => readonly_unsigned += 1,
+            (false, true) => {}
         }
     }
 
@@ -413,29 +473,37 @@ fn compile_lookups(loaded: &[LoadedEntry], tables: &[&LookupTable]) -> Vec<Looku
     let mut lookups = Vec::with_capacity(tables.len());
 
     for (table_pos, table) in tables.iter().enumerate() {
-        let mut writable = Vec::new();
-        let mut readonly = Vec::new();
-
-        for entry in loaded {
-            if entry.table_pos != table_pos {
-                continue;
-            }
-
-            if entry.role.is_writable() {
-                writable.push(entry.index);
-            } else {
-                readonly.push(entry.index);
-            }
-        }
-
-        if !writable.is_empty() || !readonly.is_empty() {
-            lookups.push(Lookup {
-                address: table.address,
-                writable,
-                readonly,
-            });
+        if let Some(lookup) = compile_table_lookup(loaded, table_pos, table.address) {
+            lookups.push(lookup);
         }
     }
 
     lookups
+}
+
+fn compile_table_lookup(
+    loaded: &[LoadedEntry],
+    table_pos: usize,
+    address: Address,
+) -> Option<Lookup> {
+    let mut writable = Vec::new();
+    let mut readonly = Vec::new();
+
+    for entry in loaded.iter().filter(|entry| entry.table_pos == table_pos) {
+        if entry.role.is_writable() {
+            writable.push(entry.index);
+        } else {
+            readonly.push(entry.index);
+        }
+    }
+
+    if writable.is_empty() && readonly.is_empty() {
+        return None;
+    }
+
+    Some(Lookup {
+        address,
+        writable,
+        readonly,
+    })
 }

@@ -5,6 +5,8 @@ use solana_kit_client::subscriptions::{Account, Budget, Drain, Session};
 use solana_kit_core::Address;
 use wasm_bindgen::prelude::*;
 
+const SUBSCRIPTION_DEADLINE_MS: u64 = 5_000;
+
 #[wasm_bindgen]
 pub async fn probe_browser_ws(endpoint: String, addr_str: String) -> Result<u64, JsValue> {
     let address: Address = addr_str
@@ -18,16 +20,19 @@ pub async fn probe_browser_ws(endpoint: String, addr_str: String) -> Result<u64,
         1,
         Budget::default(),
     );
+
     let sub = session
-        .subscribe(Account(address, None), 5_000)
+        .subscribe(Account(address, None), SUBSCRIPTION_DEADLINE_MS)
         .map_err(|_| JsValue::from_str("sub"))?;
-    let slot = std::future::poll_fn(|cx| session.poll_next(&sub, cx, 0, 5_000))
+    let slot = std::future::poll_fn(|cx| session.poll_next(&sub, cx, 0, SUBSCRIPTION_DEADLINE_MS))
         .await
         .map_err(|_| JsValue::from_str("next"))?;
+
     let value = match slot {
         Drain::Notification(note) => note.context.slot,
         _ => 0,
     };
+
     let _ = std::future::poll_fn(|cx| session.poll_shutdown(cx)).await;
     Ok(value)
 }

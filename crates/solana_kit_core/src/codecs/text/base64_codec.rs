@@ -6,13 +6,21 @@ use base64::{Engine, engine::general_purpose::STANDARD};
 const SYMBOL_BITS: usize = 6;
 const BYTE_BITS: usize = 8;
 const LOW_NIBBLE: u8 = 15;
-const ALPHABET: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+const SHIFT_FIRST_SEXTET: u32 = 18;
+const SHIFT_SECOND_SEXTET: u32 = 12;
+const SHIFT_THIRD_SEXTET: u32 = 6;
 
-const DECODE_TABLE: [u8; 128] = {
-    let mut table = [0xff; 128];
+const ALPHABET_LEN: usize = 64;
+const ASCII_TABLE_LEN: usize = 128;
+const INVALID_SYMBOL: u8 = 0xff;
+const ALPHABET: &[u8; ALPHABET_LEN] =
+    b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+
+const DECODE_TABLE: [u8; ASCII_TABLE_LEN] = {
+    let mut table = [INVALID_SYMBOL; ASCII_TABLE_LEN];
     let mut index = 0;
 
-    while index < 64 {
+    while index < ALPHABET_LEN {
         table[ALPHABET[index] as usize] = index as u8;
         index += 1;
     }
@@ -56,15 +64,26 @@ fn dimensions(value: &str) -> Result<(usize, usize), Error> {
 /// Maps the standard alphabet only; URL-safe and whitespace input reject.
 #[inline]
 fn digit(byte: u8) -> Result<u8, Error> {
-    if byte < 128 {
-        let value = DECODE_TABLE[usize::from(byte)];
+    let value = *DECODE_TABLE
+        .get(usize::from(byte))
+        .ok_or(Error::InvalidValue)?;
 
-        if value != 0xff {
-            return Ok(value);
-        }
+    if value == INVALID_SYMBOL {
+        return Err(Error::InvalidValue);
     }
 
-    Err(Error::InvalidValue)
+    Ok(value)
+}
+
+#[inline(always)]
+fn pack_quad(sextets: [u8; 4]) -> [u8; 3] {
+    let packed = (u32::from(sextets[0]) << SHIFT_FIRST_SEXTET)
+        | (u32::from(sextets[1]) << SHIFT_SECOND_SEXTET)
+        | (u32::from(sextets[2]) << SHIFT_THIRD_SEXTET)
+        | u32::from(sextets[3]);
+    let [_, high, mid, low] = packed.to_be_bytes();
+
+    [high, mid, low]
 }
 
 impl Encoder<str> for Base64 {
@@ -80,6 +99,7 @@ impl Encoder<str> for Base64 {
             .strip_suffix(b"==")
             .or_else(|| raw.strip_suffix(b"="))
             .unwrap_or(raw);
+
         if !trimmed.contains(&b'=') && trimmed.len() % 4 != 1 {
             return write_direct(trimmed, writer);
         }
@@ -96,15 +116,13 @@ fn write_direct(bytes: &[u8], writer: &mut Writer<'_>) -> Result<(), Error> {
     for chunk in chunks {
         for index in 0..16 {
             let base = index * 4;
-            let a = digit(chunk[base])?;
-            let b = digit(chunk[base + 1])?;
-            let c = digit(chunk[base + 2])?;
-            let d = digit(chunk[base + 3])?;
-            let packed =
-                (u32::from(a) << 18) | (u32::from(b) << 12) | (u32::from(c) << 6) | u32::from(d);
-            out[index * 3] = (packed >> 16) as u8;
-            out[index * 3 + 1] = (packed >> 8) as u8;
-            out[index * 3 + 2] = packed as u8;
+            let decoded = pack_quad([
+                digit(chunk[base])?,
+                digit(chunk[base + 1])?,
+                digit(chunk[base + 2])?,
+                digit(chunk[base + 3])?,
+            ]);
+            out[index * 3..index * 3 + 3].copy_from_slice(&decoded);
         }
 
         writer.put(&out)?;
@@ -113,79 +131,91 @@ fn write_direct(bytes: &[u8], writer: &mut Writer<'_>) -> Result<(), Error> {
     let (rem_chunks, tail) = rem.as_chunks::<4>();
 
     for quad in rem_chunks {
-        let packed = (u32::from(digit(quad[0])?) << 18)
-            | (u32::from(digit(quad[1])?) << 12)
-            | (u32::from(digit(quad[2])?) << 6)
-            | u32::from(digit(quad[3])?);
-        writer.put(&[(packed >> 16) as u8, (packed >> 8) as u8, packed as u8])?;
+        let decoded = pack_quad([
+            digit(quad[0])?,
+            digit(quad[1])?,
+            digit(quad[2])?,
+            digit(quad[3])?,
+        ]);
+        writer.put(&decoded)?;
     }
 
     write_tail(tail, writer)
 }
 
+// Nonzero trailing pad bits must reject here because missing `=` padding is
+// accepted on input, so canonical validation cannot depend on pad markers.
 fn write_tail(tail: &[u8], writer: &mut Writer<'_>) -> Result<(), Error> {
     match tail.len() {
         0 => Ok(()),
-        2 => {
-            let a = digit(tail[0])?;
-            let b = digit(tail[1])?;
-
-            if b & LOW_NIBBLE != 0 {
-                return Err(Error::InvalidValue);
-            }
-
-            writer.put(&[(a << 2) | (b >> 4)])
-        }
-        3 => {
-            let a = digit(tail[0])?;
-            let b = digit(tail[1])?;
-            let c = digit(tail[2])?;
-
-            if c & 3 != 0 {
-                return Err(Error::InvalidValue);
-            }
-
-            writer.put(&[(a << 2) | (b >> 4), (b << 4) | (c >> 2)])
-        }
+        2 => write_two_symbol_tail(tail[0], tail[1], writer),
+        3 => write_three_symbol_tail(tail[0], tail[1], tail[2], writer),
         _ => Err(Error::InvalidValue),
     }
 }
 
+#[inline]
+fn write_two_symbol_tail(first: u8, second: u8, writer: &mut Writer<'_>) -> Result<(), Error> {
+    let first = digit(first)?;
+    let second = digit(second)?;
+
+    if second & LOW_NIBBLE != 0 {
+        return Err(Error::InvalidValue);
+    }
+
+    writer.put(&[(first << 2) | (second >> 4)])
+}
+
+#[inline]
+fn write_three_symbol_tail(
+    first: u8,
+    second: u8,
+    third: u8,
+    writer: &mut Writer<'_>,
+) -> Result<(), Error> {
+    let first = digit(first)?;
+    let second = digit(second)?;
+    let third = digit(third)?;
+
+    if third & 3 != 0 {
+        return Err(Error::InvalidValue);
+    }
+
+    writer.put(&[(first << 2) | (second >> 4), (second << 4) | (third >> 2)])
+}
+
+// Slow path for inputs containing internal `=` symbols or a lone trailing
+// symbol, avoiding an intermediate allocation by filtering symbols in place.
 fn write_filtered(raw: &[u8], effective: usize, writer: &mut Writer<'_>) -> Result<(), Error> {
     let mut group = [0u8; 4];
     let mut filled = 0usize;
-    let mut seen = 0usize;
 
-    for &byte in raw {
-        if byte == b'=' {
-            continue;
-        }
-
-        if seen == effective {
-            break;
-        }
-
+    for byte in raw
+        .iter()
+        .copied()
+        .filter(|&byte| byte != b'=')
+        .take(effective)
+    {
         group[filled] = digit(byte)?;
         filled += 1;
-        seen += 1;
 
         if filled == 4 {
-            let packed = (u32::from(group[0]) << 18)
-                | (u32::from(group[1]) << 12)
-                | (u32::from(group[2]) << 6)
-                | u32::from(group[3]);
-            writer.put(&[(packed >> 16) as u8, (packed >> 8) as u8, packed as u8])?;
+            writer.put(&pack_quad(group))?;
             filled = 0;
         }
     }
 
-    match filled {
-        0 => Ok(()),
-        2 => writer.put(&[(group[0] << 2) | (group[1] >> 4)]),
-        3 => writer.put(&[
-            (group[0] << 2) | (group[1] >> 4),
-            (group[1] << 4) | (group[2] >> 2),
-        ]),
+    write_filtered_tail(&group[..filled], writer)
+}
+
+#[inline]
+fn write_filtered_tail(group: &[u8], writer: &mut Writer<'_>) -> Result<(), Error> {
+    match group {
+        [] => Ok(()),
+        [first, second] => writer.put(&[(first << 2) | (second >> 4)]),
+        [first, second, third] => {
+            writer.put(&[(first << 2) | (second >> 4), (second << 4) | (third >> 2)])
+        }
         _ => Err(Error::InvalidValue),
     }
 }

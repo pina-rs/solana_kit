@@ -46,24 +46,27 @@ struct RequestBuffer {
     depth_exceeded: bool,
 }
 
+const PREFIX_START: &[u8] = b"{\"jsonrpc\":\"2.0\",\"id\":";
+const PREFIX_METHOD: &[u8] = b",\"method\":\"";
+const PREFIX_PARAMS: &[u8] = b"\",\"params\":";
+const INITIAL_PARAMS_HEADROOM: usize = 128;
+
 impl RequestBuffer {
     #[inline(never)]
     fn new(id: u64, method_name: &'static str, limits: Limits) -> Self {
         let mut id_buf = [0u8; 20];
         let id_bytes = format_u64(id, &mut id_buf);
-        let prefix_len = 22 + id_bytes.len() + 11 + method_name.len() + 11;
+        let prefix_len = PREFIX_START.len()
+            + id_bytes.len()
+            + PREFIX_METHOD.len()
+            + method_name.len()
+            + PREFIX_PARAMS.len();
         let prefix_exceeded = prefix_len.saturating_add(1) > limits.bytes;
 
         let bytes = if prefix_exceeded {
             Vec::new()
         } else {
-            let mut buf = Vec::with_capacity(limits.bytes.min(prefix_len + 128));
-            buf.extend_from_slice(b"{\"jsonrpc\":\"2.0\",\"id\":");
-            buf.extend_from_slice(id_bytes);
-            buf.extend_from_slice(b",\"method\":\"");
-            buf.extend_from_slice(method_name.as_bytes());
-            buf.extend_from_slice(b"\",\"params\":");
-            buf
+            Self::build_prefix(id_bytes, method_name, prefix_len, limits.bytes)
         };
 
         Self {
@@ -79,6 +82,26 @@ impl RequestBuffer {
         }
     }
 
+    fn build_prefix(
+        id_bytes: &[u8],
+        method_name: &'static str,
+        prefix_len: usize,
+        byte_limit: usize,
+    ) -> Vec<u8> {
+        let capacity = byte_limit.min(prefix_len + INITIAL_PARAMS_HEADROOM);
+        let mut buf = Vec::with_capacity(capacity);
+
+        buf.extend_from_slice(PREFIX_START);
+        buf.extend_from_slice(id_bytes);
+        buf.extend_from_slice(PREFIX_METHOD);
+        buf.extend_from_slice(method_name.as_bytes());
+        buf.extend_from_slice(PREFIX_PARAMS);
+
+        buf
+    }
+
+    /// Preserves error precedence: byte-limit abort overrides the synthetic I/O error
+    /// from `write`, followed by serializer errors, envelope validation, and depth checks.
     #[inline(never)]
     fn finish(mut self, result: serde_json::Result<()>) -> Result<Vec<u8>, Error> {
         if self.exceeded {
@@ -101,6 +124,30 @@ impl RequestBuffer {
 
         self.bytes.push(b'}');
         Ok(self.bytes)
+    }
+
+    fn scan_bytes(&mut self, bytes: &[u8]) {
+        for &byte in bytes {
+            self.scan_byte(byte);
+        }
+    }
+
+    fn scan_byte(&mut self, byte: u8) {
+        match (self.state, byte) {
+            (ScanState::Outside, b'{' | b'[') => {
+                self.depth += 1;
+                self.depth_exceeded |= self.depth > self.max_depth;
+            }
+            (ScanState::Outside, b'}' | b']') => {
+                self.depth = self.depth.saturating_sub(1);
+            }
+            (ScanState::Outside, b'"') | (ScanState::Escape, _) => {
+                self.state = ScanState::String;
+            }
+            (ScanState::String, b'\\') => self.state = ScanState::Escape,
+            (ScanState::String, b'"') => self.state = ScanState::Outside,
+            _ => {}
+        }
     }
 }
 
@@ -126,27 +173,7 @@ impl Write for RequestBuffer {
             return Err(io::Error::other("request byte budget exceeded"));
         }
 
-        for &byte in bytes {
-            match (self.state, byte) {
-                (ScanState::Outside, b'{' | b'[') => {
-                    self.depth += 1;
-
-                    if self.depth > self.max_depth {
-                        self.depth_exceeded = true;
-                    }
-                }
-                (ScanState::Outside, b'}' | b']') => {
-                    self.depth = self.depth.saturating_sub(1);
-                }
-                (ScanState::Outside, b'"') | (ScanState::Escape, _) => {
-                    self.state = ScanState::String;
-                }
-                (ScanState::String, b'\\') => self.state = ScanState::Escape,
-                (ScanState::String, b'"') => self.state = ScanState::Outside,
-                _ => {}
-            }
-        }
-
+        self.scan_bytes(bytes);
         self.bytes.extend_from_slice(bytes);
         Ok(bytes.len())
     }

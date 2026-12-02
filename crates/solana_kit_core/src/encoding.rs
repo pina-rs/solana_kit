@@ -2,16 +2,23 @@
 
 use core::fmt;
 
-const ALPHABET: &[u8; 58] = b"123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
+const WORD_BITS: u32 = 32;
+const BITS_PER_BYTE: usize = 8;
+const CHUNK_DIGITS: usize = 5;
+
+const ALPHABET_LEN: usize = 58;
+const ASCII_TABLE_LEN: usize = 128;
+const INVALID_DIGIT: u8 = 0xff;
+const ALPHABET: &[u8; ALPHABET_LEN] = b"123456789ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz";
 const BASE_58: u32 = 58;
 const BASE_58_5: u64 = 58 * 58 * 58 * 58 * 58;
 const POW58: [u64; 6] = [1, 58, 3_364, 195_112, 11_316_496, BASE_58_5];
 
-const DECODE_TABLE: [u8; 128] = {
-    let mut table = [0xff; 128];
+const DECODE_TABLE: [u8; ASCII_TABLE_LEN] = {
+    let mut table = [INVALID_DIGIT; ASCII_TABLE_LEN];
     let mut index = 0;
 
-    while index < 58 {
+    while index < ALPHABET_LEN {
         table[ALPHABET[index] as usize] = index as u8;
         index += 1;
     }
@@ -105,7 +112,7 @@ fn bytes_to_base58_limbs(words_bytes: &[u8], limbs: &mut [u32; 18]) -> usize {
         let mut carry = u64::from(u32::from_be_bytes(chunk));
 
         for slot in &mut limbs[..len] {
-            carry += u64::from(*slot) << 32;
+            carry += u64::from(*slot) << WORD_BITS;
             *slot = (carry % BASE_58_5) as u32;
             carry /= BASE_58_5;
         }
@@ -121,37 +128,42 @@ fn bytes_to_base58_limbs(words_bytes: &[u8], limbs: &mut [u32; 18]) -> usize {
 }
 
 fn write_base58_limbs(limbs: &[u32], out: &mut [u8]) -> usize {
-    let mut pos = 0usize;
+    let Some((&top, rest)) = limbs.split_last() else {
+        return 0;
+    };
 
-    if let Some((&top, rest)) = limbs.split_last() {
-        let mut digits = [0u8; 5];
-        let mut count = 0usize;
-        let mut value = top;
+    let mut pos = write_top_limb(top, out);
 
-        while value > 0 {
-            digits[count] = ALPHABET[(value % BASE_58) as usize];
+    for &limb in rest.iter().rev() {
+        let mut value = limb;
+
+        for offset in (0..CHUNK_DIGITS).rev() {
+            out[pos + offset] = ALPHABET[(value % BASE_58) as usize];
             value /= BASE_58;
-            count += 1;
         }
 
-        for index in (0..count).rev() {
-            out[pos] = digits[index];
-            pos += 1;
-        }
-
-        for &limb in rest.iter().rev() {
-            let mut value = limb;
-
-            for offset in (0..5).rev() {
-                out[pos + offset] = ALPHABET[(value % BASE_58) as usize];
-                value /= BASE_58;
-            }
-
-            pos += 5;
-        }
+        pos += CHUNK_DIGITS;
     }
 
     pos
+}
+
+#[inline]
+fn write_top_limb(mut value: u32, out: &mut [u8]) -> usize {
+    let mut digits = [0u8; CHUNK_DIGITS];
+    let mut count = 0usize;
+
+    while value > 0 {
+        digits[count] = ALPHABET[(value % BASE_58) as usize];
+        value /= BASE_58;
+        count += 1;
+    }
+
+    for (pos, index) in (0..count).rev().enumerate() {
+        out[pos] = digits[index];
+    }
+
+    count
 }
 
 /// Decodes fixed-byte base58 text on the stack without allocating.
@@ -175,8 +187,9 @@ pub(crate) fn decode<const N: usize>(
     let nonzero_bytes = if len == 0 {
         0
     } else {
-        (len - 1) * 4 + (4 - (words[len - 1].leading_zeros() as usize / 8))
+        (len - 1) * 4 + (4 - (words[len - 1].leading_zeros() as usize / BITS_PER_BYTE))
     };
+
     let actual = leading_zeros + nonzero_bytes;
 
     if actual != N {
@@ -199,26 +212,14 @@ fn decode_chunks(
 ) -> Result<usize, ParseError> {
     let mut len = 0usize;
 
-    for chunk in bytes.chunks(5) {
-        let mut val = 0u64;
-
-        for &byte in chunk {
-            let digit = usize::from(byte);
-
-            if digit >= 128 || DECODE_TABLE[digit] == 0xff {
-                return Err(ParseError::InvalidBase58 { kind });
-            }
-
-            val = val * u64::from(BASE_58) + u64::from(DECODE_TABLE[digit]);
-        }
-
+    for chunk in bytes.chunks(CHUNK_DIGITS) {
         let mult = POW58[chunk.len()];
-        let mut carry = val;
+        let mut carry = decode_base58_chunk(chunk, kind)?;
 
         for slot in &mut words[..len] {
             carry += u64::from(*slot) * mult;
             *slot = carry as u32;
-            carry >>= 32;
+            carry >>= WORD_BITS;
         }
 
         if carry > 0 {
@@ -230,13 +231,29 @@ fn decode_chunks(
     Ok(len)
 }
 
+#[inline]
+fn decode_base58_chunk(chunk: &[u8], kind: ValueKind) -> Result<u64, ParseError> {
+    let mut value = 0u64;
+
+    for &byte in chunk {
+        let digit = DECODE_TABLE
+            .get(usize::from(byte))
+            .copied()
+            .filter(|&entry| entry != INVALID_DIGIT)
+            .ok_or(ParseError::InvalidBase58 { kind })?;
+        value = value * u64::from(BASE_58) + u64::from(digit);
+    }
+
+    Ok(value)
+}
+
 fn write_decoded_words(words: &[u32], out: &mut [u8]) {
     let Some((&top, rest)) = words.split_last() else {
         return;
     };
 
     let top_bytes = top.to_be_bytes();
-    let skip = top.leading_zeros() as usize / 8;
+    let skip = top.leading_zeros() as usize / BITS_PER_BYTE;
     let first_len = 4 - skip;
     out[..first_len].copy_from_slice(&top_bytes[skip..]);
     let mut offset = first_len;

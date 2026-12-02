@@ -9,6 +9,7 @@ use std::task::Waker;
 
 mod binary;
 mod payload;
+mod routing;
 mod sharing;
 use payload::Payload;
 use sharing::{PendingFailure, Physical, SharingKey};
@@ -259,8 +260,8 @@ impl Connection {
     }
     /// Registers a consumer with its own limits. Any overflow is terminal, with no partial fan-out.
     /// Identical provider work awaiting unsubscribe is rejected with `Failure::Closing`.
-    /// For opted-in providers, false, failed or missing unsubscribe acknowledgement quarantines the key
-    /// and reserves its known server ID until the connection is replaced.
+    /// For opted-in providers, false, failed or missing unsubscribe acknowledgement quarantines
+    /// the key and reserves its known server ID until the connection is replaced.
     /// An expired shared subscribe acknowledgement also quarantines the key.
     /// Its server ID is unknown; a late acknowledgement is a terminal correlation
     /// error. Replace the connection before retrying this uncertain provider work.
@@ -479,10 +480,7 @@ impl Connection {
         entry.bytes = 0;
         let queue = std::mem::take(&mut entry.queue);
 
-        for raw in queue {
-            self.release(raw.len());
-        }
-
+        self.release_queue(queue);
         self.detach_if_shared(subscription.key)?;
 
         Ok(())
@@ -508,7 +506,21 @@ impl Connection {
     pub fn tick(&mut self, now: u64, cleanup_deadline: u64) -> Result<(), Failure> {
         self.open()?;
 
-        let needs_entry_work = self.entries.values().any(|entry| {
+        if self.needs_entry_work(now) {
+            let keys: Vec<_> = self.entries.keys().copied().collect();
+
+            for key in keys {
+                self.tick_entry(key, now)?;
+            }
+        }
+
+        self.tick_physical(now, cleanup_deadline)?;
+        self.discard_early_if_settled();
+        Ok(())
+    }
+
+    fn needs_entry_work(&self, now: u64) -> bool {
+        self.entries.values().any(|entry| {
             let subscribing_expired = !entry.ended
                 && now >= entry.deadline
                 && self
@@ -518,42 +530,31 @@ impl Connection {
             subscribing_expired
                 || (entry.abandoned() && !entry.cancelled)
                 || (entry.cancelled && !entry.ended)
-        });
+        })
+    }
 
-        if needs_entry_work {
-            let keys: Vec<_> = self.entries.keys().copied().collect();
+    fn tick_entry(&mut self, key: u32, now: u64) -> Result<(), Failure> {
+        let entry = self.entries.get_mut(&key).ok_or(Failure::Closed)?;
+        let registration = self.physical.get(&entry.physical).ok_or(Failure::Closed)?;
 
-            for key in keys {
-                let entry = self.entries.get_mut(&key).ok_or(Failure::Closed)?;
-                let registration = self.physical.get(&entry.physical).ok_or(Failure::Closed)?;
-
-                if !entry.ended
-                    && matches!(registration.phase, Phase::Subscribing { .. })
-                    && now >= entry.deadline
-                {
-                    entry.ended = true;
-                    entry.failure = Some(PendingFailure::Local(Failure::Deadline));
-                }
-
-                if entry.abandoned() && !entry.cancelled {
-                    entry.cancelled = true;
-                    entry.bytes = 0;
-                    let queue = std::mem::take(&mut entry.queue);
-
-                    for raw in queue {
-                        self.release(raw.len());
-                    }
-                }
-
-                self.detach_if_shared(key)?;
-            }
+        if !entry.ended
+            && matches!(registration.phase, Phase::Subscribing { .. })
+            && now >= entry.deadline
+        {
+            entry.ended = true;
+            entry.failure = Some(PendingFailure::Local(Failure::Deadline));
         }
 
-        self.tick_physical(now, cleanup_deadline)?;
+        if entry.abandoned() && !entry.cancelled {
+            entry.cancelled = true;
+            entry.bytes = 0;
+            let queue = std::mem::take(&mut entry.queue);
+            self.release_queue(queue);
+        }
 
-        self.discard_early_if_settled();
-        Ok(())
+        self.detach_if_shared(key)
     }
+
     /// Removes a terminal registration and frees its bounded slot.
     pub fn forget<R>(&mut self, subscription: Subscription<R>) -> Result<(), Failure> {
         self.handle(&subscription)?;
@@ -568,10 +569,7 @@ impl Connection {
             .remove(&subscription.key)
             .ok_or(Failure::Closed)?;
 
-        for raw in entry.queue {
-            self.release(raw.len());
-        }
-
+        self.release_queue(entry.queue);
         self.remove_physical_if_unused(entry.physical);
 
         Ok(())
@@ -615,9 +613,7 @@ impl Connection {
         let physical = entry.physical;
         let queue = std::mem::take(&mut entry.queue);
 
-        for raw in queue {
-            self.release(raw.len());
-        }
+        self.release_queue(queue);
 
         if !self.has_receivers(physical) {
             self.physical
@@ -657,6 +653,11 @@ impl Connection {
     fn release(&mut self, bytes: usize) {
         self.messages -= 1;
         self.bytes -= bytes;
+    }
+    fn release_queue(&mut self, queue: VecDeque<Payload>) {
+        for raw in queue {
+            self.release(raw.len());
+        }
     }
     fn enqueue(&mut self, body: Vec<u8>) -> Result<(), Failure> {
         if let Err(error) = self.retain(body.len()) {
@@ -709,220 +710,5 @@ impl Connection {
         let entry = self.physical.get_mut(&key).ok_or(Failure::Closed)?;
         entry.quarantined = entry.sharing.is_some();
         Ok(())
-    }
-    fn receive(&mut self, body: &[u8]) -> Result<(), Failure> {
-        let frame = crate::validate::parse_ws_frame(body, self.budget.frame)?;
-
-        match frame {
-            crate::validate::WsFrame::Ack {
-                id,
-                jsonrpc,
-                result,
-                error,
-            } => self.ack(id, &jsonrpc, result, error),
-            crate::validate::WsFrame::Notification {
-                jsonrpc,
-                method,
-                subscription,
-                result,
-            } => self.notification(&jsonrpc, &method, subscription, result),
-        }
-    }
-    fn ack(
-        &mut self,
-        id: u32,
-        jsonrpc: &str,
-        result: Option<&str>,
-        error: Option<&str>,
-    ) -> Result<(), Failure> {
-        let key = self
-            .physical
-            .iter()
-            .find_map(|(key, entry)| match entry.phase {
-                Phase::Subscribing { request, .. } | Phase::Unsubscribing { request, .. }
-                    if request == id =>
-                {
-                    Some(*key)
-                }
-                _ => None,
-            })
-            .ok_or(Failure::Correlation)?;
-
-        if jsonrpc != "2.0" {
-            return Err(Failure::Protocol(Error::Envelope));
-        }
-
-        match (result, error) {
-            (Some(raw), None) => self.accept(key, raw)?,
-            (None, Some(err_raw)) => {
-                let remote = crate::validate::decode::decode_remote_error(err_raw)?;
-                self.remote_error(key, remote)?;
-            }
-            _ => return Err(Failure::Protocol(Error::Envelope)),
-        }
-
-        self.discard_early_if_settled();
-        Ok(())
-    }
-    fn accept(&mut self, key: u32, raw: &str) -> Result<(), Failure> {
-        let entry = self.physical.get(&key).ok_or(Failure::Closed)?;
-
-        if matches!(entry.phase, Phase::Unsubscribing { .. }) {
-            return self.accept_unsubscribe(key, raw);
-        }
-
-        let server = crate::validate::decode::decode_u64(raw)?;
-
-        if self
-            .physical
-            .values()
-            .any(|entry| entry.server() == Some(server))
-        {
-            return Err(Failure::Correlation);
-        }
-
-        self.physical.get_mut(&key).ok_or(Failure::Closed)?.phase = Phase::Active(server);
-        self.route_early(key, server)
-    }
-
-    fn accept_unsubscribe(&mut self, key: u32, raw: &str) -> Result<(), Failure> {
-        let accepted = crate::validate::decode::decode_bool(raw)?;
-        let entry = self.physical.get_mut(&key).ok_or(Failure::Closed)?;
-        entry.reserved_server = if !accepted && entry.sharing.is_some() {
-            entry.phase.server()
-        } else {
-            None
-        };
-
-        entry.phase = Phase::Ended;
-        entry.quarantined = !accepted && entry.sharing.is_some();
-
-        for entry in self
-            .entries
-            .values_mut()
-            .filter(|entry| entry.physical == key)
-        {
-            if !entry.ended {
-                entry.ended = true;
-
-                if !accepted {
-                    entry.failure = Some(PendingFailure::Local(Failure::UnsubscribeFalse));
-                }
-            }
-        }
-
-        Ok(())
-    }
-
-    fn route_early(&mut self, key: u32, server: u64) -> Result<(), Failure> {
-        let buffered = std::mem::take(&mut self.early);
-
-        for early in buffered {
-            if early.server != server {
-                self.early.push_back(early);
-
-                continue;
-            }
-
-            self.release(early.method.len() + early.result.len());
-            self.route(key, &early.method, &early.result)?;
-        }
-
-        Ok(())
-    }
-    // Unknown server IDs are retained only while subscribe replies can identify them.
-    fn notification(
-        &mut self,
-        jsonrpc: &str,
-        method: &str,
-        subscription: u64,
-        result: &str,
-    ) -> Result<(), Failure> {
-        if jsonrpc != "2.0" {
-            return Err(Failure::Protocol(Error::Envelope));
-        }
-
-        let key = self
-            .physical
-            .iter()
-            .find_map(|(key, entry)| (entry.server() == Some(subscription)).then_some(*key));
-
-        if let Some(key) = key {
-            return self.route(key, method, result);
-        }
-
-        if self
-            .physical
-            .values()
-            .any(|e| matches!(e.phase, Phase::Subscribing { .. }))
-        {
-            self.retain(result.len() + method.len())?;
-            self.early.push_back(Early {
-                server: subscription,
-                method: method.to_owned(),
-                result: Box::from(result),
-            });
-        }
-        Ok(())
-    }
-    fn route(&mut self, key: u32, method: &str, raw: &str) -> Result<(), Failure> {
-        let entry = self.physical.get(&key).ok_or(Failure::Closed)?;
-
-        if entry.notification != method || entry.kind != NotificationKind::Json {
-            return Err(Failure::Method);
-        }
-
-        let bytes = raw.len();
-        let mut first = None;
-        let mut multiple = false;
-
-        for (&entry_key, entry) in &self.entries {
-            if entry.physical == key && sharing::receives(entry) {
-                if first.is_none() {
-                    first = Some(entry_key);
-                } else {
-                    multiple = true;
-                    break;
-                }
-            }
-        }
-
-        let Some(single_key) = first else {
-            return Ok(());
-        };
-
-        if !multiple {
-            self.preflight(core::slice::from_ref(&single_key), bytes)?;
-            let entry = self.entries.get_mut(&single_key).ok_or(Failure::Closed)?;
-            entry.bytes += bytes;
-            entry.queue.push_back(Payload::Json(Box::from(raw)));
-
-            return Ok(());
-        }
-
-        let keys = self.receivers(key);
-        self.preflight(&keys, bytes)?;
-
-        for key in keys {
-            let entry = self.entries.get_mut(&key).ok_or(Failure::Closed)?;
-            entry.bytes += bytes;
-            entry.queue.push_back(Payload::Json(Box::from(raw)));
-        }
-
-        Ok(())
-    }
-    fn discard_early_if_settled(&mut self) {
-        if self
-            .physical
-            .values()
-            .any(|e| matches!(e.phase, Phase::Subscribing { .. }))
-        {
-            return;
-        }
-        let early = std::mem::take(&mut self.early);
-
-        for frame in early {
-            self.release(frame.result.len() + frame.method.len());
-        }
     }
 }

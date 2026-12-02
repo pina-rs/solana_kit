@@ -24,6 +24,8 @@ use tokio::{
 use tokio_rustls::{TlsConnector, client::TlsStream, rustls::pki_types::ServerName};
 
 const IDLE_TTL: Duration = Duration::from_secs(30);
+const INITIAL_BODY_CAP_LIMIT: usize = 65_536;
+const GZIP_WIRE_OVERHEAD_BYTES: usize = 4096;
 
 enum HttpStream {
     Plain(TcpStream),
@@ -214,6 +216,7 @@ async fn handshake(
         .map_err(http_error)
 }
 
+/// Drives request send and response collection alongside the owned HTTP/1 connection.
 async fn drive_exchange(
     adapter: &NativeHttp,
     mut sender: http1::SendRequest<Full<Bytes>>,
@@ -221,51 +224,19 @@ async fn drive_exchange(
     outgoing: hyper::Request<Full<Bytes>>,
     limit: usize,
 ) -> Result<Reply, TransportError> {
-    let mut connection_done = false;
-    let response = {
-        let send = sender.send_request(outgoing);
-        tokio::pin!(send);
-
-        // The driver is borrowed here, never spawned; cancellation closes the socket.
-        tokio::select! {
-            biased;
-            result = &mut send => result.map_err(http_error)?,
-            result = &mut connection => {
-                connection_done = true;
-
-                match result {
-                    Ok(()) => send.await.map_err(http_error)?,
-                    Err(conn_err) => match send.await {
-                        Ok(response) => response,
-                        Err(_) => return Err(http_error(conn_err)),
-                    },
-                }
-            }
-        }
-    };
-
+    let send = sender.send_request(outgoing);
+    let send_future = async move { send.await.map_err(http_error) };
+    let (response, mut connection_done) =
+        poll_with_connection(send_future, &mut connection).await?;
     let keep_alive = !connection_done && response_keep_alive(&response);
+
     let reply = if connection_done {
         collect(response, limit).await?
     } else {
-        let receive = collect(response, limit);
-        tokio::pin!(receive);
-
-        tokio::select! {
-            biased;
-            result = &mut receive => result?,
-            result = &mut connection => {
-                connection_done = true;
-
-                match result {
-                    Ok(()) => receive.await?,
-                    Err(conn_err) => match receive.await {
-                        Ok(reply) => reply,
-                        Err(_) => return Err(http_error(conn_err)),
-                    },
-                }
-            }
-        }
+        let (reply, finished) =
+            poll_with_connection(collect(response, limit), &mut connection).await?;
+        connection_done = finished;
+        reply
     };
 
     if keep_alive && !connection_done && !sender.is_closed() {
@@ -280,6 +251,40 @@ async fn drive_exchange(
     }
 
     Ok(reply)
+}
+
+/// Polls `operation` alongside the borrowed connection driver so cancellation closes the socket.
+async fn poll_with_connection<F, T>(
+    operation: F,
+    connection: &mut http1::Connection<TokioIo<HttpStream>, Full<Bytes>>,
+) -> Result<(T, bool), TransportError>
+where
+    F: Future<Output = Result<T, TransportError>>,
+{
+    tokio::pin!(operation);
+
+    // The driver is borrowed here, never spawned; cancellation closes the socket.
+    tokio::select! {
+        biased;
+        result = &mut operation => Ok((result?, false)),
+        conn_result = &mut *connection => {
+            let output = finish_after_connection_exit(operation, conn_result).await?;
+            Ok((output, true))
+        }
+    }
+}
+
+async fn finish_after_connection_exit<F, T>(
+    operation: Pin<&mut F>,
+    conn_result: Result<(), hyper::Error>,
+) -> Result<T, TransportError>
+where
+    F: Future<Output = Result<T, TransportError>>,
+{
+    match conn_result {
+        Ok(()) => operation.await,
+        Err(conn_err) => operation.await.map_err(|_| http_error(conn_err)),
+    }
 }
 
 fn response_keep_alive(response: &hyper::Response<Incoming>) -> bool {
@@ -393,7 +398,10 @@ async fn collect(
         return Err(TransportError::new(Kind::BodyLimit));
     }
 
-    let mut body = Vec::with_capacity(usize::try_from(lower).unwrap_or(0).min(65_536));
+    let initial_cap = usize::try_from(lower)
+        .unwrap_or(0)
+        .min(INITIAL_BODY_CAP_LIMIT);
+    let mut body = Vec::with_capacity(initial_cap);
 
     while let Some(frame) = incoming.frame().await {
         let frame = frame.map_err(http_error)?;
@@ -406,6 +414,7 @@ async fn collect(
     Ok(Reply { status, body })
 }
 
+/// Collects a gzip-encoded HTTP response under bounded wire and output budgets.
 #[inline(never)]
 async fn collect_gzip(
     status: u16,
@@ -413,64 +422,91 @@ async fn collect_gzip(
     limit: usize,
 ) -> Result<Reply, TransportError> {
     // Bound raw compressed wire bytes as well as decompressed output bytes.
-    let compressed_limit = limit.saturating_mul(2).saturating_add(4096);
+    let compressed_limit = limit
+        .saturating_mul(2)
+        .saturating_add(GZIP_WIRE_OVERHEAD_BYTES);
     let lower = incoming.size_hint().lower();
 
     if lower > u64::try_from(compressed_limit).unwrap_or(u64::MAX) {
         return Err(TransportError::new(Kind::BodyLimit));
     }
 
-    let mut first: Option<Bytes> = None;
-    let mut combined: Vec<u8> = Vec::new();
+    let mut buffer = CompressedBuffer::new();
 
     while let Some(frame) = incoming.frame().await {
         let frame = frame.map_err(http_error)?;
 
-        let Ok(bytes) = frame.into_data() else {
-            continue;
-        };
-
-        if bytes.is_empty() {
-            continue;
-        }
-
-        if combined.is_empty() {
-            if let Some(prev) = first.take() {
-                let needed = prev
-                    .len()
-                    .checked_add(bytes.len())
-                    .ok_or_else(|| TransportError::new(Kind::BodyLimit))?;
-
-                if needed > compressed_limit {
-                    return Err(TransportError::new(Kind::BodyLimit));
-                }
-
-                combined
-                    .try_reserve(needed)
-                    .map_err(|error| TransportError::with_source(Kind::BodyLimit, error))?;
-                combined.extend_from_slice(&prev);
-                combined.extend_from_slice(&bytes);
-            } else {
-                if bytes.len() > compressed_limit {
-                    return Err(TransportError::new(Kind::BodyLimit));
-                }
-
-                first = Some(bytes);
-            }
-        } else {
-            append(&mut combined, &bytes, compressed_limit)?;
+        if let Ok(bytes) = frame.into_data() {
+            buffer.push(bytes, compressed_limit)?;
         }
     }
 
-    let body = if !combined.is_empty() {
-        gzip::decompress(&combined, limit)?
-    } else if let Some(single) = first {
-        gzip::decompress(&single, limit)?
-    } else {
-        Vec::new()
-    };
-
+    let body = buffer.decompress(limit)?;
     Ok(Reply { status, body })
+}
+
+/// Accumulates compressed HTTP frames without copying single-frame responses.
+struct CompressedBuffer {
+    first: Option<Bytes>,
+    combined: Vec<u8>,
+}
+
+impl CompressedBuffer {
+    fn new() -> Self {
+        Self {
+            first: None,
+            combined: Vec::new(),
+        }
+    }
+
+    fn push(&mut self, bytes: Bytes, limit: usize) -> Result<(), TransportError> {
+        if bytes.is_empty() {
+            return Ok(());
+        }
+
+        if !self.combined.is_empty() {
+            return append(&mut self.combined, &bytes, limit);
+        }
+
+        if let Some(prev) = self.first.take() {
+            return self.combine(prev, &bytes, limit);
+        }
+
+        if bytes.len() > limit {
+            return Err(TransportError::new(Kind::BodyLimit));
+        }
+
+        self.first = Some(bytes);
+        Ok(())
+    }
+
+    fn combine(&mut self, prev: Bytes, next: &[u8], limit: usize) -> Result<(), TransportError> {
+        let needed = prev
+            .len()
+            .checked_add(next.len())
+            .ok_or_else(|| TransportError::new(Kind::BodyLimit))?;
+
+        if needed > limit {
+            return Err(TransportError::new(Kind::BodyLimit));
+        }
+
+        self.combined
+            .try_reserve(needed)
+            .map_err(|error| TransportError::with_source(Kind::BodyLimit, error))?;
+        self.combined.extend_from_slice(&prev);
+        self.combined.extend_from_slice(next);
+        Ok(())
+    }
+
+    fn decompress(self, limit: usize) -> Result<Vec<u8>, TransportError> {
+        if !self.combined.is_empty() {
+            gzip::decompress(&self.combined, limit)
+        } else if let Some(single) = self.first {
+            gzip::decompress(&single, limit)
+        } else {
+            Ok(Vec::new())
+        }
+    }
 }
 
 /// Checks untrusted lengths before reserving or copying into the collected body.

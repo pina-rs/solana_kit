@@ -115,79 +115,59 @@ fn ipv6_authority(authority: &str) -> Result<(&str, Option<&str>), &'static str>
     Ok((&authority[..=end], port))
 }
 
+const MAX_IPV6_LEN: usize = 45;
+const IPV6_GROUPS: usize = 8;
+const IPV6_HEX_GROUP_MAX_LEN: usize = 4;
+const IPV4_OCTETS: usize = 4;
+
 /// Compact RFC 4291 IPv6 literal validator avoiding `core::net::parser` code bloat in WASM.
 fn is_valid_ipv6(text: &str) -> bool {
-    if text.is_empty() || text.len() > 45 {
+    if text.is_empty() || text.len() > MAX_IPV6_LEN {
         return false;
+    }
+
+    if let Some((left, right)) = text.split_once("::") {
+        let Some(left_groups) = count_ipv6_groups(left, false) else {
+            return false;
+        };
+        let Some(right_groups) = count_ipv6_groups(right, true) else {
+            return false;
+        };
+
+        return left_groups + right_groups < IPV6_GROUPS;
+    }
+
+    count_ipv6_groups(text, true) == Some(IPV6_GROUPS)
+}
+
+/// Counts colon-separated IPv6 groups, allowing a trailing IPv4 address when `allow_ipv4` is set.
+fn count_ipv6_groups(segment: &str, allow_ipv4: bool) -> Option<usize> {
+    if segment.is_empty() {
+        return Some(0);
     }
 
     let mut groups = 0usize;
-    let mut saw_compress = false;
-    let bytes = text.as_bytes();
-    let mut pos = 0usize;
+    let mut parts = segment.split(':').peekable();
 
-    if bytes.starts_with(b"::") {
-        saw_compress = true;
-        pos = 2;
+    while let Some(part) = parts.next() {
+        let is_last = parts.peek().is_none();
 
-        if pos == bytes.len() {
-            return true;
-        }
-    } else if bytes[0] == b':' {
-        return false;
-    }
-
-    while pos < bytes.len() {
-        let start = pos;
-
-        while pos < bytes.len() && bytes[pos] != b':' {
-            pos += 1;
-        }
-
-        let part = &text[start..pos];
-
-        if pos == bytes.len() && part.bytes().any(|b| b == b'.') {
-            if !is_valid_ipv4(part) {
-                return false;
-            }
-
+        if allow_ipv4 && is_last && part.contains('.') {
+            is_valid_ipv4(part).then_some(())?;
             groups += 2;
-            break;
-        }
-
-        if part.is_empty() || part.len() > 4 || !part.bytes().all(|b| b.is_ascii_hexdigit()) {
-            return false;
-        }
-
-        groups += 1;
-
-        if pos < bytes.len() {
-            pos += 1;
-
-            if pos == bytes.len() {
-                return false;
-            }
-
-            if bytes[pos] == b':' {
-                if saw_compress {
-                    return false;
-                }
-
-                saw_compress = true;
-                pos += 1;
-
-                if pos == bytes.len() {
-                    break;
-                }
-            }
+        } else {
+            is_valid_hex_group(part).then_some(())?;
+            groups += 1;
         }
     }
 
-    if saw_compress {
-        groups < 8
-    } else {
-        groups == 8
-    }
+    Some(groups)
+}
+
+fn is_valid_hex_group(part: &str) -> bool {
+    !part.is_empty()
+        && part.len() <= IPV6_HEX_GROUP_MAX_LEN
+        && part.bytes().all(|byte| byte.is_ascii_hexdigit())
 }
 
 fn is_valid_ipv4(text: &str) -> bool {
@@ -196,7 +176,7 @@ fn is_valid_ipv4(text: &str) -> bool {
     for part in text.split('.') {
         if part.is_empty()
             || (part.len() > 1 && part.starts_with('0'))
-            || !part.bytes().all(|b| b.is_ascii_digit())
+            || !part.bytes().all(|byte| byte.is_ascii_digit())
             || part.parse::<u8>().is_err()
         {
             return false;
@@ -205,7 +185,7 @@ fn is_valid_ipv4(text: &str) -> bool {
         octets += 1;
     }
 
-    octets == 4
+    octets == IPV4_OCTETS
 }
 
 /// Rejects signs and empty ports even when the integer parser would accept them.

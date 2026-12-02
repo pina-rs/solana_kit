@@ -47,23 +47,21 @@ pub struct WalletIcon {
     bytes: Vec<u8>,
 }
 
+const SUPPORTED_ICON_PREFIXES: [(&str, &str); 4] = [
+    ("data:image/svg+xml;base64,", "image/svg+xml"),
+    ("data:image/webp;base64,", "image/webp"),
+    ("data:image/png;base64,", "image/png"),
+    ("data:image/gif;base64,", "image/gif"),
+];
+
 impl WalletIcon {
     /// Parses SVG, WebP, PNG, or GIF. Empty image data is accepted by the source.
     pub fn parse(data_uri: impl Into<String>) -> Result<Self, MetadataError> {
         let data_uri = data_uri.into();
-        let (mime_type, payload) =
-            if let Some(rest) = data_uri.strip_prefix("data:image/svg+xml;base64,") {
-                ("image/svg+xml", rest)
-            } else if let Some(rest) = data_uri.strip_prefix("data:image/webp;base64,") {
-                ("image/webp", rest)
-            } else if let Some(rest) = data_uri.strip_prefix("data:image/png;base64,") {
-                ("image/png", rest)
-            } else if let Some(rest) = data_uri.strip_prefix("data:image/gif;base64,") {
-                ("image/gif", rest)
-            } else {
-                return Err(MetadataError::InvalidIcon);
-            };
-
+        let (mime_type, payload) = SUPPORTED_ICON_PREFIXES
+            .iter()
+            .find_map(|&(prefix, mime)| Some((mime, data_uri.strip_prefix(prefix)?)))
+            .ok_or(MetadataError::InvalidIcon)?;
         let bytes = decode_icon_base64(payload)?;
 
         Ok(Self {
@@ -247,70 +245,116 @@ pub trait Wallet {
     fn accounts(&self) -> Vec<WalletAccount>;
 }
 
+#[cfg(not(target_arch = "wasm32"))]
 #[inline(never)]
 fn decode_icon_base64(payload: &str) -> Result<Vec<u8>, MetadataError> {
-    #[cfg(not(target_arch = "wasm32"))]
-    {
-        STANDARD
-            .decode(payload)
-            .map_err(|_| MetadataError::InvalidIcon)
-    }
-    #[cfg(target_arch = "wasm32")]
-    {
-        let input = payload.as_bytes();
-
-        if input.is_empty() {
-            return Ok(Vec::new());
-        }
-
-        if !input.len().is_multiple_of(4) {
-            return Err(MetadataError::InvalidIcon);
-        }
-
-        let chunks = input.len() / 4;
-        let mut out = Vec::with_capacity(chunks * 3);
-
-        for (index, chunk) in input.as_chunks::<4>().0.iter().enumerate() {
-            let is_last = index + 1 == chunks;
-            let a = decode_b64_char(chunk[0]).ok_or(MetadataError::InvalidIcon)?;
-            let b = decode_b64_char(chunk[1]).ok_or(MetadataError::InvalidIcon)?;
-
-            if is_last && chunk[2] == b'=' {
-                if chunk[3] != b'=' || (b & 0x0f) != 0 {
-                    return Err(MetadataError::InvalidIcon);
-                }
-
-                out.push((a << 2) | (b >> 4));
-            } else if is_last && chunk[3] == b'=' {
-                let c = decode_b64_char(chunk[2]).ok_or(MetadataError::InvalidIcon)?;
-
-                if (c & 0x03) != 0 {
-                    return Err(MetadataError::InvalidIcon);
-                }
-
-                out.push((a << 2) | (b >> 4));
-                out.push((b << 4) | (c >> 2));
-            } else {
-                let c = decode_b64_char(chunk[2]).ok_or(MetadataError::InvalidIcon)?;
-                let d = decode_b64_char(chunk[3]).ok_or(MetadataError::InvalidIcon)?;
-                out.push((a << 2) | (b >> 4));
-                out.push((b << 4) | (c >> 2));
-                out.push((c << 6) | d);
-            }
-        }
-
-        Ok(out)
-    }
+    STANDARD
+        .decode(payload)
+        .map_err(|_| MetadataError::InvalidIcon)
 }
 
 #[cfg(target_arch = "wasm32")]
-fn decode_b64_char(byte: u8) -> Option<u8> {
+const BASE64_LOWER_OFFSET: u8 = 26;
+#[cfg(target_arch = "wasm32")]
+const BASE64_DIGIT_OFFSET: u8 = 52;
+#[cfg(target_arch = "wasm32")]
+const BASE64_PLUS_VALUE: u8 = 62;
+#[cfg(target_arch = "wasm32")]
+const BASE64_SLASH_VALUE: u8 = 63;
+
+#[cfg(target_arch = "wasm32")]
+const BASE64_SEXTET_BITS: u8 = 6;
+
+// Compact table-free decoder for wasm32 to avoid pulling base64 crate tables into the bundle.
+#[cfg(target_arch = "wasm32")]
+#[inline(never)]
+fn decode_icon_base64(payload: &str) -> Result<Vec<u8>, MetadataError> {
+    let input = payload.as_bytes();
+
+    if input.is_empty() {
+        return Ok(Vec::new());
+    }
+
+    if !input.len().is_multiple_of(4) {
+        return Err(MetadataError::InvalidIcon);
+    }
+
+    let chunks = input.as_chunks::<4>().0;
+    let mut out = Vec::with_capacity(chunks.len() * 3);
+
+    for (index, chunk) in chunks.iter().enumerate() {
+        let is_last = index + 1 == chunks.len();
+        decode_b64_chunk(chunk, is_last, &mut out)?;
+    }
+
+    Ok(out)
+}
+
+#[cfg(target_arch = "wasm32")]
+fn decode_b64_chunk(
+    chunk: &[u8; 4],
+    is_last: bool,
+    out: &mut Vec<u8>,
+) -> Result<(), MetadataError> {
+    let first = decode_b64_char(chunk[0])?;
+    let second = decode_b64_char(chunk[1])?;
+
+    if is_last && chunk[2] == b'=' {
+        return decode_double_padded(first, second, chunk[3], out);
+    }
+
+    let third = decode_b64_char(chunk[2])?;
+
+    if is_last && chunk[3] == b'=' {
+        return decode_single_padded(first, second, third, out);
+    }
+
+    let fourth = decode_b64_char(chunk[3])?;
+    out.push((first << 2) | (second >> 4));
+    out.push((second << 4) | (third >> 2));
+    out.push((third << BASE64_SEXTET_BITS) | fourth);
+    Ok(())
+}
+
+#[cfg(target_arch = "wasm32")]
+fn decode_double_padded(
+    first: u8,
+    second: u8,
+    pad: u8,
+    out: &mut Vec<u8>,
+) -> Result<(), MetadataError> {
+    if pad != b'=' || (second & 0x0f) != 0 {
+        return Err(MetadataError::InvalidIcon);
+    }
+
+    out.push((first << 2) | (second >> 4));
+    Ok(())
+}
+
+#[cfg(target_arch = "wasm32")]
+fn decode_single_padded(
+    first: u8,
+    second: u8,
+    third: u8,
+    out: &mut Vec<u8>,
+) -> Result<(), MetadataError> {
+    if (third & 0x03) != 0 {
+        return Err(MetadataError::InvalidIcon);
+    }
+
+    out.push((first << 2) | (second >> 4));
+    out.push((second << 4) | (third >> 2));
+    Ok(())
+}
+
+#[cfg(target_arch = "wasm32")]
+fn decode_b64_char(byte: u8) -> Result<u8, MetadataError> {
     match byte {
-        b'A'..=b'Z' => Some(byte - b'A'),
-        b'a'..=b'z' => Some(byte - b'a' + 26),
-        b'0'..=b'9' => Some(byte - b'0' + 52),
-        b'+' => Some(62),
-        b'/' => Some(63),
-        _ => None,
+        b'A'..=b'Z' => Ok(byte - b'A'),
+        b'a'..=b'z' => Ok(byte - b'a' + BASE64_LOWER_OFFSET),
+        b'0'..=b'9' => Ok(byte - b'0' + BASE64_DIGIT_OFFSET),
+        b'+' => Ok(BASE64_PLUS_VALUE),
+        b'/' => Ok(BASE64_SLASH_VALUE),
+        _ => Err(MetadataError::InvalidIcon),
     }
 }
