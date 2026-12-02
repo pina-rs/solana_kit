@@ -48,7 +48,7 @@ pub struct ProcessOptions {
     pub genesis: Hash,
     /// Existing caller-private absolute runtime, never removed by this owner.
     pub runtime_directory: PathBuf,
-    /// Explicit child environment after env_clear; SDK home/temp paths win.
+    /// Explicit child environment after env_clear; runtime home and temp paths win.
     /// Stock host/Studio/public URL/datasource/metrics override names are removed
     /// using the platform's environment-key matching; other names are preserved.
     pub environment: Vec<(OsString, OsString)>,
@@ -139,6 +139,11 @@ fn configure(command: &mut Command, options: &ProcessOptions, arguments: Vec<Str
             "--log-level",
             "none",
             "--disable-instruction-profiling",
+            // Surfpool 1.8 defaults TPU QUIC to UDP 8004. Zero asks the OS for a
+            // free port so two local instances do not collide. Surfpool 1.7
+            // rejects this flag.
+            "--tpu-quic-port",
+            "0",
         ])
         .arg("--genesis-hash")
         .arg(options.genesis.to_string())

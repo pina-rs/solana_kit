@@ -93,6 +93,8 @@ On native hosts, `solana_kit_native`'s `surfpool` feature adds file-based deploy
 
 The portable crate has no CLI launcher, port probe, random keypair generation, log capture or process shutdown. A separate host layer has to provide those.
 
+`solana_kit_native` tests that need a process locate the CLI with `surfpool::cli::locate` and skip when it is absent. `devenv shell` installs Surfpool 1.8.0 for that path. The cheatcode research pin on this page stays Surfpool 1.7.0 until `verification/surfpool-native` is re-run against 1.8.
+
 The repository's private `verification/surfpool-native` binary runs stock Surfpool 1.7.0 through `NativeHttp`, `Client` and `Surfnet`. It needs a verified executable, a fresh private runtime directory, a fresh genesis hash, three ports and a macOS sandbox profile that blocks outbound network. Its journey checks startup funding, exact account bytes after `SetAccount`, and pause, time travel, processed read and resume. An optional `--body-cap` probe expects HTTP 413 for an oversized `WriteProgram`.
 
 ```text
