@@ -2,7 +2,7 @@
 
 The binary that builds and serves the solana_kit documentation site at <https://kit.pina.rs/>.
 
-The book itself is Markdown in [`docs/book`](../book), listed by `SUMMARY.md`. [`leptoskit_docs`](https://github.com/ifiokjr/leptoskit/tree/main/crates/leptoskit_docs) turns it into a static site: MDX-style Markdown with leptos components, navigation, search, and build-time highlighting. This crate adds the [skribble](https://github.com/openbudgetfun/skribble) look, the same hand-drawn paper and ink as the Dart solana_kit site:
+The book itself is Markdown in [`docs/book`](../book), listed by `SUMMARY.md`. [`leptoskit_docs`](https://crates.io/crates/leptoskit_docs) turns it into a static site: MDX-style Markdown with leptos components, navigation, search, and build-time highlighting. This crate adds the [skribble](https://github.com/openbudgetfun/skribble) look, the same hand-drawn paper and ink as the Dart solana_kit site:
 
 - `src/ink.rs` draws rough rectangles, ellipses, rules, underlines, loops, hatching, and the brand mark with [`skribble_rough`](https://github.com/openbudgetfun/skribble/tree/main/rust/rough). Every build writes them into `docs/book/theme/ink/` (ignored by git). The same seed always draws the same wobble, so the files are stable between builds.
 - `docs/book/theme/skribble.css` restyles leptoskit_docs' page with the skribble palette for light and dark paper, the Skribble Noto Sketch and Skribble Mono Playful fonts (OFL, in `theme/fonts`), and the ink files as CSS masks, so every stroke follows the theme without JavaScript.
