@@ -40,7 +40,7 @@ impl NativeRuntime {
     fn dependency(self, sdk: &Path) -> String {
         match self {
             Self::Wallet => {
-                "solana_kit_leptoskit = { version = \"=0.2.1\", features = [\"wallet-host\"] }\n"
+                "solana_kit_leptoskit = { version = \"=0.4.0\", features = [\"wallet-host\"] }\n"
                     .into()
             }
             Self::Journey => format!(
@@ -67,11 +67,18 @@ fn plan(sdk: &Path, project: &Path, runtime: NativeRuntime) -> Result<Vec<(PathB
     let members = members::detect(project)?;
     let mut edits = guest(sdk, &project.join(members.app))?;
 
-    for platform in ["macos", "android", "ios", "windows", "linux"] {
+    for (platform, gate) in [
+        ("macos", "target_os = \"macos\""),
+        ("android", "target_os = \"android\""),
+        ("ios", "target_os = \"ios\""),
+        ("windows", "target_os = \"windows\""),
+        ("linux", "target_os = \"linux\""),
+        ("tui", "not(target_arch = \"wasm32\")"),
+    ] {
         let path = project.join(platform).join("Cargo.toml");
         let contents = fs::read_to_string(&path)?;
         let dependency = runtime.dependency(sdk);
-        let section = format!("target.'cfg(target_os = {platform:?})'.dependencies");
+        let section = format!("target.'cfg({gate})'.dependencies");
         edits.push((path, dependency_entry(&contents, &dependency, &section)?));
     }
 
@@ -216,8 +223,15 @@ fn guest(sdk: &Path, app: &Path) -> Result<Vec<(PathBuf, String)>> {
 }
 
 fn guest_entry(original: &str) -> Result<String> {
-    let original_main =
-        "let state = Counter::default();\n\tleptoskit::guest::mount(move || screen(&state));";
+    let original_main = concat!(
+        "let state = Counter::default();\n",
+        "\tlet navigation = routes::Navigation::new(routes::Route::Home);\n",
+        "\tnavigation.bind_system_back();\n",
+        "\tleptoskit::guest::mount(move || {\n",
+        "\t\treactive_graph::owner::provide_context(state.clone());\n",
+        "\t\tnavigation.render()\n",
+        "\t});",
+    );
     let original_event = "leptoskit::guest::dispatch(node, kind, ptr, len)\n}";
     let previous_event = "let result = leptoskit::guest::dispatch(node, kind, ptr, len);\n\twallet_fixture::poll();\n\tresult\n}";
     let current_event = "let result = leptoskit::guest::dispatch(node, kind, ptr, len);\n\twallet_fixture::event(node, kind, result);\n\twallet_fixture::poll();\n\tresult\n}";
@@ -242,12 +256,12 @@ fn guest_entry(original: &str) -> Result<String> {
 
 fn guest_dependencies() -> [&'static str; 9] {
     [
-        "solana_kit_leptoskit = { version = \"=0.2.1\", features = [\"wallet-session\", \"wallet-ui\"] }\n",
-        "solana_kit_core = { version = \"=0.2.1\", features = [\"crypto\"] }\n",
-        "solana_kit_wallet = { version = \"=0.3.1\", features = [\"mwa\"] }\n",
-        "solana_kit_client = { version = \"=0.2.1\", features = [\"confirmation-factories\"] }\n",
-        "solana_kit_system = { version = \"=0.2.1\" }\n",
-        "leptoskit_bridge = { version = \"=0.3.0\", features = [\"guest\"] }\n",
+        "solana_kit_leptoskit = { version = \"=0.4.0\", features = [\"wallet-session\", \"wallet-ui\"] }\n",
+        "solana_kit_core = { version = \"=0.2.2\", features = [\"crypto\"] }\n",
+        "solana_kit_wallet = { version = \"=0.3.2\", features = [\"mwa\"] }\n",
+        "solana_kit_client = { version = \"=0.2.2\", default-features = false, features = [\"confirmation-factories\"] }\n",
+        "solana_kit_system = { version = \"=0.2.2\" }\n",
+        "leptoskit_bridge = { version = \"=0.4.0\", features = [\"guest\"] }\n",
         "futures = { version = \"=0.3.34\", default-features = false, features = [\"executor\", \"std\"] }\n",
         "base64 = \"=0.22.1\"\n",
         "serde_json = \"=1.0.154\"\n",

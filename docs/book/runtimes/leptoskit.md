@@ -33,30 +33,30 @@ Enable `guest` only in the interpreted guest, never in a browser bundle. A brows
 
 ## Add the crate
 
-For the released adapter 0.2.1, use the published LeptosKit 0.3.0 crates shown below. For current adapter development, use the dependency sources documented in the [LeptosKit workspace](https://github.com/leptoskit/leptoskit). The application and adapter must agree on the Cargo source of any SDK and framework types they exchange.
+For the released adapter 0.4.0, use the published LeptosKit 0.4.0 and SDK 0.2.2 crates shown below. Set `default-features = false` on direct dependencies on `solana_kit_client`, `solana_kit_native`, and `solana_kit_browser` so `arbitrary-precision` stays off the shared `serde_json` dependency. For current adapter development, use the dependency sources documented in the [LeptosKit workspace](https://github.com/leptoskit/leptoskit). The application and adapter must agree on the Cargo source of any SDK and framework types they exchange.
 
 ```toml
 # guest/Cargo.toml
 [dependencies]
-solana_kit_client = "=0.2.1"
-solana_kit_core = "=0.2.1"
-solana_kit_leptoskit = { version = "=0.2.1", features = ["guest"] }
-leptoskit_bridge = { version = "=0.3.0", features = ["guest"] }
+solana_kit_client = { version = "=0.2.2", default-features = false }
+solana_kit_core = "=0.2.2"
+solana_kit_leptoskit = { version = "=0.4.0", features = ["guest"] }
+leptoskit_bridge = { version = "=0.4.0", features = ["guest"] }
 ```
 
 ```toml
 # host/Cargo.toml
 [dependencies]
-solana_kit_native = "=0.2.1"
-solana_kit_leptoskit = { version = "=0.2.1", features = ["host"] }
-leptoskit_wasm = { version = "=0.3.0" }
+solana_kit_native = { version = "=0.2.2", default-features = false }
+solana_kit_leptoskit = { version = "=0.4.0", features = ["host"] }
+leptoskit_wasm = { version = "=0.4.0" }
 ```
 
 Build the guest for `wasm32-unknown-unknown`. Both halves resolve the same published LeptosKit release.
 
 ## Guest: make an RPC call
 
-In the guest, `GuestHttp` is an ordinary `Transport`. The [SDK registry fixture](https://github.com/pina-rs/solana_kit/tree/main/verification/leptoskit-http) exercises this API with adapter version 0.2.1.
+In the guest, `GuestHttp` is an ordinary `Transport`. The [SDK registry fixture](https://github.com/pina-rs/solana_kit/tree/main/verification/leptoskit-http) exercises this API with adapter version 0.4.0.
 
 ```rust
 use solana_kit_client::{Client, Error, Limits, methods::Balance};
@@ -134,7 +134,7 @@ The `guest` feature also provides `GuestWebSocket` and `GuestSubscriptionSocket`
 
 ## Wallets in a LeptosKit app
 
-The wallet features add a native wallet picker (`wallet-ui`), an Android Mobile Wallet Adapter path (`wallet-platform`, `wallet-session`, `wallet-host`) and an in-app local key wallet with explicit approval. The runtime manifest selects `solana-wallet`, which installs `wallet_service::from_app_dirs` and Android's `dev.solanakit.wallet.MwaPlatform`. [Wallets](wallets.md) explains each piece.
+The wallet features add a native wallet picker (`wallet-ui`), an Android Mobile Wallet Adapter path (`wallet-platform`, `wallet-session`, `wallet-host`) and an in-app local key wallet with explicit approval. The runtime manifest selects `solana-wallet`, which installs `wallet_service::from_app_dirs`, registers Android's `dev.solanakit.wallet.MwaPlatform`, and copies the standalone Android wallet Kotlin from `solana_kit_native` through `android-source-dependencies`. [Wallets](wallets.md) explains each piece.
 
 ## Status
 

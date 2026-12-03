@@ -41,7 +41,7 @@ and cannot establish awaited cleanup.
 
 Execute from the repository root. Select the actual guest from Cargo's JSON
 output so the host also works with an absolute external `CARGO_TARGET_DIR`.
-This SDK fixture now exercises the released adapter 0.2.1. Adapter development
+This SDK fixture exercises the released adapter 0.4.0 on LeptosKit 0.4.0 (replacing the earlier 0.2.1 / LeptosKit 0.3.0 pin). Adapter development
 tests run in the [LeptosKit workspace](https://github.com/leptoskit/leptoskit).
 
 ```sh

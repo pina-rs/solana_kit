@@ -6,7 +6,7 @@ use std::{
     path::{Component, Path, PathBuf},
 };
 
-const PLATFORMS: [&str; 5] = ["ios", "android", "macos", "windows", "linux"];
+const PLATFORMS: [&str; 6] = ["ios", "android", "macos", "windows", "linux", "tui"];
 
 pub(super) struct Members {
     pub(super) app: PathBuf,
@@ -88,7 +88,7 @@ fn verify_shared(project: &Path, members: &Members, name: &str) -> Result<()> {
     Ok(())
 }
 
-/// All five generated hosts stay in the workspace even though only Wasm is adapted.
+/// All six generated hosts stay in the workspace even though only Wasm is adapted.
 fn verify_hosts(packages: &BTreeMap<String, PathBuf>, name: &str) -> Result<()> {
     for platform in PLATFORMS {
         let package = format!("{name}_{platform}");
