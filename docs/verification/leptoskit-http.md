@@ -19,9 +19,9 @@ only the driver, so the application can use or destroy its actual App independen
 `HttpHost` delegates to this same driver and additionally owns its interpreter.
 There is one service registry and one owner of task accounting.
 
-The actual owning identity and scoped-access APIs come from public commit
-`3c6383a17f786172d696e1e83d8026cba2085fa4`. The adapter and canonical HTTP fixture
-pin that revision. The separate portable conformance host and async fixture retain
+The actual owning identity and scoped-access APIs ship in published LeptosKit 0.4.0
+(tag commit `53bc831f18612affb2723f5b810f136eda4e94e8`). The canonical HTTP fixture
+depends only on the registry `leptoskit*` 0.4.0 crates and `solana_kit_leptoskit` 0.4.0. The separate portable conformance host and async fixture retain
 their earlier immutable pins and behavior.
 
 `HttpCompletion` is opaque, owned, non-Clone and non-Copy. It binds its driver,
