@@ -9,6 +9,60 @@
 Solana Kit supports off-chain application clients. On-chain programs should use
 Pina or official Solana program libraries.
 
+## [0.2.3](https://github.com/pina-rs/solana_kit/releases/tag/v0.2.3) (2026-12-04)
+
+Grouped release for `sdk`.
+
+### Features
+
+#### Read Agave 4.5 reward, v1 account, and ATA fields
+
+_Packages:_ 🟠 _solana_kit_core_, 🟠 _solana_kit_client_
+
+_Owner:_ [@ifiokjr](https://github.com/ifiokjr) · _Review:_ [PR #210](https://github.com/pina-rs/solana_kit/pull/210)
+
+`getBlock` rewards accept `BlockRevenueSharing`, `DeactivatedStake`, and `VATDebit`, and can list more than one entry for the same stake account. The original four reward names still accept their lowercase spellings. `getInflationReward` keeps `amount` as the combined total and adds `blockRewardAmount`.
+
+Version-one transactions may lock 96 accounts. The 4096-byte packet limit is unchanged. Legacy and version-zero validator locks stay at 64.
+
+`CreateWithArgs` builds and parses the seven-byte associated-token payload, including optional bump and account-length hints and an optional rent sysvar. The existing create, idempotent create, and nested recovery instructions are unchanged.
+
+#### Track Kit 8.6.0 and reject small-order signatures
+
+_Packages:_ 🟠 _solana_kit_core_, 🟠 _solana_kit_client_, 🟠 _solana_kit_signers_, 🟢 _solana_kit_browser_
+
+_Owner:_ [@ifiokjr](https://github.com/ifiokjr) · _Review:_ [PR #212](https://github.com/pina-rs/solana_kit/pull/212)
+
+Ed25519 verification rejects small-order public keys and small-order signature
+nonces, including the all-zero address and non-canonical encodings of those
+points. Real signatures still verify.
+
+`signers_from_instruction_plan` lists signer addresses on an instruction plan
+and skips message packers. `decompile_transaction_config` rebuilds a
+version-one config from its mask and values. JSON transaction introspection
+reads `transactionConfig` instead of treating it as empty.
+`LEGACY_TRANSACTION_SIZE_LIMIT` and `V1_TRANSACTION_SIZE_LIMIT` name the
+existing packet limits.
+
+`require_feature_version` accepts a wallet feature at or above the required
+dotted version. Browser wallets report `walletFeatureVersionUnsupported`,
+`walletInvalidMessageSignature`, and `walletInvalidNumberOfOutputs` when a
+feature is too old, a returned signature does not verify, or the wallet
+returns the wrong number of outputs.
+
+### Fixes
+
+#### Start local Surfpool through the devenv CLI
+
+_Packages:_ 🟢 _solana_kit_native_
+
+_Owner:_ [@ifiokjr](https://github.com/ifiokjr) · _Review:_ [PR #211](https://github.com/pina-rs/solana_kit/pull/211)
+
+Locate Surfpool 1.8.0 from `SOLANA_KIT_SURFPOOL` or `PATH` instead of linking
+`surfpool-sdk`. `OwnedSurfpool` passes `--tpu-quic-port 0` so the 1.8 CLI does
+not bind UDP 8004. `devenv shell` installs that CLI. Tests that start it skip
+when the binary is absent.
+
 ## [0.2.2](https://github.com/pina-rs/solana_kit/releases/tag/v0.2.2) (2026-12-01)
 
 Grouped release for `sdk`.
