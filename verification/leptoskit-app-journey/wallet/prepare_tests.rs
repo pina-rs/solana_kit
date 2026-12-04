@@ -9,14 +9,19 @@ use std::{
 };
 
 static SEQUENCE: AtomicU64 = AtomicU64::new(0);
-const PLATFORMS: [&str; 5] = ["ios", "android", "macos", "windows", "linux"];
+const PLATFORMS: [&str; 6] = ["ios", "android", "macos", "windows", "linux", "tui"];
 const ENTRY: &str = concat!(
     "pub extern \"C\" fn leptoskit_main() {\n",
-    "    let state = Counter::default();\n",
-    "\tleptoskit::guest::mount(move || screen(&state));\n",
+    "\tlet state = Counter::default();\n",
+    "\tlet navigation = routes::Navigation::new(routes::Route::Home);\n",
+    "\tnavigation.bind_system_back();\n",
+    "\tleptoskit::guest::mount(move || {\n",
+    "\t\treactive_graph::owner::provide_context(state.clone());\n",
+    "\t\tnavigation.render()\n",
+    "\t});\n",
     "}\n\n",
-    "pub extern \"C\" fn leptoskit_event(node: u32, kind: u32, ptr: u32, len: u32) {\n",
-    "    leptoskit::guest::dispatch(node, kind, ptr, len)\n",
+    "pub extern \"C\" fn leptoskit_event(node: i64, kind: i32, ptr: i32, len: i32) -> i32 {\n",
+    "\tleptoskit::guest::dispatch(node, kind, ptr, len)\n",
     "}\n\n",
     "pub extern \"C\" fn leptoskit_poll() {\n",
     "\tleptoskit::guest::poll();\n",
@@ -223,8 +228,7 @@ fn rejects_unsafe_member_and_dependency_paths_before_writing() {
     for member in ["../outside", "/outside"] {
         let sandbox = Sandbox::new();
         sandbox.scaffold("fixture");
-        let root =
-            root_manifest("fixture").replace("\"linux\"]", &format!("\"linux\", {member:?}]"));
+        let root = root_manifest("fixture").replace("\"tui\"]", &format!("\"tui\", {member:?}]"));
         sandbox.put("Cargo.toml", &root);
         let before = sandbox.snapshot();
 
@@ -325,13 +329,14 @@ publish = false
 
 [workspace]
 resolver = "2"
-members = ["{name}_app", "{name}_backend", "{name}_shared", "ios", "android", "macos", "windows", "linux"]
+members = ["{name}_app", "{name}_backend", "{name}_shared", "ios", "android", "macos", "windows", "linux", "tui"]
 default-members = ["."]
 
 [dependencies]
 {name}_app = {{ path = "{name}_app", default-features = false }}
 {name}_backend = {{ path = "{name}_backend" }}
-leptoskit = {{ version = "=0.3.0", default-features = false, features = ["server"] }}
+leptoskit = {{ version = "=0.4.0", default-features = false, features = ["server"] }}
+leptoskit_router = {{ version = "=0.4.0", default-features = false }}
 "#
     )
 }
@@ -346,10 +351,11 @@ publish = false
 
 [dependencies]
 {name}_shared = {{ path = "../{name}_shared" }}
-leptoskit = {{ version = "=0.3.0", default-features = false }}
+leptoskit = {{ version = "=0.4.0", default-features = false }}
+leptoskit_router = {{ version = "=0.4.0", default-features = false }}
 
 [build-dependencies]
-leptoskit_build = {{ version = "=0.3.0", default-features = false }}
+leptoskit_build = {{ version = "=0.4.0", default-features = false }}
 "#
     )
 }
@@ -364,7 +370,7 @@ publish = false
 
 [dependencies]
 {name}_shared = {{ path = "../{name}_shared" }}
-leptoskit = {{ version = "=0.3.0", default-features = false, features = ["server"] }}
+leptoskit = {{ version = "=0.4.0", default-features = false, features = ["server"] }}
 "#
     )
 }
@@ -381,6 +387,12 @@ publish = false
 }
 
 fn host_manifest(name: &str, platform: &str) -> String {
+    let gate = if platform == "tui" {
+        "not(target_arch = \"wasm32\")".to_owned()
+    } else {
+        format!("target_os = \"{platform}\"")
+    };
+
     format!(
         r#"[package]
 name = "{name}_{platform}"
@@ -392,8 +404,8 @@ publish = false
 name = "leptoskit_app"
 crate-type = ["staticlib"]
 
-[target.'cfg(target_os = "{platform}")'.dependencies]
-leptoskit_bridge_ffi = {{ version = "=0.3.0", default-features = false, features = ["app"] }}
+[target.'cfg({gate})'.dependencies]
+leptoskit_bridge_ffi = {{ version = "=0.4.0", default-features = false, features = ["app"] }}
 "#
     )
 }

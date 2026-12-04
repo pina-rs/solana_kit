@@ -1,9 +1,9 @@
-//! Generated manifests use the same published framework release as the historical adapter fixture.
+//! Generated manifests use the same published framework release as the released adapter fixture.
 use super::Result;
 
-/// The framework release used by the archived generated app.
-pub(super) const VERSION: &str = "=0.3.0";
-const ADAPTER_VERSION: &str = "=0.2.1";
+/// The framework release used by the generated app.
+pub(super) const VERSION: &str = "=0.4.0";
+const ADAPTER_VERSION: &str = "=0.4.0";
 const SOURCE_KEYS: [&str; 8] = [
     "git",
     "path",
@@ -147,13 +147,13 @@ mod tests {
     fn accepts_generated_dependencies_on_the_reviewed_release() {
         let manifest = concat!(
             "[dependencies]\n",
-            "leptoskit = { version = \"=0.3.0\", default-features = false, ",
-            "features = [\"guest\"] }\nsolana_kit_leptoskit = { version = \"=0.2.1\" }\n",
-            "renamed = { package = \"leptoskit_bridge\", version = \"=0.3.0\" }\n",
+            "leptoskit = { version = \"=0.4.0\", default-features = false, ",
+            "features = [\"guest\"] }\nsolana_kit_leptoskit = { version = \"=0.4.0\" }\n",
+            "renamed = { package = \"leptoskit_bridge\", version = \"=0.4.0\" }\n",
             "[build-dependencies]\n",
-            "leptoskit_build = { version = \"=0.3.0\", default-features = false }\n",
+            "leptoskit_build = { version = \"=0.4.0\", default-features = false }\n",
             "[target.'cfg(target_os = \"ios\")'.dependencies]\n",
-            "leptoskit_bridge_ffi = { version = \"=0.3.0\", features = [\"app\"] }\n",
+            "leptoskit_bridge_ffi = { version = \"=0.4.0\", features = [\"app\"] }\n",
         );
         assert!(verify_generated(manifest).is_ok());
     }
@@ -161,18 +161,19 @@ mod tests {
     #[test]
     fn refuses_other_releases_and_unreviewed_framework_sources() {
         for dependency in [
-            "solana_kit_leptoskit = { version = \"=0.2.1\", path = \"sdk\" }",
+            "solana_kit_leptoskit = { version = \"=0.4.0\", path = \"sdk\" }",
+            "solana_kit_leptoskit = { version = \"=0.2.1\" }",
             "solana_kit_leptoskit = { version = \"=0.3.0\" }",
-            "leptoskit = { version = \"=0.2.0\", default-features = false }",
-            "leptoskit = { version = \"0.3.0\", default-features = false }",
-            "leptoskit = \"=0.3.0\"",
-            "leptoskit = { version = \"=0.3.0\", path = \"framework\" }",
-            "leptoskit = { version = \"=0.3.0\", git = \"other\" }",
+            "leptoskit = { version = \"=0.3.0\", default-features = false }",
+            "leptoskit = { version = \"0.4.0\", default-features = false }",
+            "leptoskit = \"=0.4.0\"",
+            "leptoskit = { version = \"=0.4.0\", path = \"framework\" }",
+            "leptoskit = { version = \"=0.4.0\", git = \"other\" }",
             "leptoskit = { path = \"framework\" }",
             "leptoskit = { workspace = true }",
-            "renamed = { package = \"leptoskit\", version = \"=0.2.0\" }",
-            "leptoskit = { package = \"other\", version = \"=0.3.0\" }",
-            "leptoskit_bridge = { package = 3, version = \"=0.3.0\" }",
+            "renamed = { package = \"leptoskit\", version = \"=0.3.0\" }",
+            "leptoskit = { package = \"other\", version = \"=0.4.0\" }",
+            "leptoskit_bridge = { package = 3, version = \"=0.4.0\" }",
         ] {
             for section in [
                 "[dependencies]",

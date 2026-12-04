@@ -20,7 +20,7 @@ const BODY_BYTES: usize = 64 * 1024;
 const TURNS: usize = 32;
 const SOCKET_LIFETIME: Duration = Duration::from_secs(600);
 
-// LeptosKit 0.3.0 activates the service on the native UI thread, then lends the
+// LeptosKit 0.4.0 activates the service on the native UI thread, then lends the
 // whole application to its guest thread (`lk_guest_spawn`), which polls it until
 // `lk_guest_stop` returns it for close. Only a `Send` owner may move that way.
 const _: fn() = || {

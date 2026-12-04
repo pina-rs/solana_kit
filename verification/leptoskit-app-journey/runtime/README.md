@@ -40,8 +40,10 @@ The fixture's generated guest offers balance reads, an explicitly approved
 local-validator SOL transfer and typed account/slot subscriptions through the
 public SDK client. Compilation and
 headless service tests do not establish an installed application journey.
-This runtime selection now packages the SDK's Android external-wallet Intent
-capability through its source-equality-checked native-support dependency. The
+This runtime selection packages the SDK's Android external-wallet Intent
+capability from the registry `solana_kit_native` crate through
+`android-source-dependencies`, paired with the thin `MwaPlatform.kt` bridge
+wrapper in [`android/`](android/README.md). The
 [external-wallet receipt](../../../docs/verification/installed-external-wallet-android-current.md)
 records reference-wallet authorization, signing, rejection, pending-prompt
 cancellation and relaunch on the emulator. The original `prepare-wallet`

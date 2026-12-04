@@ -25,7 +25,7 @@ role = "transport research"
 
 [leptoskit]
 repository = "https://github.com/leptoskit/leptoskit"
-commit = "2e575b1e7e8100910667e7c2e1472a792d569c95"
+commit = "53bc831f18612affb2723f5b810f136eda4e94e8"
 guest_target = "wasm32-unknown-unknown"
 guest_engine = "wasmi"
 guest_engine_major = 2

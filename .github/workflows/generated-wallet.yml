@@ -13,7 +13,7 @@ env:
   GIT_HTTP_USER_AGENT: solana-kit-verification
   CARGO_INCREMENTAL: "0"
   RUSTUP_TOOLCHAIN: "1.99.1"
-  LEPTOSKIT_REVISION: 2e575b1e7e8100910667e7c2e1472a792d569c95
+  LEPTOSKIT_REVISION: 53bc831f18612affb2723f5b810f136eda4e94e8
   LEPTOSKIT_SOURCE: https://github.com/leptoskit/leptoskit
   LEPTOSKIT_REPOSITORY: leptoskit/leptoskit
 
@@ -58,16 +58,45 @@ jobs:
         run: |
           set -euo pipefail
           manifest=sdk/verification/leptoskit-app-journey/runtime/Cargo.toml
-          adapter_manifest="$(cargo +1.99.1 metadata --locked --manifest-path "$manifest" \
-            --format-version 1 | jq -er '
-              [.packages[] | select(.name == "solana_kit_leptoskit" and
-                .version == "0.2.1" and
-                .source == "registry+https://github.com/rust-lang/crates.io-index") |
-                .manifest_path] |
-              if length == 1 then .[0] else error("expected one released adapter") end
-            ')"
-          diff -r "$(dirname "$adapter_manifest")/android" \
-            "$(dirname "$manifest")/android-support/android"
+          cargo +1.99.1 metadata --locked --manifest-path "$manifest" --format-version 1 \
+            > "$RUNNER_TEMP/runtime-metadata.json"
+          jq -e '
+            [.packages[] | select(.name | startswith("leptoskit"))] |
+            length > 0 and
+            all(.source == "registry+https://github.com/rust-lang/crates.io-index" and
+              .version == "0.4.0") and
+            (group_by(.name) | all(length == 1))
+          ' "$RUNNER_TEMP/runtime-metadata.json"
+          jq -e '
+            [.packages[] | select(.name == "solana_kit_leptoskit")] |
+            length == 1 and
+            all(.source == "registry+https://github.com/rust-lang/crates.io-index" and
+              .version == "0.4.0" and
+              .metadata.leptoskit.runtime["android-source-dependencies"] == ["solana_kit_native"])
+          ' "$RUNNER_TEMP/runtime-metadata.json"
+          jq -e '
+            [.packages[] | select(.name == "solana_kit_app_journey_runtime")] |
+            length == 1 and
+            all(.metadata.leptoskit.runtime["android-source-dependencies"] == ["solana_kit_native"])
+          ' "$RUNNER_TEMP/runtime-metadata.json"
+          jq -e '
+            [.packages[] | select((.name | startswith("solana_kit_")) and
+              .name != "solana_kit_app_journey_runtime")] |
+            length > 0 and
+            all(.source == "registry+https://github.com/rust-lang/crates.io-index") and
+            (group_by(.name) | all(length == 1))
+          ' "$RUNNER_TEMP/runtime-metadata.json"
+          native_manifest="$(jq -er '
+            [.packages[] | select(.name == "solana_kit_native" and
+              .version == "0.2.2" and
+              .source == "registry+https://github.com/rust-lang/crates.io-index") |
+              .manifest_path] |
+            if length == 1 then .[0] else error("expected one registry solana_kit_native 0.2.2") end
+          ' "$RUNNER_TEMP/runtime-metadata.json")"
+          for file in AndroidWalletPlatform.kt AssociationUri.kt ForegroundActivity.kt; do
+            diff -u "$(dirname "$native_manifest")/android/$file" \
+              "sdk/crates/solana_kit_native/android/$file"
+          done
           cargo +1.99.1 test --locked --manifest-path "$manifest" --all-targets
           cargo +1.99.1 clippy --locked --manifest-path "$manifest" \
             --all-targets --features generated-wallet-tests -- -D warnings
@@ -115,13 +144,21 @@ jobs:
               [.packages[] | select(.name | startswith("leptoskit"))] |
               length > 0 and
               all(.source == "registry+https://github.com/rust-lang/crates.io-index" and
-                .version == "0.3.0")
+                .version == "0.4.0") and
+              (group_by(.name) | all(length == 1))
             ' "$RUNNER_TEMP/$fixture-consumer-metadata.json"
             jq -e '
               [.packages[] | select(.name == "solana_kit_leptoskit")] |
               length == 1 and
               all(.source == "registry+https://github.com/rust-lang/crates.io-index" and
-                .version == "0.2.1")
+                .version == "0.4.0")
+            ' "$RUNNER_TEMP/$fixture-consumer-metadata.json"
+            jq -e --arg fixture "$fixture" '
+              [.packages[] | select((.name | startswith("solana_kit_")) and
+                ($fixture != "wallet-rpc" or .name != "solana_kit_app_journey_runtime"))] |
+              length > 0 and
+              all(.source == "registry+https://github.com/rust-lang/crates.io-index") and
+              (group_by(.name) | all(length == 1))
             ' "$RUNNER_TEMP/$fixture-consumer-metadata.json"
           done
 
@@ -483,7 +520,7 @@ jobs:
         run: |
           set -euo pipefail
           bash framework/setup/scripts/android_sdk_install.sh "ndk;$NDK_VERSION" \
-            "platforms;android-35" "build-tools;36.0.0" "build-tools;37.0.0" \
+            "platforms;android-35" "platforms;android-36" "build-tools;36.0.0" "build-tools;37.0.0" \
             "cmake;3.22.1" emulator "system-images;android-35;default;x86_64" platform-tools
           printf 'ANDROID_NDK_HOME=%s/ndk/%s\n' "$ANDROID_HOME" "$NDK_VERSION" >> "$GITHUB_ENV"
 
@@ -516,6 +553,25 @@ jobs:
           "$cli" migrate --check --file "$app/leptoskit.toml"
           cd "$app"
           "$cli" native build android-x86_64
+
+          native_manifest="$(cargo +1.99.1 metadata --locked --manifest-path "$app/Cargo.toml" \
+            --format-version 1 | jq -er '
+              [.packages[] | select(.name == "solana_kit_native" and
+                .version == "0.2.2" and
+                .source == "registry+https://github.com/rust-lang/crates.io-index") |
+                .manifest_path] |
+              if length == 1 then .[0] else error("expected one registry solana_kit_native 0.2.2") end
+            ')"
+          native_android="$(dirname "$native_manifest")/android"
+          generated_sources="$app/.leptoskit/android/sources"
+          for file in AndroidWalletPlatform.kt AssociationUri.kt ForegroundActivity.kt; do
+            matches=("$generated_sources"/support_*_"$file")
+            test "${#matches[@]}" -eq 1
+            test -f "${matches[0]}"
+            diff -u "$native_android/$file" "${matches[0]}"
+          done
+          diff -u "$GITHUB_WORKSPACE/sdk/verification/leptoskit-app-journey/runtime/android/MwaPlatform.kt" \
+            "$generated_sources/plugin_0_MwaPlatform.kt"
 
       - name: Install the pinned Android UI driver and validator
 
