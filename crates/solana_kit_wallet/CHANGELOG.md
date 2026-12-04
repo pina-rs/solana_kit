@@ -5,6 +5,31 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## solana_kit_wallet [0.3.3](https://github.com/pina-rs/solana_kit/releases/tag/solana_kit_wallet/v0.3.3) (2026-12-04)
+
+### Features
+
+#### Track Kit 8.6.0 and reject small-order signatures
+
+_Owner:_ [@ifiokjr](https://github.com/ifiokjr) · _Review:_ [PR #212](https://github.com/pina-rs/solana_kit/pull/212)
+
+Ed25519 verification rejects small-order public keys and small-order signature
+nonces, including the all-zero address and non-canonical encodings of those
+points. Real signatures still verify.
+
+`signers_from_instruction_plan` lists signer addresses on an instruction plan
+and skips message packers. `decompile_transaction_config` rebuilds a
+version-one config from its mask and values. JSON transaction introspection
+reads `transactionConfig` instead of treating it as empty.
+`LEGACY_TRANSACTION_SIZE_LIMIT` and `V1_TRANSACTION_SIZE_LIMIT` name the
+existing packet limits.
+
+`require_feature_version` accepts a wallet feature at or above the required
+dotted version. Browser wallets report `walletFeatureVersionUnsupported`,
+`walletInvalidMessageSignature`, and `walletInvalidNumberOfOutputs` when a
+feature is too old, a returned signature does not verify, or the wallet
+returns the wrong number of outputs.
+
 ## solana_kit_wallet [0.3.2](https://github.com/pina-rs/solana_kit/releases/tag/solana_kit_wallet/v0.3.2) (2026-12-01)
 
 ### Fixes

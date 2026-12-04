@@ -5,6 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## solana_kit_associated_token_account [0.2.3](https://github.com/pina-rs/solana_kit/releases/tag/solana_kit_associated_token_account/v0.2.3) (2026-12-04)
+
+### Features
+
+#### Read Agave 4.5 reward, v1 account, and ATA fields
+
+_Owner:_ [@ifiokjr](https://github.com/ifiokjr) · _Review:_ [PR #210](https://github.com/pina-rs/solana_kit/pull/210)
+
+`getBlock` rewards accept `BlockRevenueSharing`, `DeactivatedStake`, and `VATDebit`, and can list more than one entry for the same stake account. The original four reward names still accept their lowercase spellings. `getInflationReward` keeps `amount` as the combined total and adds `blockRewardAmount`.
+
+Version-one transactions may lock 96 accounts. The 4096-byte packet limit is unchanged. Legacy and version-zero validator locks stay at 64.
+
+`CreateWithArgs` builds and parses the seven-byte associated-token payload, including optional bump and account-length hints and an optional rent sysvar. The existing create, idempotent create, and nested recovery instructions are unchanged.
+
 ## solana_kit_associated_token_account [0.2.2](https://github.com/pina-rs/solana_kit/releases/tag/solana_kit_associated_token_account/v0.2.2) (2026-12-01)
 
 ### Changed

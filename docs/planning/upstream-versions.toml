@@ -15,6 +15,12 @@
 # this current-manifest row to match references.toml, so the working tree
 # records 8.6.0 here. The tag's copy of this file is unchanged.
 [[parity]]
+version = "0.2.3"
+upstream_kit = "8.6.0"
+reference = "0138bb956d2d81ccc0c56edc602401c0df2f2b46"
+released = "2026-12-04"
+
+[[parity]]
 version = "0.2.2"
 upstream_kit = "8.6.0"
 reference = "0138bb956d2d81ccc0c56edc602401c0df2f2b46"

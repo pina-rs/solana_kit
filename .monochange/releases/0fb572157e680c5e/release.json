@@ -1,0 +1,1717 @@
+{
+  "schema_version": "0.10",
+  "kind": "monochange.releaseRecord",
+  "created_at": "2026-12-04T17:17:18Z",
+  "command": "release",
+  "version": null,
+  "versions": {
+    "sdk": "0.2.3",
+    "solana_kit_account_compression": "0.1.5",
+    "solana_kit_address_lookup_table": "0.1.5",
+    "solana_kit_anchor": "0.2.3",
+    "solana_kit_associated_token_account": "0.2.3",
+    "solana_kit_attestation_service": "0.1.5",
+    "solana_kit_compute_budget": "0.2.3",
+    "solana_kit_config": "0.1.5",
+    "solana_kit_dapp_publisher": "0.1.5",
+    "solana_kit_dapp_publisher_cli": "0.1.5",
+    "solana_kit_helius": "0.1.5",
+    "solana_kit_jupiter": "0.1.5",
+    "solana_kit_loader": "0.1.5",
+    "solana_kit_memo": "0.2.3",
+    "solana_kit_mpl_bubblegum": "0.1.5",
+    "solana_kit_mpl_core": "0.1.5",
+    "solana_kit_mpl_token_metadata": "0.1.5",
+    "solana_kit_privacy_rings": "0.1.2",
+    "solana_kit_pyth": "0.1.5",
+    "solana_kit_sns": "0.1.5",
+    "solana_kit_squads": "0.1.5",
+    "solana_kit_stake": "0.1.5",
+    "solana_kit_subscriptions": "0.1.5",
+    "solana_kit_surfpool": "0.2.3",
+    "solana_kit_system": "0.2.3",
+    "solana_kit_test_support": "0.1.5",
+    "solana_kit_token": "0.1.5",
+    "solana_kit_token_2022": "0.1.5",
+    "solana_kit_wallet": "0.3.3"
+  },
+  "release_targets": [
+    {
+      "id": "sdk",
+      "kind": "group",
+      "version": "0.2.3",
+      "version_format": "primary",
+      "tag": true,
+      "release": true,
+      "tag_name": "v0.2.3",
+      "rendered_title": "v0.2.3 (2026-12-04)",
+      "rendered_changelog_title": "[0.2.3](https://github.com/pina-rs/solana_kit/releases/tag/v0.2.3) (2026-12-04)",
+      "members": [
+        "solana_kit_core",
+        "solana_kit_client",
+        "solana_kit_native",
+        "solana_kit_signers",
+        "solana_kit_browser",
+        "solana_kit_wasi",
+        "codama_renderers_rust_solana_kit"
+      ]
+    },
+    {
+      "id": "solana_kit_account_compression",
+      "kind": "package",
+      "version": "0.1.5",
+      "version_format": "namespaced",
+      "tag": false,
+      "release": false,
+      "tag_name": "solana_kit_account_compression/v0.1.5",
+      "rendered_title": "solana_kit_account_compression v0.1.5 (2026-12-04)",
+      "rendered_changelog_title": "solana_kit_account_compression [0.1.5](https://github.com/pina-rs/solana_kit/releases/tag/solana_kit_account_compression/v0.1.5) (2026-12-04)",
+      "members": [
+        "solana_kit_account_compression"
+      ]
+    },
+    {
+      "id": "solana_kit_address_lookup_table",
+      "kind": "package",
+      "version": "0.1.5",
+      "version_format": "namespaced",
+      "tag": false,
+      "release": false,
+      "tag_name": "solana_kit_address_lookup_table/v0.1.5",
+      "rendered_title": "solana_kit_address_lookup_table v0.1.5 (2026-12-04)",
+      "rendered_changelog_title": "solana_kit_address_lookup_table [0.1.5](https://github.com/pina-rs/solana_kit/releases/tag/solana_kit_address_lookup_table/v0.1.5) (2026-12-04)",
+      "members": [
+        "solana_kit_address_lookup_table"
+      ]
+    },
+    {
+      "id": "solana_kit_anchor",
+      "kind": "package",
+      "version": "0.2.3",
+      "version_format": "namespaced",
+      "tag": true,
+      "release": true,
+      "tag_name": "solana_kit_anchor/v0.2.3",
+      "rendered_title": "solana_kit_anchor v0.2.3 (2026-12-04)",
+      "rendered_changelog_title": "solana_kit_anchor [0.2.3](https://github.com/pina-rs/solana_kit/releases/tag/solana_kit_anchor/v0.2.3) (2026-12-04)",
+      "members": [
+        "solana_kit_anchor"
+      ]
+    },
+    {
+      "id": "solana_kit_associated_token_account",
+      "kind": "package",
+      "version": "0.2.3",
+      "version_format": "namespaced",
+      "tag": true,
+      "release": true,
+      "tag_name": "solana_kit_associated_token_account/v0.2.3",
+      "rendered_title": "solana_kit_associated_token_account v0.2.3 (2026-12-04)",
+      "rendered_changelog_title": "solana_kit_associated_token_account [0.2.3](https://github.com/pina-rs/solana_kit/releases/tag/solana_kit_associated_token_account/v0.2.3) (2026-12-04)",
+      "members": [
+        "solana_kit_associated_token_account"
+      ]
+    },
+    {
+      "id": "solana_kit_attestation_service",
+      "kind": "package",
+      "version": "0.1.5",
+      "version_format": "namespaced",
+      "tag": false,
+      "release": false,
+      "tag_name": "solana_kit_attestation_service/v0.1.5",
+      "rendered_title": "solana_kit_attestation_service v0.1.5 (2026-12-04)",
+      "rendered_changelog_title": "solana_kit_attestation_service [0.1.5](https://github.com/pina-rs/solana_kit/releases/tag/solana_kit_attestation_service/v0.1.5) (2026-12-04)",
+      "members": [
+        "solana_kit_attestation_service"
+      ]
+    },
+    {
+      "id": "solana_kit_compute_budget",
+      "kind": "package",
+      "version": "0.2.3",
+      "version_format": "namespaced",
+      "tag": true,
+      "release": true,
+      "tag_name": "solana_kit_compute_budget/v0.2.3",
+      "rendered_title": "solana_kit_compute_budget v0.2.3 (2026-12-04)",
+      "rendered_changelog_title": "solana_kit_compute_budget [0.2.3](https://github.com/pina-rs/solana_kit/releases/tag/solana_kit_compute_budget/v0.2.3) (2026-12-04)",
+      "members": [
+        "solana_kit_compute_budget"
+      ]
+    },
+    {
+      "id": "solana_kit_config",
+      "kind": "package",
+      "version": "0.1.5",
+      "version_format": "namespaced",
+      "tag": false,
+      "release": false,
+      "tag_name": "solana_kit_config/v0.1.5",
+      "rendered_title": "solana_kit_config v0.1.5 (2026-12-04)",
+      "rendered_changelog_title": "solana_kit_config [0.1.5](https://github.com/pina-rs/solana_kit/releases/tag/solana_kit_config/v0.1.5) (2026-12-04)",
+      "members": [
+        "solana_kit_config"
+      ]
+    },
+    {
+      "id": "solana_kit_dapp_publisher",
+      "kind": "package",
+      "version": "0.1.5",
+      "version_format": "namespaced",
+      "tag": false,
+      "release": false,
+      "tag_name": "solana_kit_dapp_publisher/v0.1.5",
+      "rendered_title": "solana_kit_dapp_publisher v0.1.5 (2026-12-04)",
+      "rendered_changelog_title": "solana_kit_dapp_publisher [0.1.5](https://github.com/pina-rs/solana_kit/releases/tag/solana_kit_dapp_publisher/v0.1.5) (2026-12-04)",
+      "members": [
+        "solana_kit_dapp_publisher"
+      ]
+    },
+    {
+      "id": "solana_kit_dapp_publisher_cli",
+      "kind": "package",
+      "version": "0.1.5",
+      "version_format": "namespaced",
+      "tag": false,
+      "release": false,
+      "tag_name": "solana_kit_dapp_publisher_cli/v0.1.5",
+      "rendered_title": "solana_kit_dapp_publisher_cli v0.1.5 (2026-12-04)",
+      "rendered_changelog_title": "solana_kit_dapp_publisher_cli [0.1.5](https://github.com/pina-rs/solana_kit/releases/tag/solana_kit_dapp_publisher_cli/v0.1.5) (2026-12-04)",
+      "members": [
+        "solana_kit_dapp_publisher_cli"
+      ]
+    },
+    {
+      "id": "solana_kit_helius",
+      "kind": "package",
+      "version": "0.1.5",
+      "version_format": "namespaced",
+      "tag": false,
+      "release": false,
+      "tag_name": "solana_kit_helius/v0.1.5",
+      "rendered_title": "solana_kit_helius v0.1.5 (2026-12-04)",
+      "rendered_changelog_title": "solana_kit_helius [0.1.5](https://github.com/pina-rs/solana_kit/releases/tag/solana_kit_helius/v0.1.5) (2026-12-04)",
+      "members": [
+        "solana_kit_helius"
+      ]
+    },
+    {
+      "id": "solana_kit_jupiter",
+      "kind": "package",
+      "version": "0.1.5",
+      "version_format": "namespaced",
+      "tag": false,
+      "release": false,
+      "tag_name": "solana_kit_jupiter/v0.1.5",
+      "rendered_title": "solana_kit_jupiter v0.1.5 (2026-12-04)",
+      "rendered_changelog_title": "solana_kit_jupiter [0.1.5](https://github.com/pina-rs/solana_kit/releases/tag/solana_kit_jupiter/v0.1.5) (2026-12-04)",
+      "members": [
+        "solana_kit_jupiter"
+      ]
+    },
+    {
+      "id": "solana_kit_loader",
+      "kind": "package",
+      "version": "0.1.5",
+      "version_format": "namespaced",
+      "tag": false,
+      "release": false,
+      "tag_name": "solana_kit_loader/v0.1.5",
+      "rendered_title": "solana_kit_loader v0.1.5 (2026-12-04)",
+      "rendered_changelog_title": "solana_kit_loader [0.1.5](https://github.com/pina-rs/solana_kit/releases/tag/solana_kit_loader/v0.1.5) (2026-12-04)",
+      "members": [
+        "solana_kit_loader"
+      ]
+    },
+    {
+      "id": "solana_kit_memo",
+      "kind": "package",
+      "version": "0.2.3",
+      "version_format": "namespaced",
+      "tag": true,
+      "release": true,
+      "tag_name": "solana_kit_memo/v0.2.3",
+      "rendered_title": "solana_kit_memo v0.2.3 (2026-12-04)",
+      "rendered_changelog_title": "solana_kit_memo [0.2.3](https://github.com/pina-rs/solana_kit/releases/tag/solana_kit_memo/v0.2.3) (2026-12-04)",
+      "members": [
+        "solana_kit_memo"
+      ]
+    },
+    {
+      "id": "solana_kit_mpl_bubblegum",
+      "kind": "package",
+      "version": "0.1.5",
+      "version_format": "namespaced",
+      "tag": false,
+      "release": false,
+      "tag_name": "solana_kit_mpl_bubblegum/v0.1.5",
+      "rendered_title": "solana_kit_mpl_bubblegum v0.1.5 (2026-12-04)",
+      "rendered_changelog_title": "solana_kit_mpl_bubblegum [0.1.5](https://github.com/pina-rs/solana_kit/releases/tag/solana_kit_mpl_bubblegum/v0.1.5) (2026-12-04)",
+      "members": [
+        "solana_kit_mpl_bubblegum"
+      ]
+    },
+    {
+      "id": "solana_kit_mpl_core",
+      "kind": "package",
+      "version": "0.1.5",
+      "version_format": "namespaced",
+      "tag": false,
+      "release": false,
+      "tag_name": "solana_kit_mpl_core/v0.1.5",
+      "rendered_title": "solana_kit_mpl_core v0.1.5 (2026-12-04)",
+      "rendered_changelog_title": "solana_kit_mpl_core [0.1.5](https://github.com/pina-rs/solana_kit/releases/tag/solana_kit_mpl_core/v0.1.5) (2026-12-04)",
+      "members": [
+        "solana_kit_mpl_core"
+      ]
+    },
+    {
+      "id": "solana_kit_mpl_token_metadata",
+      "kind": "package",
+      "version": "0.1.5",
+      "version_format": "namespaced",
+      "tag": false,
+      "release": false,
+      "tag_name": "solana_kit_mpl_token_metadata/v0.1.5",
+      "rendered_title": "solana_kit_mpl_token_metadata v0.1.5 (2026-12-04)",
+      "rendered_changelog_title": "solana_kit_mpl_token_metadata [0.1.5](https://github.com/pina-rs/solana_kit/releases/tag/solana_kit_mpl_token_metadata/v0.1.5) (2026-12-04)",
+      "members": [
+        "solana_kit_mpl_token_metadata"
+      ]
+    },
+    {
+      "id": "solana_kit_privacy_rings",
+      "kind": "package",
+      "version": "0.1.2",
+      "version_format": "namespaced",
+      "tag": false,
+      "release": false,
+      "tag_name": "solana_kit_privacy_rings/v0.1.2",
+      "rendered_title": "solana_kit_privacy_rings v0.1.2 (2026-12-04)",
+      "rendered_changelog_title": "solana_kit_privacy_rings [0.1.2](https://github.com/pina-rs/solana_kit/releases/tag/solana_kit_privacy_rings/v0.1.2) (2026-12-04)",
+      "members": [
+        "solana_kit_privacy_rings"
+      ]
+    },
+    {
+      "id": "solana_kit_pyth",
+      "kind": "package",
+      "version": "0.1.5",
+      "version_format": "namespaced",
+      "tag": false,
+      "release": false,
+      "tag_name": "solana_kit_pyth/v0.1.5",
+      "rendered_title": "solana_kit_pyth v0.1.5 (2026-12-04)",
+      "rendered_changelog_title": "solana_kit_pyth [0.1.5](https://github.com/pina-rs/solana_kit/releases/tag/solana_kit_pyth/v0.1.5) (2026-12-04)",
+      "members": [
+        "solana_kit_pyth"
+      ]
+    },
+    {
+      "id": "solana_kit_sns",
+      "kind": "package",
+      "version": "0.1.5",
+      "version_format": "namespaced",
+      "tag": false,
+      "release": false,
+      "tag_name": "solana_kit_sns/v0.1.5",
+      "rendered_title": "solana_kit_sns v0.1.5 (2026-12-04)",
+      "rendered_changelog_title": "solana_kit_sns [0.1.5](https://github.com/pina-rs/solana_kit/releases/tag/solana_kit_sns/v0.1.5) (2026-12-04)",
+      "members": [
+        "solana_kit_sns"
+      ]
+    },
+    {
+      "id": "solana_kit_squads",
+      "kind": "package",
+      "version": "0.1.5",
+      "version_format": "namespaced",
+      "tag": false,
+      "release": false,
+      "tag_name": "solana_kit_squads/v0.1.5",
+      "rendered_title": "solana_kit_squads v0.1.5 (2026-12-04)",
+      "rendered_changelog_title": "solana_kit_squads [0.1.5](https://github.com/pina-rs/solana_kit/releases/tag/solana_kit_squads/v0.1.5) (2026-12-04)",
+      "members": [
+        "solana_kit_squads"
+      ]
+    },
+    {
+      "id": "solana_kit_stake",
+      "kind": "package",
+      "version": "0.1.5",
+      "version_format": "namespaced",
+      "tag": false,
+      "release": false,
+      "tag_name": "solana_kit_stake/v0.1.5",
+      "rendered_title": "solana_kit_stake v0.1.5 (2026-12-04)",
+      "rendered_changelog_title": "solana_kit_stake [0.1.5](https://github.com/pina-rs/solana_kit/releases/tag/solana_kit_stake/v0.1.5) (2026-12-04)",
+      "members": [
+        "solana_kit_stake"
+      ]
+    },
+    {
+      "id": "solana_kit_subscriptions",
+      "kind": "package",
+      "version": "0.1.5",
+      "version_format": "namespaced",
+      "tag": false,
+      "release": false,
+      "tag_name": "solana_kit_subscriptions/v0.1.5",
+      "rendered_title": "solana_kit_subscriptions v0.1.5 (2026-12-04)",
+      "rendered_changelog_title": "solana_kit_subscriptions [0.1.5](https://github.com/pina-rs/solana_kit/releases/tag/solana_kit_subscriptions/v0.1.5) (2026-12-04)",
+      "members": [
+        "solana_kit_subscriptions"
+      ]
+    },
+    {
+      "id": "solana_kit_surfpool",
+      "kind": "package",
+      "version": "0.2.3",
+      "version_format": "namespaced",
+      "tag": true,
+      "release": true,
+      "tag_name": "solana_kit_surfpool/v0.2.3",
+      "rendered_title": "solana_kit_surfpool v0.2.3 (2026-12-04)",
+      "rendered_changelog_title": "solana_kit_surfpool [0.2.3](https://github.com/pina-rs/solana_kit/releases/tag/solana_kit_surfpool/v0.2.3) (2026-12-04)",
+      "members": [
+        "solana_kit_surfpool"
+      ]
+    },
+    {
+      "id": "solana_kit_system",
+      "kind": "package",
+      "version": "0.2.3",
+      "version_format": "namespaced",
+      "tag": true,
+      "release": true,
+      "tag_name": "solana_kit_system/v0.2.3",
+      "rendered_title": "solana_kit_system v0.2.3 (2026-12-04)",
+      "rendered_changelog_title": "solana_kit_system [0.2.3](https://github.com/pina-rs/solana_kit/releases/tag/solana_kit_system/v0.2.3) (2026-12-04)",
+      "members": [
+        "solana_kit_system"
+      ]
+    },
+    {
+      "id": "solana_kit_test_support",
+      "kind": "package",
+      "version": "0.1.5",
+      "version_format": "namespaced",
+      "tag": false,
+      "release": false,
+      "tag_name": "solana_kit_test_support/v0.1.5",
+      "rendered_title": "solana_kit_test_support v0.1.5 (2026-12-04)",
+      "rendered_changelog_title": "solana_kit_test_support [0.1.5](https://github.com/pina-rs/solana_kit/releases/tag/solana_kit_test_support/v0.1.5) (2026-12-04)",
+      "members": [
+        "solana_kit_test_support"
+      ]
+    },
+    {
+      "id": "solana_kit_token",
+      "kind": "package",
+      "version": "0.1.5",
+      "version_format": "namespaced",
+      "tag": false,
+      "release": false,
+      "tag_name": "solana_kit_token/v0.1.5",
+      "rendered_title": "solana_kit_token v0.1.5 (2026-12-04)",
+      "rendered_changelog_title": "solana_kit_token [0.1.5](https://github.com/pina-rs/solana_kit/releases/tag/solana_kit_token/v0.1.5) (2026-12-04)",
+      "members": [
+        "solana_kit_token"
+      ]
+    },
+    {
+      "id": "solana_kit_token_2022",
+      "kind": "package",
+      "version": "0.1.5",
+      "version_format": "namespaced",
+      "tag": false,
+      "release": false,
+      "tag_name": "solana_kit_token_2022/v0.1.5",
+      "rendered_title": "solana_kit_token_2022 v0.1.5 (2026-12-04)",
+      "rendered_changelog_title": "solana_kit_token_2022 [0.1.5](https://github.com/pina-rs/solana_kit/releases/tag/solana_kit_token_2022/v0.1.5) (2026-12-04)",
+      "members": [
+        "solana_kit_token_2022"
+      ]
+    },
+    {
+      "id": "solana_kit_wallet",
+      "kind": "package",
+      "version": "0.3.3",
+      "version_format": "namespaced",
+      "tag": true,
+      "release": true,
+      "tag_name": "solana_kit_wallet/v0.3.3",
+      "rendered_title": "solana_kit_wallet v0.3.3 (2026-12-04)",
+      "rendered_changelog_title": "solana_kit_wallet [0.3.3](https://github.com/pina-rs/solana_kit/releases/tag/solana_kit_wallet/v0.3.3) (2026-12-04)",
+      "members": [
+        "solana_kit_wallet"
+      ]
+    }
+  ],
+  "released_packages": [
+    "codama-renderers-rust-solana-kit",
+    "solana_kit_account_compression",
+    "solana_kit_address_lookup_table",
+    "solana_kit_anchor",
+    "solana_kit_associated_token_account",
+    "solana_kit_attestation_service",
+    "solana_kit_browser",
+    "solana_kit_client",
+    "solana_kit_compute_budget",
+    "solana_kit_config",
+    "solana_kit_core",
+    "solana_kit_dapp_publisher",
+    "solana_kit_dapp_publisher_cli",
+    "solana_kit_helius",
+    "solana_kit_jupiter",
+    "solana_kit_loader",
+    "solana_kit_memo",
+    "solana_kit_mpl_bubblegum",
+    "solana_kit_mpl_core",
+    "solana_kit_mpl_token_metadata",
+    "solana_kit_native",
+    "solana_kit_privacy_rings",
+    "solana_kit_pyth",
+    "solana_kit_signers",
+    "solana_kit_sns",
+    "solana_kit_squads",
+    "solana_kit_stake",
+    "solana_kit_subscriptions",
+    "solana_kit_surfpool",
+    "solana_kit_system",
+    "solana_kit_test_support",
+    "solana_kit_token",
+    "solana_kit_token_2022",
+    "solana_kit_wallet",
+    "solana_kit_wasi"
+  ],
+  "changed_files": [
+    "Cargo.lock",
+    "Cargo.toml",
+    "crates/solana_kit_account_compression/CHANGELOG.md",
+    "crates/solana_kit_account_compression/Cargo.toml",
+    "crates/solana_kit_address_lookup_table/CHANGELOG.md",
+    "crates/solana_kit_address_lookup_table/Cargo.toml",
+    "crates/solana_kit_anchor/CHANGELOG.md",
+    "crates/solana_kit_anchor/Cargo.toml",
+    "crates/solana_kit_associated_token_account/CHANGELOG.md",
+    "crates/solana_kit_associated_token_account/Cargo.toml",
+    "crates/solana_kit_attestation_service/CHANGELOG.md",
+    "crates/solana_kit_attestation_service/Cargo.toml",
+    "crates/solana_kit_browser/Cargo.toml",
+    "crates/solana_kit_client/Cargo.toml",
+    "crates/solana_kit_compute_budget/CHANGELOG.md",
+    "crates/solana_kit_compute_budget/Cargo.toml",
+    "crates/solana_kit_config/CHANGELOG.md",
+    "crates/solana_kit_config/Cargo.toml",
+    "crates/solana_kit_core/CHANGELOG.md",
+    "crates/solana_kit_core/Cargo.toml",
+    "crates/solana_kit_dapp_publisher/CHANGELOG.md",
+    "crates/solana_kit_dapp_publisher/Cargo.toml",
+    "crates/solana_kit_dapp_publisher_cli/Cargo.toml",
+    "crates/solana_kit_helius/CHANGELOG.md",
+    "crates/solana_kit_helius/Cargo.toml",
+    "crates/solana_kit_jupiter/Cargo.toml",
+    "crates/solana_kit_loader/CHANGELOG.md",
+    "crates/solana_kit_loader/Cargo.toml",
+    "crates/solana_kit_memo/CHANGELOG.md",
+    "crates/solana_kit_memo/Cargo.toml",
+    "crates/solana_kit_mpl_bubblegum/CHANGELOG.md",
+    "crates/solana_kit_mpl_bubblegum/Cargo.toml",
+    "crates/solana_kit_mpl_core/CHANGELOG.md",
+    "crates/solana_kit_mpl_core/Cargo.toml",
+    "crates/solana_kit_mpl_token_metadata/CHANGELOG.md",
+    "crates/solana_kit_mpl_token_metadata/Cargo.toml",
+    "crates/solana_kit_native/Cargo.toml",
+    "crates/solana_kit_privacy_rings/Cargo.toml",
+    "crates/solana_kit_pyth/CHANGELOG.md",
+    "crates/solana_kit_pyth/Cargo.toml",
+    "crates/solana_kit_signers/Cargo.toml",
+    "crates/solana_kit_sns/CHANGELOG.md",
+    "crates/solana_kit_sns/Cargo.toml",
+    "crates/solana_kit_squads/CHANGELOG.md",
+    "crates/solana_kit_squads/Cargo.toml",
+    "crates/solana_kit_stake/CHANGELOG.md",
+    "crates/solana_kit_stake/Cargo.toml",
+    "crates/solana_kit_subscriptions/CHANGELOG.md",
+    "crates/solana_kit_subscriptions/Cargo.toml",
+    "crates/solana_kit_surfpool/CHANGELOG.md",
+    "crates/solana_kit_surfpool/Cargo.toml",
+    "crates/solana_kit_system/CHANGELOG.md",
+    "crates/solana_kit_system/Cargo.toml",
+    "crates/solana_kit_test_support/Cargo.toml",
+    "crates/solana_kit_token/CHANGELOG.md",
+    "crates/solana_kit_token/Cargo.toml",
+    "crates/solana_kit_token_2022/CHANGELOG.md",
+    "crates/solana_kit_token_2022/Cargo.toml",
+    "crates/solana_kit_wallet/CHANGELOG.md",
+    "crates/solana_kit_wallet/Cargo.toml",
+    "crates/solana_kit_wasi/Cargo.toml",
+    "packages/codama-renderers-rust-solana-kit/package-lock.json",
+    "packages/codama-renderers-rust-solana-kit/package.json"
+  ],
+  "package_publications": [
+    {
+      "package": "codama_renderers_rust_solana_kit",
+      "ecosystem": "npm",
+      "registry": "npm",
+      "version": "0.2.3",
+      "mode": "external",
+      "trusted_publishing": {
+        "enabled": true,
+        "mode": "preferred",
+        "repository": "pina-rs/solana_kit",
+        "workflow": "publish.yml",
+        "environment": "npm-release"
+      }
+    },
+    {
+      "package": "solana_kit_anchor",
+      "ecosystem": "cargo",
+      "registry": "crates_io",
+      "version": "0.2.3",
+      "mode": "builtin",
+      "trusted_publishing": {
+        "enabled": true,
+        "mode": "preferred",
+        "repository": "pina-rs/solana_kit",
+        "workflow": "publish.yml",
+        "environment": null
+      }
+    },
+    {
+      "package": "solana_kit_associated_token_account",
+      "ecosystem": "cargo",
+      "registry": "crates_io",
+      "version": "0.2.3",
+      "mode": "builtin",
+      "trusted_publishing": {
+        "enabled": true,
+        "mode": "preferred",
+        "repository": "pina-rs/solana_kit",
+        "workflow": "publish.yml",
+        "environment": null
+      }
+    },
+    {
+      "package": "solana_kit_browser",
+      "ecosystem": "cargo",
+      "registry": "crates_io",
+      "version": "0.2.3",
+      "mode": "builtin",
+      "trusted_publishing": {
+        "enabled": true,
+        "mode": "preferred",
+        "repository": "pina-rs/solana_kit",
+        "workflow": "publish.yml",
+        "environment": null
+      }
+    },
+    {
+      "package": "solana_kit_client",
+      "ecosystem": "cargo",
+      "registry": "crates_io",
+      "version": "0.2.3",
+      "mode": "builtin",
+      "trusted_publishing": {
+        "enabled": true,
+        "mode": "preferred",
+        "repository": "pina-rs/solana_kit",
+        "workflow": "publish.yml",
+        "environment": null
+      }
+    },
+    {
+      "package": "solana_kit_compute_budget",
+      "ecosystem": "cargo",
+      "registry": "crates_io",
+      "version": "0.2.3",
+      "mode": "builtin",
+      "trusted_publishing": {
+        "enabled": true,
+        "mode": "preferred",
+        "repository": "pina-rs/solana_kit",
+        "workflow": "publish.yml",
+        "environment": null
+      }
+    },
+    {
+      "package": "solana_kit_core",
+      "ecosystem": "cargo",
+      "registry": "crates_io",
+      "version": "0.2.3",
+      "mode": "builtin",
+      "trusted_publishing": {
+        "enabled": true,
+        "mode": "preferred",
+        "repository": "pina-rs/solana_kit",
+        "workflow": "publish.yml",
+        "environment": null
+      }
+    },
+    {
+      "package": "solana_kit_memo",
+      "ecosystem": "cargo",
+      "registry": "crates_io",
+      "version": "0.2.3",
+      "mode": "builtin",
+      "trusted_publishing": {
+        "enabled": true,
+        "mode": "preferred",
+        "repository": "pina-rs/solana_kit",
+        "workflow": "publish.yml",
+        "environment": null
+      }
+    },
+    {
+      "package": "solana_kit_native",
+      "ecosystem": "cargo",
+      "registry": "crates_io",
+      "version": "0.2.3",
+      "mode": "builtin",
+      "trusted_publishing": {
+        "enabled": true,
+        "mode": "preferred",
+        "repository": "pina-rs/solana_kit",
+        "workflow": "publish.yml",
+        "environment": null
+      }
+    },
+    {
+      "package": "solana_kit_signers",
+      "ecosystem": "cargo",
+      "registry": "crates_io",
+      "version": "0.2.3",
+      "mode": "builtin",
+      "trusted_publishing": {
+        "enabled": true,
+        "mode": "preferred",
+        "repository": "pina-rs/solana_kit",
+        "workflow": "publish.yml",
+        "environment": null
+      }
+    },
+    {
+      "package": "solana_kit_surfpool",
+      "ecosystem": "cargo",
+      "registry": "crates_io",
+      "version": "0.2.3",
+      "mode": "builtin",
+      "trusted_publishing": {
+        "enabled": true,
+        "mode": "preferred",
+        "repository": "pina-rs/solana_kit",
+        "workflow": "publish.yml",
+        "environment": null
+      }
+    },
+    {
+      "package": "solana_kit_system",
+      "ecosystem": "cargo",
+      "registry": "crates_io",
+      "version": "0.2.3",
+      "mode": "builtin",
+      "trusted_publishing": {
+        "enabled": true,
+        "mode": "preferred",
+        "repository": "pina-rs/solana_kit",
+        "workflow": "publish.yml",
+        "environment": null
+      }
+    },
+    {
+      "package": "solana_kit_wallet",
+      "ecosystem": "cargo",
+      "registry": "crates_io",
+      "version": "0.3.3",
+      "mode": "builtin",
+      "trusted_publishing": {
+        "enabled": true,
+        "mode": "preferred",
+        "repository": "pina-rs/solana_kit",
+        "workflow": "publish.yml",
+        "environment": null
+      }
+    },
+    {
+      "package": "solana_kit_wasi",
+      "ecosystem": "cargo",
+      "registry": "crates_io",
+      "version": "0.2.3",
+      "mode": "builtin",
+      "trusted_publishing": {
+        "enabled": true,
+        "mode": "preferred",
+        "repository": "pina-rs/solana_kit",
+        "workflow": "publish.yml",
+        "environment": null
+      }
+    }
+  ],
+  "updated_changelogs": [
+    "crates/solana_kit_account_compression/CHANGELOG.md",
+    "crates/solana_kit_address_lookup_table/CHANGELOG.md",
+    "crates/solana_kit_anchor/CHANGELOG.md",
+    "crates/solana_kit_associated_token_account/CHANGELOG.md",
+    "crates/solana_kit_attestation_service/CHANGELOG.md",
+    "crates/solana_kit_compute_budget/CHANGELOG.md",
+    "crates/solana_kit_config/CHANGELOG.md",
+    "crates/solana_kit_core/CHANGELOG.md",
+    "crates/solana_kit_dapp_publisher/CHANGELOG.md",
+    "crates/solana_kit_helius/CHANGELOG.md",
+    "crates/solana_kit_loader/CHANGELOG.md",
+    "crates/solana_kit_memo/CHANGELOG.md",
+    "crates/solana_kit_mpl_bubblegum/CHANGELOG.md",
+    "crates/solana_kit_mpl_core/CHANGELOG.md",
+    "crates/solana_kit_mpl_token_metadata/CHANGELOG.md",
+    "crates/solana_kit_pyth/CHANGELOG.md",
+    "crates/solana_kit_sns/CHANGELOG.md",
+    "crates/solana_kit_squads/CHANGELOG.md",
+    "crates/solana_kit_stake/CHANGELOG.md",
+    "crates/solana_kit_subscriptions/CHANGELOG.md",
+    "crates/solana_kit_surfpool/CHANGELOG.md",
+    "crates/solana_kit_system/CHANGELOG.md",
+    "crates/solana_kit_token/CHANGELOG.md",
+    "crates/solana_kit_token_2022/CHANGELOG.md",
+    "crates/solana_kit_wallet/CHANGELOG.md"
+  ],
+  "deleted_changesets": [
+    ".changeset/agave-4-5-client.md",
+    ".changeset/kit-8-6-0.md",
+    ".changeset/surfpool-cli.md"
+  ],
+  "changesets": [
+    {
+      "path": ".changeset/agave-4-5-client.md",
+      "summary": "Read Agave 4.5 reward, v1 account, and ATA fields",
+      "details": "`getBlock` rewards accept `BlockRevenueSharing`, `DeactivatedStake`, and `VATDebit`, and can list more than one entry for the same stake account. The original four reward names still accept their lowercase spellings. `getInflationReward` keeps `amount` as the combined total and adds `blockRewardAmount`.\n\nVersion-one transactions may lock 96 accounts. The 4096-byte packet limit is unchanged. Legacy and version-zero validator locks stay at 64.\n\n`CreateWithArgs` builds and parses the seven-byte associated-token payload, including optional bump and account-length hints and an optional rent sysvar. The existing create, idempotent create, and nested recovery instructions are unchanged.",
+      "targets": [
+        {
+          "id": "solana_kit_client",
+          "kind": "package",
+          "bump": "minor",
+          "origin": "direct-change",
+          "evidence_refs": [],
+          "change_type": "minor"
+        },
+        {
+          "id": "solana_kit_core",
+          "kind": "package",
+          "bump": "minor",
+          "origin": "direct-change",
+          "evidence_refs": [],
+          "change_type": "minor"
+        },
+        {
+          "id": "solana_kit_associated_token_account",
+          "kind": "package",
+          "bump": "minor",
+          "origin": "direct-change",
+          "evidence_refs": [],
+          "change_type": "minor"
+        }
+      ],
+      "context": {
+        "provider": "github",
+        "host": "github.com",
+        "capabilities": {
+          "commit_web_urls": true,
+          "actor_profiles": true,
+          "review_request_lookup": true,
+          "related_issues": true,
+          "issue_comments": true
+        },
+        "introduced": {
+          "actor": {
+            "provider": "github",
+            "host": "github.com",
+            "id": null,
+            "login": "ifiokjr",
+            "display_name": "ifiokjr",
+            "url": "https://github.com/ifiokjr",
+            "source": "review_request_author"
+          },
+          "commit": {
+            "provider": "github",
+            "host": "github.com",
+            "sha": "b82f3f3838aa334d2e82c4e45942a0f7e177bcea",
+            "short_sha": "b82f3f3",
+            "url": "https://github.com/pina-rs/solana_kit/commit/b82f3f3838aa334d2e82c4e45942a0f7e177bcea",
+            "authored_at": "2026-12-02T09:05:11Z",
+            "committed_at": "2026-12-02T09:05:11Z",
+            "author_name": "Ifiok Jr.",
+            "author_email": "1160934+ifiokjr@users.noreply.github.com"
+          },
+          "review_request": {
+            "provider": "github",
+            "host": "github.com",
+            "kind": "pull_request",
+            "id": "#210",
+            "title": "Accept Agave 4.5 reward, v1 account, and ATA client fields",
+            "url": "https://github.com/pina-rs/solana_kit/pull/210",
+            "author": {
+              "provider": "github",
+              "host": "github.com",
+              "id": null,
+              "login": "ifiokjr",
+              "display_name": "ifiokjr",
+              "url": "https://github.com/ifiokjr",
+              "source": "review_request_author"
+            }
+          }
+        },
+        "last_updated": {
+          "actor": {
+            "provider": "github",
+            "host": "github.com",
+            "id": null,
+            "login": "ifiokjr",
+            "display_name": "ifiokjr",
+            "url": "https://github.com/ifiokjr",
+            "source": "review_request_author"
+          },
+          "commit": {
+            "provider": "github",
+            "host": "github.com",
+            "sha": "b82f3f3838aa334d2e82c4e45942a0f7e177bcea",
+            "short_sha": "b82f3f3",
+            "url": "https://github.com/pina-rs/solana_kit/commit/b82f3f3838aa334d2e82c4e45942a0f7e177bcea",
+            "authored_at": "2026-12-02T09:05:11Z",
+            "committed_at": "2026-12-02T09:05:11Z",
+            "author_name": "Ifiok Jr.",
+            "author_email": "1160934+ifiokjr@users.noreply.github.com"
+          },
+          "review_request": {
+            "provider": "github",
+            "host": "github.com",
+            "kind": "pull_request",
+            "id": "#210",
+            "title": "Accept Agave 4.5 reward, v1 account, and ATA client fields",
+            "url": "https://github.com/pina-rs/solana_kit/pull/210",
+            "author": {
+              "provider": "github",
+              "host": "github.com",
+              "id": null,
+              "login": "ifiokjr",
+              "display_name": "ifiokjr",
+              "url": "https://github.com/ifiokjr",
+              "source": "review_request_author"
+            }
+          }
+        },
+        "related_issues": []
+      }
+    },
+    {
+      "path": ".changeset/kit-8-6-0.md",
+      "summary": "Track Kit 8.6.0 and reject small-order signatures",
+      "details": "Ed25519 verification rejects small-order public keys and small-order signature\nnonces, including the all-zero address and non-canonical encodings of those\npoints. Real signatures still verify.\n\n`signers_from_instruction_plan` lists signer addresses on an instruction plan\nand skips message packers. `decompile_transaction_config` rebuilds a\nversion-one config from its mask and values. JSON transaction introspection\nreads `transactionConfig` instead of treating it as empty.\n`LEGACY_TRANSACTION_SIZE_LIMIT` and `V1_TRANSACTION_SIZE_LIMIT` name the\nexisting packet limits.\n\n`require_feature_version` accepts a wallet feature at or above the required\ndotted version. Browser wallets report `walletFeatureVersionUnsupported`,\n`walletInvalidMessageSignature`, and `walletInvalidNumberOfOutputs` when a\nfeature is too old, a returned signature does not verify, or the wallet\nreturns the wrong number of outputs.",
+      "targets": [
+        {
+          "id": "solana_kit_core",
+          "kind": "package",
+          "bump": "minor",
+          "origin": "direct-change",
+          "evidence_refs": [],
+          "change_type": "minor"
+        },
+        {
+          "id": "solana_kit_client",
+          "kind": "package",
+          "bump": "minor",
+          "origin": "direct-change",
+          "evidence_refs": [],
+          "change_type": "minor"
+        },
+        {
+          "id": "solana_kit_signers",
+          "kind": "package",
+          "bump": "minor",
+          "origin": "direct-change",
+          "evidence_refs": [],
+          "change_type": "minor"
+        },
+        {
+          "id": "solana_kit_browser",
+          "kind": "package",
+          "bump": "patch",
+          "origin": "direct-change",
+          "evidence_refs": [],
+          "change_type": "patch"
+        },
+        {
+          "id": "solana_kit_wallet",
+          "kind": "package",
+          "bump": "minor",
+          "origin": "direct-change",
+          "evidence_refs": [],
+          "change_type": "minor"
+        }
+      ],
+      "context": {
+        "provider": "github",
+        "host": "github.com",
+        "capabilities": {
+          "commit_web_urls": true,
+          "actor_profiles": true,
+          "review_request_lookup": true,
+          "related_issues": true,
+          "issue_comments": true
+        },
+        "introduced": {
+          "actor": {
+            "provider": "github",
+            "host": "github.com",
+            "id": null,
+            "login": "ifiokjr",
+            "display_name": "ifiokjr",
+            "url": "https://github.com/ifiokjr",
+            "source": "review_request_author"
+          },
+          "commit": {
+            "provider": "github",
+            "host": "github.com",
+            "sha": "4914891a982daacd9e5dac90ce2ca569ec9532f4",
+            "short_sha": "4914891",
+            "url": "https://github.com/pina-rs/solana_kit/commit/4914891a982daacd9e5dac90ce2ca569ec9532f4",
+            "authored_at": "2026-12-02T12:15:06Z",
+            "committed_at": "2026-12-02T12:15:06Z",
+            "author_name": "Ifiok Jr.",
+            "author_email": "1160934+ifiokjr@users.noreply.github.com"
+          },
+          "review_request": {
+            "provider": "github",
+            "host": "github.com",
+            "kind": "pull_request",
+            "id": "#212",
+            "title": "Track @solana/kit 8.6.0 and reject small-order Ed25519 signatures",
+            "url": "https://github.com/pina-rs/solana_kit/pull/212",
+            "author": {
+              "provider": "github",
+              "host": "github.com",
+              "id": null,
+              "login": "ifiokjr",
+              "display_name": "ifiokjr",
+              "url": "https://github.com/ifiokjr",
+              "source": "review_request_author"
+            }
+          }
+        },
+        "last_updated": {
+          "actor": {
+            "provider": "github",
+            "host": "github.com",
+            "id": null,
+            "login": "ifiokjr",
+            "display_name": "ifiokjr",
+            "url": "https://github.com/ifiokjr",
+            "source": "review_request_author"
+          },
+          "commit": {
+            "provider": "github",
+            "host": "github.com",
+            "sha": "4914891a982daacd9e5dac90ce2ca569ec9532f4",
+            "short_sha": "4914891",
+            "url": "https://github.com/pina-rs/solana_kit/commit/4914891a982daacd9e5dac90ce2ca569ec9532f4",
+            "authored_at": "2026-12-02T12:15:06Z",
+            "committed_at": "2026-12-02T12:15:06Z",
+            "author_name": "Ifiok Jr.",
+            "author_email": "1160934+ifiokjr@users.noreply.github.com"
+          },
+          "review_request": {
+            "provider": "github",
+            "host": "github.com",
+            "kind": "pull_request",
+            "id": "#212",
+            "title": "Track @solana/kit 8.6.0 and reject small-order Ed25519 signatures",
+            "url": "https://github.com/pina-rs/solana_kit/pull/212",
+            "author": {
+              "provider": "github",
+              "host": "github.com",
+              "id": null,
+              "login": "ifiokjr",
+              "display_name": "ifiokjr",
+              "url": "https://github.com/ifiokjr",
+              "source": "review_request_author"
+            }
+          }
+        },
+        "related_issues": []
+      }
+    },
+    {
+      "path": ".changeset/surfpool-cli.md",
+      "summary": "Start local Surfpool through the devenv CLI",
+      "details": "Locate Surfpool 1.8.0 from `SOLANA_KIT_SURFPOOL` or `PATH` instead of linking\n`surfpool-sdk`. `OwnedSurfpool` passes `--tpu-quic-port 0` so the 1.8 CLI does\nnot bind UDP 8004. `devenv shell` installs that CLI. Tests that start it skip\nwhen the binary is absent.",
+      "targets": [
+        {
+          "id": "solana_kit_native",
+          "kind": "package",
+          "bump": "patch",
+          "origin": "direct-change",
+          "evidence_refs": [],
+          "change_type": "patch"
+        }
+      ],
+      "context": {
+        "provider": "github",
+        "host": "github.com",
+        "capabilities": {
+          "commit_web_urls": true,
+          "actor_profiles": true,
+          "review_request_lookup": true,
+          "related_issues": true,
+          "issue_comments": true
+        },
+        "introduced": {
+          "actor": {
+            "provider": "github",
+            "host": "github.com",
+            "id": null,
+            "login": "ifiokjr",
+            "display_name": "ifiokjr",
+            "url": "https://github.com/ifiokjr",
+            "source": "review_request_author"
+          },
+          "commit": {
+            "provider": "github",
+            "host": "github.com",
+            "sha": "112c6420540a81e0451ab8c775df8101b0b4525d",
+            "short_sha": "112c642",
+            "url": "https://github.com/pina-rs/solana_kit/commit/112c6420540a81e0451ab8c775df8101b0b4525d",
+            "authored_at": "2026-12-02T10:35:10Z",
+            "committed_at": "2026-12-02T10:35:10Z",
+            "author_name": "Ifiok Jr.",
+            "author_email": "1160934+ifiokjr@users.noreply.github.com"
+          },
+          "review_request": {
+            "provider": "github",
+            "host": "github.com",
+            "kind": "pull_request",
+            "id": "#211",
+            "title": "feat(native): start local Surfpool through the devenv CLI",
+            "url": "https://github.com/pina-rs/solana_kit/pull/211",
+            "author": {
+              "provider": "github",
+              "host": "github.com",
+              "id": null,
+              "login": "ifiokjr",
+              "display_name": "ifiokjr",
+              "url": "https://github.com/ifiokjr",
+              "source": "review_request_author"
+            }
+          }
+        },
+        "last_updated": {
+          "actor": {
+            "provider": "github",
+            "host": "github.com",
+            "id": null,
+            "login": "ifiokjr",
+            "display_name": "ifiokjr",
+            "url": "https://github.com/ifiokjr",
+            "source": "review_request_author"
+          },
+          "commit": {
+            "provider": "github",
+            "host": "github.com",
+            "sha": "112c6420540a81e0451ab8c775df8101b0b4525d",
+            "short_sha": "112c642",
+            "url": "https://github.com/pina-rs/solana_kit/commit/112c6420540a81e0451ab8c775df8101b0b4525d",
+            "authored_at": "2026-12-02T10:35:10Z",
+            "committed_at": "2026-12-02T10:35:10Z",
+            "author_name": "Ifiok Jr.",
+            "author_email": "1160934+ifiokjr@users.noreply.github.com"
+          },
+          "review_request": {
+            "provider": "github",
+            "host": "github.com",
+            "kind": "pull_request",
+            "id": "#211",
+            "title": "feat(native): start local Surfpool through the devenv CLI",
+            "url": "https://github.com/pina-rs/solana_kit/pull/211",
+            "author": {
+              "provider": "github",
+              "host": "github.com",
+              "id": null,
+              "login": "ifiokjr",
+              "display_name": "ifiokjr",
+              "url": "https://github.com/ifiokjr",
+              "source": "review_request_author"
+            }
+          }
+        },
+        "related_issues": []
+      }
+    }
+  ],
+  "changelogs": [
+    {
+      "owner_id": "solana_kit_account_compression",
+      "owner_kind": "package",
+      "output": "default",
+      "stream": "default",
+      "path": "crates/solana_kit_account_compression/CHANGELOG.md",
+      "format": "keep_a_changelog",
+      "notes": {
+        "title": "solana_kit_account_compression [0.1.5](https://github.com/pina-rs/solana_kit/releases/tag/solana_kit_account_compression/v0.1.5) (2026-12-04)",
+        "summary": [],
+        "sections": [
+          {
+            "title": "Changed",
+            "collapsed": false,
+            "entries": [
+              "- **No package-specific changes were recorded; `solana_kit_account_compression` was updated to 0.1.5.**"
+            ]
+          }
+        ]
+      },
+      "rendered": "## solana_kit_account_compression [0.1.5](https://github.com/pina-rs/solana_kit/releases/tag/solana_kit_account_compression/v0.1.5) (2026-12-04)\n\n### Changed\n\n- **No package-specific changes were recorded; `solana_kit_account_compression` was updated to 0.1.5.**"
+    },
+    {
+      "owner_id": "solana_kit_address_lookup_table",
+      "owner_kind": "package",
+      "output": "default",
+      "stream": "default",
+      "path": "crates/solana_kit_address_lookup_table/CHANGELOG.md",
+      "format": "keep_a_changelog",
+      "notes": {
+        "title": "solana_kit_address_lookup_table [0.1.5](https://github.com/pina-rs/solana_kit/releases/tag/solana_kit_address_lookup_table/v0.1.5) (2026-12-04)",
+        "summary": [],
+        "sections": [
+          {
+            "title": "Changed",
+            "collapsed": false,
+            "entries": [
+              "- **No package-specific changes were recorded; `solana_kit_address_lookup_table` was updated to 0.1.5.**"
+            ]
+          }
+        ]
+      },
+      "rendered": "## solana_kit_address_lookup_table [0.1.5](https://github.com/pina-rs/solana_kit/releases/tag/solana_kit_address_lookup_table/v0.1.5) (2026-12-04)\n\n### Changed\n\n- **No package-specific changes were recorded; `solana_kit_address_lookup_table` was updated to 0.1.5.**"
+    },
+    {
+      "owner_id": "solana_kit_anchor",
+      "owner_kind": "package",
+      "output": "default",
+      "stream": "default",
+      "path": "crates/solana_kit_anchor/CHANGELOG.md",
+      "format": "keep_a_changelog",
+      "notes": {
+        "title": "solana_kit_anchor [0.2.3](https://github.com/pina-rs/solana_kit/releases/tag/solana_kit_anchor/v0.2.3) (2026-12-04)",
+        "summary": [],
+        "sections": [
+          {
+            "title": "Changed",
+            "collapsed": false,
+            "entries": [
+              "- **No package-specific changes were recorded; `solana_kit_anchor` was updated to 0.2.3.**"
+            ]
+          }
+        ]
+      },
+      "rendered": "## solana_kit_anchor [0.2.3](https://github.com/pina-rs/solana_kit/releases/tag/solana_kit_anchor/v0.2.3) (2026-12-04)\n\n### Changed\n\n- **No package-specific changes were recorded; `solana_kit_anchor` was updated to 0.2.3.**"
+    },
+    {
+      "owner_id": "solana_kit_associated_token_account",
+      "owner_kind": "package",
+      "output": "default",
+      "stream": "default",
+      "path": "crates/solana_kit_associated_token_account/CHANGELOG.md",
+      "format": "keep_a_changelog",
+      "notes": {
+        "title": "solana_kit_associated_token_account [0.2.3](https://github.com/pina-rs/solana_kit/releases/tag/solana_kit_associated_token_account/v0.2.3) (2026-12-04)",
+        "summary": [],
+        "sections": [
+          {
+            "title": "Features",
+            "collapsed": false,
+            "entries": [
+              "#### Read Agave 4.5 reward, v1 account, and ATA fields\n\n_Owner:_ [@ifiokjr](https://github.com/ifiokjr) · _Review:_ [PR #210](https://github.com/pina-rs/solana_kit/pull/210)\n\n`getBlock` rewards accept `BlockRevenueSharing`, `DeactivatedStake`, and `VATDebit`, and can list more than one entry for the same stake account. The original four reward names still accept their lowercase spellings. `getInflationReward` keeps `amount` as the combined total and adds `blockRewardAmount`.\n\nVersion-one transactions may lock 96 accounts. The 4096-byte packet limit is unchanged. Legacy and version-zero validator locks stay at 64.\n\n`CreateWithArgs` builds and parses the seven-byte associated-token payload, including optional bump and account-length hints and an optional rent sysvar. The existing create, idempotent create, and nested recovery instructions are unchanged."
+            ]
+          }
+        ]
+      },
+      "rendered": "## solana_kit_associated_token_account [0.2.3](https://github.com/pina-rs/solana_kit/releases/tag/solana_kit_associated_token_account/v0.2.3) (2026-12-04)\n\n### Features\n\n#### Read Agave 4.5 reward, v1 account, and ATA fields\n\n_Owner:_ [@ifiokjr](https://github.com/ifiokjr) · _Review:_ [PR #210](https://github.com/pina-rs/solana_kit/pull/210)\n\n`getBlock` rewards accept `BlockRevenueSharing`, `DeactivatedStake`, and `VATDebit`, and can list more than one entry for the same stake account. The original four reward names still accept their lowercase spellings. `getInflationReward` keeps `amount` as the combined total and adds `blockRewardAmount`.\n\nVersion-one transactions may lock 96 accounts. The 4096-byte packet limit is unchanged. Legacy and version-zero validator locks stay at 64.\n\n`CreateWithArgs` builds and parses the seven-byte associated-token payload, including optional bump and account-length hints and an optional rent sysvar. The existing create, idempotent create, and nested recovery instructions are unchanged."
+    },
+    {
+      "owner_id": "solana_kit_attestation_service",
+      "owner_kind": "package",
+      "output": "default",
+      "stream": "default",
+      "path": "crates/solana_kit_attestation_service/CHANGELOG.md",
+      "format": "keep_a_changelog",
+      "notes": {
+        "title": "solana_kit_attestation_service [0.1.5](https://github.com/pina-rs/solana_kit/releases/tag/solana_kit_attestation_service/v0.1.5) (2026-12-04)",
+        "summary": [],
+        "sections": [
+          {
+            "title": "Changed",
+            "collapsed": false,
+            "entries": [
+              "- **No package-specific changes were recorded; `solana_kit_attestation_service` was updated to 0.1.5.**"
+            ]
+          }
+        ]
+      },
+      "rendered": "## solana_kit_attestation_service [0.1.5](https://github.com/pina-rs/solana_kit/releases/tag/solana_kit_attestation_service/v0.1.5) (2026-12-04)\n\n### Changed\n\n- **No package-specific changes were recorded; `solana_kit_attestation_service` was updated to 0.1.5.**"
+    },
+    {
+      "owner_id": "solana_kit_compute_budget",
+      "owner_kind": "package",
+      "output": "default",
+      "stream": "default",
+      "path": "crates/solana_kit_compute_budget/CHANGELOG.md",
+      "format": "keep_a_changelog",
+      "notes": {
+        "title": "solana_kit_compute_budget [0.2.3](https://github.com/pina-rs/solana_kit/releases/tag/solana_kit_compute_budget/v0.2.3) (2026-12-04)",
+        "summary": [],
+        "sections": [
+          {
+            "title": "Changed",
+            "collapsed": false,
+            "entries": [
+              "- **No package-specific changes were recorded; `solana_kit_compute_budget` was updated to 0.2.3.**"
+            ]
+          }
+        ]
+      },
+      "rendered": "## solana_kit_compute_budget [0.2.3](https://github.com/pina-rs/solana_kit/releases/tag/solana_kit_compute_budget/v0.2.3) (2026-12-04)\n\n### Changed\n\n- **No package-specific changes were recorded; `solana_kit_compute_budget` was updated to 0.2.3.**"
+    },
+    {
+      "owner_id": "solana_kit_config",
+      "owner_kind": "package",
+      "output": "default",
+      "stream": "default",
+      "path": "crates/solana_kit_config/CHANGELOG.md",
+      "format": "keep_a_changelog",
+      "notes": {
+        "title": "solana_kit_config [0.1.5](https://github.com/pina-rs/solana_kit/releases/tag/solana_kit_config/v0.1.5) (2026-12-04)",
+        "summary": [],
+        "sections": [
+          {
+            "title": "Changed",
+            "collapsed": false,
+            "entries": [
+              "- **No package-specific changes were recorded; `solana_kit_config` was updated to 0.1.5.**"
+            ]
+          }
+        ]
+      },
+      "rendered": "## solana_kit_config [0.1.5](https://github.com/pina-rs/solana_kit/releases/tag/solana_kit_config/v0.1.5) (2026-12-04)\n\n### Changed\n\n- **No package-specific changes were recorded; `solana_kit_config` was updated to 0.1.5.**"
+    },
+    {
+      "owner_id": "sdk",
+      "owner_kind": "group",
+      "output": "default",
+      "stream": "default",
+      "path": "crates/solana_kit_core/CHANGELOG.md",
+      "format": "keep_a_changelog",
+      "notes": {
+        "title": "[0.2.3](https://github.com/pina-rs/solana_kit/releases/tag/v0.2.3) (2026-12-04)",
+        "summary": [
+          "Grouped release for `sdk`."
+        ],
+        "sections": [
+          {
+            "title": "Features",
+            "collapsed": false,
+            "entries": [
+              "#### Read Agave 4.5 reward, v1 account, and ATA fields\n\n_Packages:_ 🟠 _solana_kit_core_, 🟠 _solana_kit_client_\n\n_Owner:_ [@ifiokjr](https://github.com/ifiokjr) · _Review:_ [PR #210](https://github.com/pina-rs/solana_kit/pull/210)\n\n`getBlock` rewards accept `BlockRevenueSharing`, `DeactivatedStake`, and `VATDebit`, and can list more than one entry for the same stake account. The original four reward names still accept their lowercase spellings. `getInflationReward` keeps `amount` as the combined total and adds `blockRewardAmount`.\n\nVersion-one transactions may lock 96 accounts. The 4096-byte packet limit is unchanged. Legacy and version-zero validator locks stay at 64.\n\n`CreateWithArgs` builds and parses the seven-byte associated-token payload, including optional bump and account-length hints and an optional rent sysvar. The existing create, idempotent create, and nested recovery instructions are unchanged.",
+              "#### Track Kit 8.6.0 and reject small-order signatures\n\n_Packages:_ 🟠 _solana_kit_core_, 🟠 _solana_kit_client_, 🟠 _solana_kit_signers_, 🟢 _solana_kit_browser_\n\n_Owner:_ [@ifiokjr](https://github.com/ifiokjr) · _Review:_ [PR #212](https://github.com/pina-rs/solana_kit/pull/212)\n\nEd25519 verification rejects small-order public keys and small-order signature\nnonces, including the all-zero address and non-canonical encodings of those\npoints. Real signatures still verify.\n\n`signers_from_instruction_plan` lists signer addresses on an instruction plan\nand skips message packers. `decompile_transaction_config` rebuilds a\nversion-one config from its mask and values. JSON transaction introspection\nreads `transactionConfig` instead of treating it as empty.\n`LEGACY_TRANSACTION_SIZE_LIMIT` and `V1_TRANSACTION_SIZE_LIMIT` name the\nexisting packet limits.\n\n`require_feature_version` accepts a wallet feature at or above the required\ndotted version. Browser wallets report `walletFeatureVersionUnsupported`,\n`walletInvalidMessageSignature`, and `walletInvalidNumberOfOutputs` when a\nfeature is too old, a returned signature does not verify, or the wallet\nreturns the wrong number of outputs."
+            ]
+          },
+          {
+            "title": "Fixes",
+            "collapsed": false,
+            "entries": [
+              "#### Start local Surfpool through the devenv CLI\n\n_Packages:_ 🟢 _solana_kit_native_\n\n_Owner:_ [@ifiokjr](https://github.com/ifiokjr) · _Review:_ [PR #211](https://github.com/pina-rs/solana_kit/pull/211)\n\nLocate Surfpool 1.8.0 from `SOLANA_KIT_SURFPOOL` or `PATH` instead of linking\n`surfpool-sdk`. `OwnedSurfpool` passes `--tpu-quic-port 0` so the 1.8 CLI does\nnot bind UDP 8004. `devenv shell` installs that CLI. Tests that start it skip\nwhen the binary is absent."
+            ]
+          }
+        ]
+      },
+      "rendered": "## [0.2.3](https://github.com/pina-rs/solana_kit/releases/tag/v0.2.3) (2026-12-04)\n\nGrouped release for `sdk`.\n\n### Features\n\n#### Read Agave 4.5 reward, v1 account, and ATA fields\n\n_Packages:_ 🟠 _solana_kit_core_, 🟠 _solana_kit_client_\n\n_Owner:_ [@ifiokjr](https://github.com/ifiokjr) · _Review:_ [PR #210](https://github.com/pina-rs/solana_kit/pull/210)\n\n`getBlock` rewards accept `BlockRevenueSharing`, `DeactivatedStake`, and `VATDebit`, and can list more than one entry for the same stake account. The original four reward names still accept their lowercase spellings. `getInflationReward` keeps `amount` as the combined total and adds `blockRewardAmount`.\n\nVersion-one transactions may lock 96 accounts. The 4096-byte packet limit is unchanged. Legacy and version-zero validator locks stay at 64.\n\n`CreateWithArgs` builds and parses the seven-byte associated-token payload, including optional bump and account-length hints and an optional rent sysvar. The existing create, idempotent create, and nested recovery instructions are unchanged.\n\n#### Track Kit 8.6.0 and reject small-order signatures\n\n_Packages:_ 🟠 _solana_kit_core_, 🟠 _solana_kit_client_, 🟠 _solana_kit_signers_, 🟢 _solana_kit_browser_\n\n_Owner:_ [@ifiokjr](https://github.com/ifiokjr) · _Review:_ [PR #212](https://github.com/pina-rs/solana_kit/pull/212)\n\nEd25519 verification rejects small-order public keys and small-order signature\nnonces, including the all-zero address and non-canonical encodings of those\npoints. Real signatures still verify.\n\n`signers_from_instruction_plan` lists signer addresses on an instruction plan\nand skips message packers. `decompile_transaction_config` rebuilds a\nversion-one config from its mask and values. JSON transaction introspection\nreads `transactionConfig` instead of treating it as empty.\n`LEGACY_TRANSACTION_SIZE_LIMIT` and `V1_TRANSACTION_SIZE_LIMIT` name the\nexisting packet limits.\n\n`require_feature_version` accepts a wallet feature at or above the required\ndotted version. Browser wallets report `walletFeatureVersionUnsupported`,\n`walletInvalidMessageSignature`, and `walletInvalidNumberOfOutputs` when a\nfeature is too old, a returned signature does not verify, or the wallet\nreturns the wrong number of outputs.\n\n### Fixes\n\n#### Start local Surfpool through the devenv CLI\n\n_Packages:_ 🟢 _solana_kit_native_\n\n_Owner:_ [@ifiokjr](https://github.com/ifiokjr) · _Review:_ [PR #211](https://github.com/pina-rs/solana_kit/pull/211)\n\nLocate Surfpool 1.8.0 from `SOLANA_KIT_SURFPOOL` or `PATH` instead of linking\n`surfpool-sdk`. `OwnedSurfpool` passes `--tpu-quic-port 0` so the 1.8 CLI does\nnot bind UDP 8004. `devenv shell` installs that CLI. Tests that start it skip\nwhen the binary is absent."
+    },
+    {
+      "owner_id": "solana_kit_dapp_publisher",
+      "owner_kind": "package",
+      "output": "default",
+      "stream": "default",
+      "path": "crates/solana_kit_dapp_publisher/CHANGELOG.md",
+      "format": "keep_a_changelog",
+      "notes": {
+        "title": "solana_kit_dapp_publisher [0.1.5](https://github.com/pina-rs/solana_kit/releases/tag/solana_kit_dapp_publisher/v0.1.5) (2026-12-04)",
+        "summary": [],
+        "sections": [
+          {
+            "title": "Changed",
+            "collapsed": false,
+            "entries": [
+              "- **No package-specific changes were recorded; `solana_kit_dapp_publisher` was updated to 0.1.5.**"
+            ]
+          }
+        ]
+      },
+      "rendered": "## solana_kit_dapp_publisher [0.1.5](https://github.com/pina-rs/solana_kit/releases/tag/solana_kit_dapp_publisher/v0.1.5) (2026-12-04)\n\n### Changed\n\n- **No package-specific changes were recorded; `solana_kit_dapp_publisher` was updated to 0.1.5.**"
+    },
+    {
+      "owner_id": "solana_kit_helius",
+      "owner_kind": "package",
+      "output": "default",
+      "stream": "default",
+      "path": "crates/solana_kit_helius/CHANGELOG.md",
+      "format": "keep_a_changelog",
+      "notes": {
+        "title": "solana_kit_helius [0.1.5](https://github.com/pina-rs/solana_kit/releases/tag/solana_kit_helius/v0.1.5) (2026-12-04)",
+        "summary": [],
+        "sections": [
+          {
+            "title": "Changed",
+            "collapsed": false,
+            "entries": [
+              "- **No package-specific changes were recorded; `solana_kit_helius` was updated to 0.1.5.**"
+            ]
+          }
+        ]
+      },
+      "rendered": "## solana_kit_helius [0.1.5](https://github.com/pina-rs/solana_kit/releases/tag/solana_kit_helius/v0.1.5) (2026-12-04)\n\n### Changed\n\n- **No package-specific changes were recorded; `solana_kit_helius` was updated to 0.1.5.**"
+    },
+    {
+      "owner_id": "solana_kit_loader",
+      "owner_kind": "package",
+      "output": "default",
+      "stream": "default",
+      "path": "crates/solana_kit_loader/CHANGELOG.md",
+      "format": "keep_a_changelog",
+      "notes": {
+        "title": "solana_kit_loader [0.1.5](https://github.com/pina-rs/solana_kit/releases/tag/solana_kit_loader/v0.1.5) (2026-12-04)",
+        "summary": [],
+        "sections": [
+          {
+            "title": "Changed",
+            "collapsed": false,
+            "entries": [
+              "- **No package-specific changes were recorded; `solana_kit_loader` was updated to 0.1.5.**"
+            ]
+          }
+        ]
+      },
+      "rendered": "## solana_kit_loader [0.1.5](https://github.com/pina-rs/solana_kit/releases/tag/solana_kit_loader/v0.1.5) (2026-12-04)\n\n### Changed\n\n- **No package-specific changes were recorded; `solana_kit_loader` was updated to 0.1.5.**"
+    },
+    {
+      "owner_id": "solana_kit_memo",
+      "owner_kind": "package",
+      "output": "default",
+      "stream": "default",
+      "path": "crates/solana_kit_memo/CHANGELOG.md",
+      "format": "keep_a_changelog",
+      "notes": {
+        "title": "solana_kit_memo [0.2.3](https://github.com/pina-rs/solana_kit/releases/tag/solana_kit_memo/v0.2.3) (2026-12-04)",
+        "summary": [],
+        "sections": [
+          {
+            "title": "Changed",
+            "collapsed": false,
+            "entries": [
+              "- **No package-specific changes were recorded; `solana_kit_memo` was updated to 0.2.3.**"
+            ]
+          }
+        ]
+      },
+      "rendered": "## solana_kit_memo [0.2.3](https://github.com/pina-rs/solana_kit/releases/tag/solana_kit_memo/v0.2.3) (2026-12-04)\n\n### Changed\n\n- **No package-specific changes were recorded; `solana_kit_memo` was updated to 0.2.3.**"
+    },
+    {
+      "owner_id": "solana_kit_mpl_bubblegum",
+      "owner_kind": "package",
+      "output": "default",
+      "stream": "default",
+      "path": "crates/solana_kit_mpl_bubblegum/CHANGELOG.md",
+      "format": "keep_a_changelog",
+      "notes": {
+        "title": "solana_kit_mpl_bubblegum [0.1.5](https://github.com/pina-rs/solana_kit/releases/tag/solana_kit_mpl_bubblegum/v0.1.5) (2026-12-04)",
+        "summary": [],
+        "sections": [
+          {
+            "title": "Changed",
+            "collapsed": false,
+            "entries": [
+              "- **No package-specific changes were recorded; `solana_kit_mpl_bubblegum` was updated to 0.1.5.**"
+            ]
+          }
+        ]
+      },
+      "rendered": "## solana_kit_mpl_bubblegum [0.1.5](https://github.com/pina-rs/solana_kit/releases/tag/solana_kit_mpl_bubblegum/v0.1.5) (2026-12-04)\n\n### Changed\n\n- **No package-specific changes were recorded; `solana_kit_mpl_bubblegum` was updated to 0.1.5.**"
+    },
+    {
+      "owner_id": "solana_kit_mpl_core",
+      "owner_kind": "package",
+      "output": "default",
+      "stream": "default",
+      "path": "crates/solana_kit_mpl_core/CHANGELOG.md",
+      "format": "keep_a_changelog",
+      "notes": {
+        "title": "solana_kit_mpl_core [0.1.5](https://github.com/pina-rs/solana_kit/releases/tag/solana_kit_mpl_core/v0.1.5) (2026-12-04)",
+        "summary": [],
+        "sections": [
+          {
+            "title": "Changed",
+            "collapsed": false,
+            "entries": [
+              "- **No package-specific changes were recorded; `solana_kit_mpl_core` was updated to 0.1.5.**"
+            ]
+          }
+        ]
+      },
+      "rendered": "## solana_kit_mpl_core [0.1.5](https://github.com/pina-rs/solana_kit/releases/tag/solana_kit_mpl_core/v0.1.5) (2026-12-04)\n\n### Changed\n\n- **No package-specific changes were recorded; `solana_kit_mpl_core` was updated to 0.1.5.**"
+    },
+    {
+      "owner_id": "solana_kit_mpl_token_metadata",
+      "owner_kind": "package",
+      "output": "default",
+      "stream": "default",
+      "path": "crates/solana_kit_mpl_token_metadata/CHANGELOG.md",
+      "format": "keep_a_changelog",
+      "notes": {
+        "title": "solana_kit_mpl_token_metadata [0.1.5](https://github.com/pina-rs/solana_kit/releases/tag/solana_kit_mpl_token_metadata/v0.1.5) (2026-12-04)",
+        "summary": [],
+        "sections": [
+          {
+            "title": "Changed",
+            "collapsed": false,
+            "entries": [
+              "- **No package-specific changes were recorded; `solana_kit_mpl_token_metadata` was updated to 0.1.5.**"
+            ]
+          }
+        ]
+      },
+      "rendered": "## solana_kit_mpl_token_metadata [0.1.5](https://github.com/pina-rs/solana_kit/releases/tag/solana_kit_mpl_token_metadata/v0.1.5) (2026-12-04)\n\n### Changed\n\n- **No package-specific changes were recorded; `solana_kit_mpl_token_metadata` was updated to 0.1.5.**"
+    },
+    {
+      "owner_id": "solana_kit_pyth",
+      "owner_kind": "package",
+      "output": "default",
+      "stream": "default",
+      "path": "crates/solana_kit_pyth/CHANGELOG.md",
+      "format": "keep_a_changelog",
+      "notes": {
+        "title": "solana_kit_pyth [0.1.5](https://github.com/pina-rs/solana_kit/releases/tag/solana_kit_pyth/v0.1.5) (2026-12-04)",
+        "summary": [],
+        "sections": [
+          {
+            "title": "Changed",
+            "collapsed": false,
+            "entries": [
+              "- **No package-specific changes were recorded; `solana_kit_pyth` was updated to 0.1.5.**"
+            ]
+          }
+        ]
+      },
+      "rendered": "## solana_kit_pyth [0.1.5](https://github.com/pina-rs/solana_kit/releases/tag/solana_kit_pyth/v0.1.5) (2026-12-04)\n\n### Changed\n\n- **No package-specific changes were recorded; `solana_kit_pyth` was updated to 0.1.5.**"
+    },
+    {
+      "owner_id": "solana_kit_sns",
+      "owner_kind": "package",
+      "output": "default",
+      "stream": "default",
+      "path": "crates/solana_kit_sns/CHANGELOG.md",
+      "format": "keep_a_changelog",
+      "notes": {
+        "title": "solana_kit_sns [0.1.5](https://github.com/pina-rs/solana_kit/releases/tag/solana_kit_sns/v0.1.5) (2026-12-04)",
+        "summary": [],
+        "sections": [
+          {
+            "title": "Changed",
+            "collapsed": false,
+            "entries": [
+              "- **No package-specific changes were recorded; `solana_kit_sns` was updated to 0.1.5.**"
+            ]
+          }
+        ]
+      },
+      "rendered": "## solana_kit_sns [0.1.5](https://github.com/pina-rs/solana_kit/releases/tag/solana_kit_sns/v0.1.5) (2026-12-04)\n\n### Changed\n\n- **No package-specific changes were recorded; `solana_kit_sns` was updated to 0.1.5.**"
+    },
+    {
+      "owner_id": "solana_kit_squads",
+      "owner_kind": "package",
+      "output": "default",
+      "stream": "default",
+      "path": "crates/solana_kit_squads/CHANGELOG.md",
+      "format": "keep_a_changelog",
+      "notes": {
+        "title": "solana_kit_squads [0.1.5](https://github.com/pina-rs/solana_kit/releases/tag/solana_kit_squads/v0.1.5) (2026-12-04)",
+        "summary": [],
+        "sections": [
+          {
+            "title": "Changed",
+            "collapsed": false,
+            "entries": [
+              "- **No package-specific changes were recorded; `solana_kit_squads` was updated to 0.1.5.**"
+            ]
+          }
+        ]
+      },
+      "rendered": "## solana_kit_squads [0.1.5](https://github.com/pina-rs/solana_kit/releases/tag/solana_kit_squads/v0.1.5) (2026-12-04)\n\n### Changed\n\n- **No package-specific changes were recorded; `solana_kit_squads` was updated to 0.1.5.**"
+    },
+    {
+      "owner_id": "solana_kit_stake",
+      "owner_kind": "package",
+      "output": "default",
+      "stream": "default",
+      "path": "crates/solana_kit_stake/CHANGELOG.md",
+      "format": "keep_a_changelog",
+      "notes": {
+        "title": "solana_kit_stake [0.1.5](https://github.com/pina-rs/solana_kit/releases/tag/solana_kit_stake/v0.1.5) (2026-12-04)",
+        "summary": [],
+        "sections": [
+          {
+            "title": "Changed",
+            "collapsed": false,
+            "entries": [
+              "- **No package-specific changes were recorded; `solana_kit_stake` was updated to 0.1.5.**"
+            ]
+          }
+        ]
+      },
+      "rendered": "## solana_kit_stake [0.1.5](https://github.com/pina-rs/solana_kit/releases/tag/solana_kit_stake/v0.1.5) (2026-12-04)\n\n### Changed\n\n- **No package-specific changes were recorded; `solana_kit_stake` was updated to 0.1.5.**"
+    },
+    {
+      "owner_id": "solana_kit_subscriptions",
+      "owner_kind": "package",
+      "output": "default",
+      "stream": "default",
+      "path": "crates/solana_kit_subscriptions/CHANGELOG.md",
+      "format": "keep_a_changelog",
+      "notes": {
+        "title": "solana_kit_subscriptions [0.1.5](https://github.com/pina-rs/solana_kit/releases/tag/solana_kit_subscriptions/v0.1.5) (2026-12-04)",
+        "summary": [],
+        "sections": [
+          {
+            "title": "Changed",
+            "collapsed": false,
+            "entries": [
+              "- **No package-specific changes were recorded; `solana_kit_subscriptions` was updated to 0.1.5.**"
+            ]
+          }
+        ]
+      },
+      "rendered": "## solana_kit_subscriptions [0.1.5](https://github.com/pina-rs/solana_kit/releases/tag/solana_kit_subscriptions/v0.1.5) (2026-12-04)\n\n### Changed\n\n- **No package-specific changes were recorded; `solana_kit_subscriptions` was updated to 0.1.5.**"
+    },
+    {
+      "owner_id": "solana_kit_surfpool",
+      "owner_kind": "package",
+      "output": "default",
+      "stream": "default",
+      "path": "crates/solana_kit_surfpool/CHANGELOG.md",
+      "format": "keep_a_changelog",
+      "notes": {
+        "title": "solana_kit_surfpool [0.2.3](https://github.com/pina-rs/solana_kit/releases/tag/solana_kit_surfpool/v0.2.3) (2026-12-04)",
+        "summary": [],
+        "sections": [
+          {
+            "title": "Changed",
+            "collapsed": false,
+            "entries": [
+              "- **No package-specific changes were recorded; `solana_kit_surfpool` was updated to 0.2.3.**"
+            ]
+          }
+        ]
+      },
+      "rendered": "## solana_kit_surfpool [0.2.3](https://github.com/pina-rs/solana_kit/releases/tag/solana_kit_surfpool/v0.2.3) (2026-12-04)\n\n### Changed\n\n- **No package-specific changes were recorded; `solana_kit_surfpool` was updated to 0.2.3.**"
+    },
+    {
+      "owner_id": "solana_kit_system",
+      "owner_kind": "package",
+      "output": "default",
+      "stream": "default",
+      "path": "crates/solana_kit_system/CHANGELOG.md",
+      "format": "keep_a_changelog",
+      "notes": {
+        "title": "solana_kit_system [0.2.3](https://github.com/pina-rs/solana_kit/releases/tag/solana_kit_system/v0.2.3) (2026-12-04)",
+        "summary": [],
+        "sections": [
+          {
+            "title": "Changed",
+            "collapsed": false,
+            "entries": [
+              "- **No package-specific changes were recorded; `solana_kit_system` was updated to 0.2.3.**"
+            ]
+          }
+        ]
+      },
+      "rendered": "## solana_kit_system [0.2.3](https://github.com/pina-rs/solana_kit/releases/tag/solana_kit_system/v0.2.3) (2026-12-04)\n\n### Changed\n\n- **No package-specific changes were recorded; `solana_kit_system` was updated to 0.2.3.**"
+    },
+    {
+      "owner_id": "solana_kit_token",
+      "owner_kind": "package",
+      "output": "default",
+      "stream": "default",
+      "path": "crates/solana_kit_token/CHANGELOG.md",
+      "format": "keep_a_changelog",
+      "notes": {
+        "title": "solana_kit_token [0.1.5](https://github.com/pina-rs/solana_kit/releases/tag/solana_kit_token/v0.1.5) (2026-12-04)",
+        "summary": [],
+        "sections": [
+          {
+            "title": "Changed",
+            "collapsed": false,
+            "entries": [
+              "- **No package-specific changes were recorded; `solana_kit_token` was updated to 0.1.5.**"
+            ]
+          }
+        ]
+      },
+      "rendered": "## solana_kit_token [0.1.5](https://github.com/pina-rs/solana_kit/releases/tag/solana_kit_token/v0.1.5) (2026-12-04)\n\n### Changed\n\n- **No package-specific changes were recorded; `solana_kit_token` was updated to 0.1.5.**"
+    },
+    {
+      "owner_id": "solana_kit_token_2022",
+      "owner_kind": "package",
+      "output": "default",
+      "stream": "default",
+      "path": "crates/solana_kit_token_2022/CHANGELOG.md",
+      "format": "keep_a_changelog",
+      "notes": {
+        "title": "solana_kit_token_2022 [0.1.5](https://github.com/pina-rs/solana_kit/releases/tag/solana_kit_token_2022/v0.1.5) (2026-12-04)",
+        "summary": [],
+        "sections": [
+          {
+            "title": "Changed",
+            "collapsed": false,
+            "entries": [
+              "- **No package-specific changes were recorded; `solana_kit_token_2022` was updated to 0.1.5.**"
+            ]
+          }
+        ]
+      },
+      "rendered": "## solana_kit_token_2022 [0.1.5](https://github.com/pina-rs/solana_kit/releases/tag/solana_kit_token_2022/v0.1.5) (2026-12-04)\n\n### Changed\n\n- **No package-specific changes were recorded; `solana_kit_token_2022` was updated to 0.1.5.**"
+    },
+    {
+      "owner_id": "solana_kit_wallet",
+      "owner_kind": "package",
+      "output": "default",
+      "stream": "default",
+      "path": "crates/solana_kit_wallet/CHANGELOG.md",
+      "format": "keep_a_changelog",
+      "notes": {
+        "title": "solana_kit_wallet [0.3.3](https://github.com/pina-rs/solana_kit/releases/tag/solana_kit_wallet/v0.3.3) (2026-12-04)",
+        "summary": [],
+        "sections": [
+          {
+            "title": "Features",
+            "collapsed": false,
+            "entries": [
+              "#### Track Kit 8.6.0 and reject small-order signatures\n\n_Owner:_ [@ifiokjr](https://github.com/ifiokjr) · _Review:_ [PR #212](https://github.com/pina-rs/solana_kit/pull/212)\n\nEd25519 verification rejects small-order public keys and small-order signature\nnonces, including the all-zero address and non-canonical encodings of those\npoints. Real signatures still verify.\n\n`signers_from_instruction_plan` lists signer addresses on an instruction plan\nand skips message packers. `decompile_transaction_config` rebuilds a\nversion-one config from its mask and values. JSON transaction introspection\nreads `transactionConfig` instead of treating it as empty.\n`LEGACY_TRANSACTION_SIZE_LIMIT` and `V1_TRANSACTION_SIZE_LIMIT` name the\nexisting packet limits.\n\n`require_feature_version` accepts a wallet feature at or above the required\ndotted version. Browser wallets report `walletFeatureVersionUnsupported`,\n`walletInvalidMessageSignature`, and `walletInvalidNumberOfOutputs` when a\nfeature is too old, a returned signature does not verify, or the wallet\nreturns the wrong number of outputs."
+            ]
+          }
+        ]
+      },
+      "rendered": "## solana_kit_wallet [0.3.3](https://github.com/pina-rs/solana_kit/releases/tag/solana_kit_wallet/v0.3.3) (2026-12-04)\n\n### Features\n\n#### Track Kit 8.6.0 and reject small-order signatures\n\n_Owner:_ [@ifiokjr](https://github.com/ifiokjr) · _Review:_ [PR #212](https://github.com/pina-rs/solana_kit/pull/212)\n\nEd25519 verification rejects small-order public keys and small-order signature\nnonces, including the all-zero address and non-canonical encodings of those\npoints. Real signatures still verify.\n\n`signers_from_instruction_plan` lists signer addresses on an instruction plan\nand skips message packers. `decompile_transaction_config` rebuilds a\nversion-one config from its mask and values. JSON transaction introspection\nreads `transactionConfig` instead of treating it as empty.\n`LEGACY_TRANSACTION_SIZE_LIMIT` and `V1_TRANSACTION_SIZE_LIMIT` name the\nexisting packet limits.\n\n`require_feature_version` accepts a wallet feature at or above the required\ndotted version. Browser wallets report `walletFeatureVersionUnsupported`,\n`walletInvalidMessageSignature`, and `walletInvalidNumberOfOutputs` when a\nfeature is too old, a returned signature does not verify, or the wallet\nreturns the wrong number of outputs."
+    }
+  ],
+  "provider": {
+    "kind": "github",
+    "owner": "pina-rs",
+    "repo": "solana_kit",
+    "host": null
+  }
+}
