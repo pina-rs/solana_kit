@@ -264,7 +264,7 @@ fn guest_dependencies() -> [&'static str; 9] {
         "leptoskit_bridge = { version = \"=0.4.0\", features = [\"guest\"] }\n",
         "futures = { version = \"=0.3.34\", default-features = false, features = [\"executor\", \"std\"] }\n",
         "base64 = \"=0.22.1\"\n",
-        "serde_json = \"=1.0.154\"\n",
+        "serde_json = \"=1.0.157\"\n",
     ]
 }
 

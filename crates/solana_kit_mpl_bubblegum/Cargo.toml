@@ -20,7 +20,7 @@ das = ["dep:solana_kit_client", "dep:serde", "dep:serde_json", "dep:futures-util
 [dependencies]
 futures-util = { version = "0.3.31", default-features = false, features = ["alloc"], optional = true }
 serde = { version = "1.0.229", default-features = false, features = ["derive", "alloc"], optional = true }
-serde_json = { version = "1.0.154", optional = true }
+serde_json = { version = "1.0.157", optional = true }
 sha3 = { version = "0.10.8", default-features = false, optional = true }
 solana_kit_account_compression = { workspace = true, optional = true }
 solana_kit_client = { workspace = true, features = ["arbitrary-precision"], optional = true }

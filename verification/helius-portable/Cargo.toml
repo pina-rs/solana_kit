@@ -19,7 +19,7 @@ corrupt = []
 base64 = { version = "=0.22.1", default-features = false, features = ["alloc"] }
 futures = { version = "=0.3.31", default-features = false, features = ["executor"] }
 serde = "=1.0.229"
-serde_json = { version = "=1.0.154", features = ["arbitrary_precision", "raw_value"] }
+serde_json = { version = "=1.0.157", features = ["arbitrary_precision", "raw_value"] }
 solana_kit_client = { path = "../../crates/solana_kit_client" }
 solana_kit_core = { path = "../../crates/solana_kit_core" }
 solana_kit_helius = { path = "../../crates/solana_kit_helius" }

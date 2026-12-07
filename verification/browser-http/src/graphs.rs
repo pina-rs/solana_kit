@@ -11,7 +11,7 @@ const CLIENT: &[&str] = &[
     "serde v1.0.229",
     "serde_core v1.0.229",
     "serde_derive v1.0.229",
-    "serde_json v1.0.154",
+    "serde_json v1.0.157",
     "syn v3.0.9",
     "unicode-ident v1.0.27",
     "zmij v1.0.23",
