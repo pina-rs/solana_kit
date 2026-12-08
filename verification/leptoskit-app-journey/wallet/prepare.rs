@@ -279,6 +279,13 @@ fn dependency_entry(contents: &str, dependency: &str, section: &str) -> Result<S
         .0
         .trim();
 
+    if name == "serde_json" {
+        let previous = "serde_json = \"=1.0.154\"";
+        if contents.contains(previous) {
+            return Ok(contents.replacen(previous, dependency.trim_end(), 1));
+        }
+    }
+
     if contents.lines().any(|line| {
         line.split_once('=')
             .is_some_and(|(key, _)| key.trim() == name)
