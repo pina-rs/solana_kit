@@ -18,7 +18,7 @@
       "wasm_opt_bytes": 571258,
       "gzip_bytes": 160331,
       "brotli_bytes": 114772,
-      "wasm_code_bytes": 137548,
+      "wasm_code_bytes": 141695,
       "wasm_data_bytes": 15024,
       "wasm_functions": 1899
     },
@@ -29,7 +29,7 @@
       "wasm_opt_bytes": 570825,
       "gzip_bytes": 160279,
       "brotli_bytes": 114762,
-      "wasm_code_bytes": 137204,
+      "wasm_code_bytes": 141332,
       "wasm_data_bytes": 14944,
       "wasm_functions": 1898
     },
@@ -40,7 +40,7 @@
       "wasm_opt_bytes": 602093,
       "gzip_bytes": 172653,
       "brotli_bytes": 125405,
-      "wasm_code_bytes": 167301,
+      "wasm_code_bytes": 171286,
       "wasm_data_bytes": 16542,
       "wasm_functions": 1989
     },
@@ -77,11 +77,11 @@
     "wasi_http": {
       "ecosystem": "wasi-p2",
       "target": "wasm32-wasip2",
-      "raw_bytes": 188655,
+      "raw_bytes": 194391,
       "wasm_opt_bytes": null,
       "gzip_bytes": 69482,
-      "brotli_bytes": 58262,
-      "wasm_code_bytes": 140682,
+      "brotli_bytes": 59723,
+      "wasm_code_bytes": 145406,
       "wasm_data_bytes": 23610,
       "wasm_functions": 527
     }
