@@ -279,10 +279,15 @@ fn dependency_entry(contents: &str, dependency: &str, section: &str) -> Result<S
         .0
         .trim();
 
-    let previous = "serde_json = \"=1.0.154\"";
-
-    if name == "serde_json" && contents.contains(previous) {
-        return Ok(contents.replacen(previous, dependency.trim_end(), 1));
+    if name == "serde_json"
+        && let Some(updated) = replace_in_section(
+            contents,
+            section,
+            "serde_json = \"=1.0.154\"",
+            dependency.trim_end(),
+        )
+    {
+        return Ok(updated);
     }
 
     if contents.lines().any(|line| {
@@ -299,6 +304,47 @@ fn dependency_entry(contents: &str, dependency: &str, section: &str) -> Result<S
     }
 
     Ok(contents.replacen(&marker, &format!("{marker}{dependency}"), 1))
+}
+
+/// Replaces `previous` only when it is the whole line inside `[section]`.
+fn replace_in_section(
+    contents: &str,
+    section: &str,
+    previous: &str,
+    replacement: &str,
+) -> Option<String> {
+    let marker = format!("[{section}]\n");
+
+    if contents.matches(&marker).count() != 1 {
+        return None;
+    }
+
+    let start = contents.find(&marker)? + marker.len();
+    let end = contents[start..]
+        .find("\n[")
+        .map_or(contents.len(), |offset| start + offset);
+    let body = &contents[start..end];
+    let mut search = 0;
+
+    loop {
+        let offset = search + body[search..].find(previous)?;
+        let before = &body[..offset];
+        let after = &body[offset + previous.len()..];
+
+        if (offset == 0 || before.ends_with('\n')) && (after.is_empty() || after.starts_with('\n'))
+        {
+            return Some(format!(
+                "{}{}{}{}{}",
+                &contents[..start],
+                before,
+                replacement,
+                after,
+                &contents[end..]
+            ));
+        }
+
+        search = offset + previous.len();
+    }
 }
 
 #[cfg(test)]
