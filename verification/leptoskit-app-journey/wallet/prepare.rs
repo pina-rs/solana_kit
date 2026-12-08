@@ -8,6 +8,7 @@ mod native_config;
 use std::{
     error::Error,
     fs,
+    ops::Range,
     path::{Path, PathBuf},
 };
 type Result<T> = std::result::Result<T, Box<dyn Error + Send + Sync>>;
@@ -264,20 +265,33 @@ fn guest_dependencies() -> [&'static str; 9] {
         "leptoskit_bridge = { version = \"=0.4.0\", features = [\"guest\"] }\n",
         "futures = { version = \"=0.3.34\", default-features = false, features = [\"executor\", \"std\"] }\n",
         "base64 = \"=0.22.1\"\n",
-        "serde_json = \"=1.0.154\"\n",
+        "serde_json = \"=1.0.157\"\n",
     ]
 }
 
 fn dependency_entry(contents: &str, dependency: &str, section: &str) -> Result<String> {
-    if contents.contains(dependency) {
-        return Ok(contents.to_owned());
-    }
-
     let name = dependency
         .split_once('=')
         .ok_or("dependency needs a name")?
         .0
         .trim();
+    let current = dependency.trim_end();
+    let range = section_range(contents, section);
+
+    if range
+        .as_ref()
+        .is_some_and(|range| contents[range.clone()].lines().any(|line| line == current))
+    {
+        return Ok(contents.to_owned());
+    }
+
+    if name == "serde_json"
+        && let Some(range) = range.clone()
+        && let Some(updated) =
+            replace_in_section(contents, range, "serde_json = \"=1.0.154\"", current)
+    {
+        return Ok(updated);
+    }
 
     if contents.lines().any(|line| {
         line.split_once('=')
@@ -293,6 +307,52 @@ fn dependency_entry(contents: &str, dependency: &str, section: &str) -> Result<S
     }
 
     Ok(contents.replacen(&marker, &format!("{marker}{dependency}"), 1))
+}
+
+fn section_range(contents: &str, section: &str) -> Option<Range<usize>> {
+    let marker = format!("[{section}]\n");
+
+    if contents.matches(&marker).count() != 1 {
+        return None;
+    }
+
+    let start = contents.find(&marker)? + marker.len();
+    let end = contents[start..]
+        .find("\n[")
+        .map_or(contents.len(), |offset| start + offset);
+
+    Some(start..end)
+}
+
+/// Replaces `previous` only when it is the whole line inside the section range.
+fn replace_in_section(
+    contents: &str,
+    range: Range<usize>,
+    previous: &str,
+    replacement: &str,
+) -> Option<String> {
+    let body = &contents[range.clone()];
+    let mut search = 0;
+
+    loop {
+        let offset = search + body[search..].find(previous)?;
+        let before = &body[..offset];
+        let after = &body[offset + previous.len()..];
+
+        if (offset == 0 || before.ends_with('\n')) && (after.is_empty() || after.starts_with('\n'))
+        {
+            return Some(format!(
+                "{}{}{}{}{}",
+                &contents[..range.start],
+                before,
+                replacement,
+                after,
+                &contents[range.end..]
+            ));
+        }
+
+        search = offset + previous.len();
+    }
 }
 
 #[cfg(test)]

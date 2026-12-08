@@ -45,21 +45,19 @@ fn recording_client() -> (Surfnet<RawWire>, Frames) {
 }
 
 #[tokio::test]
-async fn reserved_json_keys_stay_literal_objects_on_the_register_idl_wire() {
+async fn reserved_json_keys_stay_literal_except_raw_value_is_rejected() {
     let directory = Directory::new().await;
 
-    for literal in [
-        r#"{"$serde_json::private::Number":"123"}"#,
-        r#"{"$serde_json::private::RawValue":"{\"replacement\":true}"}"#,
-    ] {
-        let idl = format!(r#"{{"address":"old","huge":{HUGE_INTEGER},"unknown":[{literal}]}}"#);
-        let path = directory.write("reserved-idl.json", idl.as_bytes()).await;
-        let mut options = deployment_options(ProgramSource::Bytes(&PROGRAM));
-        options.idl_path = Some(&path);
-        let (client, frames) = recording_client();
+    let literal = r#"{"$serde_json::private::Number":"123"}"#;
+    let idl = format!(r#"{{"address":"old","huge":{HUGE_INTEGER},"unknown":[{literal}]}}"#);
+    let path = directory.write("reserved-idl.json", idl.as_bytes()).await;
+    let mut options = deployment_options(ProgramSource::Bytes(&PROGRAM));
+    options.idl_path = Some(&path);
+    let (client, frames) = recording_client();
 
-        assert_eq!(deploy(&client, options).await.unwrap(), ADDRESS);
+    assert_eq!(deploy(&client, options).await.unwrap(), ADDRESS);
 
+    {
         let frames = frames.borrow();
         assert_eq!(frames.len(), 4);
         let envelope: BTreeMap<String, &RawValue> = serde_json::from_slice(&frames[3]).unwrap();
@@ -72,6 +70,18 @@ async fn reserved_json_keys_stay_literal_objects_on_the_register_idl_wire() {
         assert_eq!(registered["huge"].get(), HUGE_INTEGER);
         assert_eq!(registered["unknown"].get(), format!("[{literal}]"));
     }
+
+    let raw_value = r#"{"$serde_json::private::RawValue":"{\"replacement\":true}"}"#;
+    let idl = format!(r#"{{"address":"old","unknown":[{raw_value}]}}"#);
+    let path = directory.write("raw-value-idl.json", idl.as_bytes()).await;
+    let mut options = deployment_options(ProgramSource::Bytes(&PROGRAM));
+    options.idl_path = Some(&path);
+    let (client, frames) = recording_client();
+
+    let failure = deploy(&client, options).await.unwrap_err();
+
+    assert!(matches!(failure, DeployError::IdlJson(_)));
+    assert_eq!(frames.borrow().len(), 3);
 
     directory.finish().await;
 }

@@ -286,6 +286,49 @@ fn missing_template_leaves_every_generated_file_untouched() {
 }
 
 #[test]
+fn upgrades_previous_serde_json_pin_and_is_idempotent() {
+    let sandbox = Sandbox::new();
+    sandbox.scaffold("fixture");
+    let manifest = sandbox.read("fixture_app/Cargo.toml").replacen(
+        "[dependencies]\n",
+        "[dependencies]\n# serde_json = \"=1.0.157\"\n# serde_json = \"=1.0.154\"\nserde_json = \"=1.0.154\"\n",
+        1,
+    );
+    sandbox.put("fixture_app/Cargo.toml", &manifest);
+    sandbox.prepare(NativeRuntime::Wallet);
+
+    let prepared = sandbox.read("fixture_app/Cargo.toml");
+    assert!(prepared.contains("# serde_json = \"=1.0.157\""));
+    assert!(prepared.contains("# serde_json = \"=1.0.154\""));
+    assert!(prepared.contains("\nserde_json = \"=1.0.157\"\n"));
+    assert!(!prepared.contains("\nserde_json = \"=1.0.154\"\n"));
+
+    let first = sandbox.snapshot();
+    sandbox.prepare(NativeRuntime::Wallet);
+    assert_eq!(sandbox.snapshot(), first);
+}
+
+#[test]
+fn rejects_previous_serde_json_pin_outside_dependencies() {
+    let sandbox = Sandbox::new();
+    sandbox.scaffold("fixture");
+    let manifest = sandbox.read("fixture_app/Cargo.toml").replacen(
+        "[dependencies]\n",
+        "[dev-dependencies]\nserde_json = \"=1.0.154\"\n\n[dependencies]\n",
+        1,
+    );
+    sandbox.put("fixture_app/Cargo.toml", &manifest);
+
+    let error = plan(&sdk(), &sandbox.root, NativeRuntime::Wallet).unwrap_err();
+
+    assert!(
+        error
+            .to_string()
+            .contains("existing dependency must be reviewed")
+    );
+}
+
+#[test]
 fn upgrades_previous_guest_event_and_is_idempotent() {
     let previous = "wallet_fixture::main();\nlet result = leptoskit::guest::dispatch(node, kind, ptr, len);\n\twallet_fixture::poll();\n\tresult\n}\nleptoskit::guest::poll();\n}";
     let upgraded = guest_entry(previous).unwrap();

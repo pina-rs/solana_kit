@@ -10,7 +10,7 @@ crate-type = ["cdylib"]
 [dependencies]
 futures = { version = "=0.3.34", default-features = false, features = ["executor", "std"] }
 leptoskit_bridge = { version = "=0.4.0", features = ["guest"] }
-serde_json = "=1.0.154"
+serde_json = "=1.0.157"
 solana_kit_client = { version = "=0.2.2", default-features = false }
 solana_kit_core = { version = "=0.2.2", default-features = false }
 solana_kit_leptoskit = { version = "=0.4.0", features = ["guest"] }

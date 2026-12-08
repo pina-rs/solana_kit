@@ -9,6 +9,6 @@ rust-version = "1.89"
 
 [dependencies]
 futures = { version = "=0.3.31", default-features = false, features = ["executor"] }
-serde_json = { version = "=1.0.154", features = ["raw_value"] }
+serde_json = { version = "=1.0.157", features = ["raw_value"] }
 solana_kit_client = { path = "../../crates/solana_kit_client" }
 solana_kit_core = { path = "../../crates/solana_kit_core", features = ["crypto"] }

@@ -8,7 +8,7 @@ quote v1.0.47
 serde v1.0.229
 serde_core v1.0.229
 serde_derive v1.0.229
-serde_json v1.0.154
+serde_json v1.0.157
 solana_kit_client
 solana_kit_core
 syn v3.0.9
