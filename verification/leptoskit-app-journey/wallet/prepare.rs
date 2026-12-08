@@ -8,6 +8,7 @@ mod native_config;
 use std::{
     error::Error,
     fs,
+    ops::Range,
     path::{Path, PathBuf},
 };
 type Result<T> = std::result::Result<T, Box<dyn Error + Send + Sync>>;
@@ -269,23 +270,25 @@ fn guest_dependencies() -> [&'static str; 9] {
 }
 
 fn dependency_entry(contents: &str, dependency: &str, section: &str) -> Result<String> {
-    if contents.contains(dependency) {
-        return Ok(contents.to_owned());
-    }
-
     let name = dependency
         .split_once('=')
         .ok_or("dependency needs a name")?
         .0
         .trim();
+    let current = dependency.trim_end();
+    let range = section_range(contents, section);
+
+    if range
+        .as_ref()
+        .is_some_and(|range| contents[range.clone()].lines().any(|line| line == current))
+    {
+        return Ok(contents.to_owned());
+    }
 
     if name == "serde_json"
-        && let Some(updated) = replace_in_section(
-            contents,
-            section,
-            "serde_json = \"=1.0.154\"",
-            dependency.trim_end(),
-        )
+        && let Some(range) = range.clone()
+        && let Some(updated) =
+            replace_in_section(contents, range, "serde_json = \"=1.0.154\"", current)
     {
         return Ok(updated);
     }
@@ -306,13 +309,7 @@ fn dependency_entry(contents: &str, dependency: &str, section: &str) -> Result<S
     Ok(contents.replacen(&marker, &format!("{marker}{dependency}"), 1))
 }
 
-/// Replaces `previous` only when it is the whole line inside `[section]`.
-fn replace_in_section(
-    contents: &str,
-    section: &str,
-    previous: &str,
-    replacement: &str,
-) -> Option<String> {
+fn section_range(contents: &str, section: &str) -> Option<Range<usize>> {
     let marker = format!("[{section}]\n");
 
     if contents.matches(&marker).count() != 1 {
@@ -323,7 +320,18 @@ fn replace_in_section(
     let end = contents[start..]
         .find("\n[")
         .map_or(contents.len(), |offset| start + offset);
-    let body = &contents[start..end];
+
+    Some(start..end)
+}
+
+/// Replaces `previous` only when it is the whole line inside the section range.
+fn replace_in_section(
+    contents: &str,
+    range: Range<usize>,
+    previous: &str,
+    replacement: &str,
+) -> Option<String> {
+    let body = &contents[range.clone()];
     let mut search = 0;
 
     loop {
@@ -335,11 +343,11 @@ fn replace_in_section(
         {
             return Some(format!(
                 "{}{}{}{}{}",
-                &contents[..start],
+                &contents[..range.start],
                 before,
                 replacement,
                 after,
-                &contents[end..]
+                &contents[range.end..]
             ));
         }
 

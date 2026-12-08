@@ -291,16 +291,17 @@ fn upgrades_previous_serde_json_pin_and_is_idempotent() {
     sandbox.scaffold("fixture");
     let manifest = sandbox.read("fixture_app/Cargo.toml").replacen(
         "[dependencies]\n",
-        "[dependencies]\n# serde_json = \"=1.0.154\"\nserde_json = \"=1.0.154\"\n",
+        "[dependencies]\n# serde_json = \"=1.0.157\"\n# serde_json = \"=1.0.154\"\nserde_json = \"=1.0.154\"\n",
         1,
     );
     sandbox.put("fixture_app/Cargo.toml", &manifest);
     sandbox.prepare(NativeRuntime::Wallet);
 
     let prepared = sandbox.read("fixture_app/Cargo.toml");
+    assert!(prepared.contains("# serde_json = \"=1.0.157\""));
     assert!(prepared.contains("# serde_json = \"=1.0.154\""));
-    assert!(prepared.contains("serde_json = \"=1.0.157\""));
-    assert!(!prepared.contains("\nserde_json = \"=1.0.154\""));
+    assert!(prepared.contains("\nserde_json = \"=1.0.157\"\n"));
+    assert!(!prepared.contains("\nserde_json = \"=1.0.154\"\n"));
 
     let first = sandbox.snapshot();
     sandbox.prepare(NativeRuntime::Wallet);
