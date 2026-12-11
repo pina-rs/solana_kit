@@ -898,14 +898,14 @@ dependencies = [
 
 [[package]]
 name = "solana_kit_account_compression"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "solana_kit_core",
 ]
 
 [[package]]
 name = "solana_kit_client"
-version = "0.2.2"
+version = "0.2.3"
 dependencies = [
  "base64",
  "bs58",
@@ -917,7 +917,7 @@ dependencies = [
 
 [[package]]
 name = "solana_kit_core"
-version = "0.2.2"
+version = "0.2.3"
 dependencies = [
  "bs58",
  "curve25519-dalek",
@@ -961,7 +961,7 @@ dependencies = [
 
 [[package]]
 name = "solana_kit_mpl_bubblegum"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "futures-util",
  "serde",
@@ -974,14 +974,14 @@ dependencies = [
 
 [[package]]
 name = "solana_kit_mpl_core"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "solana_kit_core",
 ]
 
 [[package]]
 name = "solana_kit_mpl_token_metadata"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "solana_kit_core",
 ]

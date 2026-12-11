@@ -670,21 +670,21 @@ dependencies = [
 
 [[package]]
 name = "solana_kit_account_compression"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "solana_kit_core",
 ]
 
 [[package]]
 name = "solana_kit_address_lookup_table"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "solana_kit_core",
 ]
 
 [[package]]
 name = "solana_kit_anchor"
-version = "0.2.2"
+version = "0.2.3"
 dependencies = [
  "base64",
  "serde_json",
@@ -694,14 +694,14 @@ dependencies = [
 
 [[package]]
 name = "solana_kit_associated_token_account"
-version = "0.2.2"
+version = "0.2.3"
 dependencies = [
  "solana_kit_core",
 ]
 
 [[package]]
 name = "solana_kit_client"
-version = "0.2.2"
+version = "0.2.3"
 dependencies = [
  "base64",
  "bs58",
@@ -713,21 +713,21 @@ dependencies = [
 
 [[package]]
 name = "solana_kit_compute_budget"
-version = "0.2.2"
+version = "0.2.3"
 dependencies = [
  "solana_kit_core",
 ]
 
 [[package]]
 name = "solana_kit_config"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "solana_kit_core",
 ]
 
 [[package]]
 name = "solana_kit_core"
-version = "0.2.2"
+version = "0.2.3"
 dependencies = [
  "bs58",
  "curve25519-dalek",
@@ -739,21 +739,21 @@ dependencies = [
 
 [[package]]
 name = "solana_kit_loader"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "solana_kit_core",
 ]
 
 [[package]]
 name = "solana_kit_memo"
-version = "0.2.2"
+version = "0.2.3"
 dependencies = [
  "solana_kit_core",
 ]
 
 [[package]]
 name = "solana_kit_mpl_bubblegum"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "sha3",
  "solana_kit_account_compression",
@@ -762,21 +762,21 @@ dependencies = [
 
 [[package]]
 name = "solana_kit_mpl_core"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "solana_kit_core",
 ]
 
 [[package]]
 name = "solana_kit_mpl_token_metadata"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "solana_kit_core",
 ]
 
 [[package]]
 name = "solana_kit_native"
-version = "0.2.2"
+version = "0.2.3"
 dependencies = [
  "bytes",
  "futures-util",
@@ -826,14 +826,14 @@ dependencies = [
 
 [[package]]
 name = "solana_kit_squads"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "solana_kit_core",
 ]
 
 [[package]]
 name = "solana_kit_stake"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "solana_kit_core",
  "solana_kit_system",
@@ -841,21 +841,21 @@ dependencies = [
 
 [[package]]
 name = "solana_kit_subscriptions"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "solana_kit_core",
 ]
 
 [[package]]
 name = "solana_kit_system"
-version = "0.2.2"
+version = "0.2.3"
 dependencies = [
  "solana_kit_core",
 ]
 
 [[package]]
 name = "solana_kit_token"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "solana_kit_associated_token_account",
  "solana_kit_core",
@@ -864,7 +864,7 @@ dependencies = [
 
 [[package]]
 name = "solana_kit_token_2022"
-version = "0.1.4"
+version = "0.1.5"
 dependencies = [
  "solana_kit_core",
 ]
