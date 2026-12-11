@@ -36,6 +36,25 @@
         "type": "github"
       }
     },
+    "ifiokjr-release-tooling": {
+      "inputs": {
+        "nixpkgs": "nixpkgs_3"
+      },
+      "locked": {
+        "lastModified": 1796978074,
+        "narHash": "sha256-3ytk/PrTnyaL5YXjtIaWcEhrleAOAPi/POrM+LOHEYo=",
+        "owner": "ifiokjr",
+        "repo": "nixpkgs",
+        "rev": "9f72df62aa05078267c9646e344ff364555e2b7f",
+        "type": "github"
+      },
+      "original": {
+        "owner": "ifiokjr",
+        "repo": "nixpkgs",
+        "rev": "9f72df62aa05078267c9646e344ff364555e2b7f",
+        "type": "github"
+      }
+    },
     "nixpkgs": {
       "locked": {
         "lastModified": 1796052521,
@@ -68,10 +87,27 @@
         "type": "github"
       }
     },
+    "nixpkgs_3": {
+      "locked": {
+        "lastModified": 1796739320,
+        "narHash": "sha256-rBwpUr767wnbGsb/7X+EfDzkbY//HPduw1gSK2M5jGI=",
+        "owner": "NixOS",
+        "repo": "nixpkgs",
+        "rev": "9215894a320ddc5c43b6bae70a5aee66b7fe061a",
+        "type": "github"
+      },
+      "original": {
+        "owner": "NixOS",
+        "ref": "nixpkgs-unstable",
+        "repo": "nixpkgs",
+        "type": "github"
+      }
+    },
     "root": {
       "inputs": {
         "devenv": "devenv",
         "ifiokjr-nixpkgs": "ifiokjr-nixpkgs",
+        "ifiokjr-release-tooling": "ifiokjr-release-tooling",
         "nixpkgs": "nixpkgs_2"
       }
     }
