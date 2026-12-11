@@ -46,7 +46,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
-  MONOCHANGE_VERSION: "0.22.0"
+  MONOCHANGE_VERSION: "0.26.0"
   CARGO_HTTP_USER_AGENT: solana-kit-publishing
   GIT_HTTP_USER_AGENT: solana-kit-publishing
 
@@ -102,7 +102,7 @@ jobs:
             "${base}/${release}/${archive}" \
             --output "$directory/monochange.tar.gz"
 
-          printf '%s  %s\n' 31a1e8fdb48f51e096842379a0cb1288fa9dbc31c4659111f3eae3cde4cdf6b4 \
+          printf '%s  %s\n' ed0b6a5b524a2bb91648c8ad528dce39ea1bc7307e69284e63bd8c404b2174e0 \
             "$directory/monochange.tar.gz" | sha256sum --check --strict
 
           tar -xzf "$directory/monochange.tar.gz" -C "$directory"
@@ -231,7 +231,7 @@ jobs:
             "${base}/${release}/${archive}" \
             --output "$directory/monochange.tar.gz"
 
-          printf '%s  %s\n' 31a1e8fdb48f51e096842379a0cb1288fa9dbc31c4659111f3eae3cde4cdf6b4 \
+          printf '%s  %s\n' ed0b6a5b524a2bb91648c8ad528dce39ea1bc7307e69284e63bd8c404b2174e0 \
             "$directory/monochange.tar.gz" | sha256sum --check --strict
 
           tar -xzf "$directory/monochange.tar.gz" -C "$directory"
@@ -240,7 +240,7 @@ jobs:
       - name: install release tooling
         if: steps.tip.outputs.current == 'true'
         run: |
-          npm install --global @m-d-t/cli@0.9.8 dprint@0.64.1
+          npm install --global @m-d-t/cli@0.9.10 dprint@0.64.1
           rustup toolchain install 1.99.1 --profile minimal --component rustfmt
 
       - name: open or update the release pull request
@@ -281,7 +281,7 @@ jobs:
             "${base}/${release}/${archive}" \
             --output "$directory/monochange.tar.gz"
 
-          printf '%s  %s\n' 31a1e8fdb48f51e096842379a0cb1288fa9dbc31c4659111f3eae3cde4cdf6b4 \
+          printf '%s  %s\n' ed0b6a5b524a2bb91648c8ad528dce39ea1bc7307e69284e63bd8c404b2174e0 \
             "$directory/monochange.tar.gz" | sha256sum --check --strict
 
           tar -xzf "$directory/monochange.tar.gz" -C "$directory"
@@ -289,7 +289,7 @@ jobs:
 
       - name: install release tooling
         run: |
-          npm install --global @m-d-t/cli@0.9.8 dprint@0.64.1
+          npm install --global @m-d-t/cli@0.9.10 dprint@0.64.1
           rustup toolchain install 1.99.1 --profile minimal --component rustfmt
 
       - name: validate release configuration
@@ -355,7 +355,7 @@ jobs:
             "${base}/${release}/${archive}" \
             --output "$directory/monochange.tar.gz"
 
-          printf '%s  %s\n' 31a1e8fdb48f51e096842379a0cb1288fa9dbc31c4659111f3eae3cde4cdf6b4 \
+          printf '%s  %s\n' ed0b6a5b524a2bb91648c8ad528dce39ea1bc7307e69284e63bd8c404b2174e0 \
             "$directory/monochange.tar.gz" | sha256sum --check --strict
 
           tar -xzf "$directory/monochange.tar.gz" -C "$directory"
@@ -466,15 +466,15 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          directory="$RUNNER_TEMP/monochange-0.21.0"
+          directory="$RUNNER_TEMP/monochange-0.26.0"
           mkdir -p "$directory"
 
           curl --fail --location --silent --show-error \
-            https://github.com/monochange/monochange/releases/download/v0.21.0/\
-          monochange-x86_64-unknown-linux-gnu-v0.21.0.tar.gz \
+            https://github.com/monochange/monochange/releases/download/v0.26.0/\
+          monochange-x86_64-unknown-linux-gnu-v0.26.0.tar.gz \
             --output "$directory/monochange.tar.gz"
 
-          printf '%s  %s\n' 3d79ea6d683b48ad6760f5ed60101022b8383b48e15eba49bd400fb53fed4afb \
+          printf '%s  %s\n' ed0b6a5b524a2bb91648c8ad528dce39ea1bc7307e69284e63bd8c404b2174e0 \
             "$directory/monochange.tar.gz" | sha256sum --check --strict
 
           tar -xzf "$directory/monochange.tar.gz" -C "$directory"

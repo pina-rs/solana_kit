@@ -1,10 +1,15 @@
 # yaml-language-server: $schema=https://devenv.sh/devenv.schema.json
-# Surfpool only. Rust stays on rustup. NixOS nixpkgs has no surfpool package,
-# so the CLI comes from ifiokjr/nixpkgs. The commit below publishes Surfpool
-# 1.8.0 (packages/surfpool/package.nix). Bump this URL only after that file's
-# version is the intended CLI, then run `devenv update`.
+# Surfpool and release tooling. Rust stays on rustup. NixOS nixpkgs has no
+# surfpool package, so the CLI comes from ifiokjr/nixpkgs. The commit below
+# publishes Surfpool 1.8.0 (packages/surfpool/package.nix). Bump this URL only
+# after that file's version is the intended CLI, then run `devenv update`.
+# Release tooling is a separate input so advancing monochange or mdt never
+# moves Surfpool or its transitive pinned graph. The release-tooling input
+# publishes monochange 0.26.0 and mdt 0.9.10.
 inputs:
   nixpkgs:
     url: github:NixOS/nixpkgs/nixpkgs-unstable
   ifiokjr-nixpkgs:
     url: github:ifiokjr/nixpkgs/4b275a28f5f33944734cfd322a8eee54d45390ed
+  ifiokjr-release-tooling:
+    url: github:ifiokjr/nixpkgs/9f72df62aa05078267c9646e344ff364555e2b7f

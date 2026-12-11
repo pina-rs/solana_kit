@@ -204,7 +204,7 @@ jobs:
         shell: bash
 
         run: |
-          npm install --global @m-d-t/cli@0.9.8 dprint@0.64.1
+          npm install --global @m-d-t/cli@0.9.10 dprint@0.64.1
 
           mdt check --format github
 
@@ -224,23 +224,23 @@ jobs:
         shell: bash
 
         run: |
-          monochange_dir="$RUNNER_TEMP/monochange-0.21.0"
+          monochange_dir="$RUNNER_TEMP/monochange-0.26.0"
 
           mkdir "$monochange_dir"
 
           curl --fail --location --silent --show-error \
-            https://github.com/monochange/monochange/releases/download/v0.21.0/\
-          monochange-x86_64-unknown-linux-gnu-v0.21.0.tar.gz \
+            https://github.com/monochange/monochange/releases/download/v0.26.0/\
+          monochange-x86_64-unknown-linux-gnu-v0.26.0.tar.gz \
             --output "$monochange_dir/monochange.tar.gz"
 
-          printf '%s  %s\n' 3d79ea6d683b48ad6760f5ed60101022b8383b48e15eba49bd400fb53fed4afb \
+          printf '%s  %s\n' ed0b6a5b524a2bb91648c8ad528dce39ea1bc7307e69284e63bd8c404b2174e0 \
             "$monochange_dir/monochange.tar.gz" | sha256sum --check --strict
 
           tar -xzf "$monochange_dir/monochange.tar.gz" -C "$monochange_dir"
 
           export PATH="$monochange_dir:$PATH"
 
-          test "$(monochange --version)" = 'monochange 0.21.0'
+          test "$(monochange --version)" = 'monochange 0.26.0'
 
           monochange check
 

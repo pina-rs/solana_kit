@@ -170,7 +170,7 @@ Tokio HTTP/1, TLS, and WebSockets.
 
 Some content appears in more than one place: the brand header in every crate README, the off-chain-only notices, and the upstream compatibility tables. It is defined once in `.templates/*.t.md` and synchronized by [mdt](https://github.com/ifiokjr/mdt). A provider block (`<!-- {@name} -->`) holds the content; a consumer block (`<!-- {=name} -->`) receives it. `mdt.toml` maps `docs/planning/references.toml` and `docs/planning/upstream-versions.toml` into template data.
 
-Edit the provider or its data, never a synced consumer. Install the pinned tools with `npm install --global @m-d-t/cli@0.9.8 dprint@0.64.1`, then run:
+Edit the provider or its data, never a synced consumer. `devenv shell` provides mdt 0.9.10. Install the pinned formatter with `npm install --global dprint@0.64.1`, then run these commands.
 
 ```sh
 mdt update   # rewrite every consumer
