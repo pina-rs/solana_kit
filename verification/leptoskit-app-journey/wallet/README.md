@@ -1,6 +1,6 @@
 # Generated wallet application source
 
-This compatibility fixture adapts a real LeptosKit 0.4.0 generator workspace
+This compatibility fixture adapts a real LeptosKit 0.5.0 generator workspace
 using registry-published Solana Kit dependencies. The Rust preparer
 changes the generated app's source and ordinary Cargo dependencies; it retains the generated
 macOS, Android and iOS hosts, ABI entry points, service scheduler and registrants.
@@ -23,10 +23,10 @@ a bounded application queue, not consumed by a second Events receiver.
 
 The selected runtime is `solana-wallet`. It installs Rust
 `wallet_service::from_app_dirs`, Android `dev.solanakit.wallet.MwaPlatform`, and
-copies the standalone Android wallet Kotlin from `solana_kit_native` 0.2.2 via
+copies the standalone Android wallet Kotlin from `solana_kit_native` 0.2.3 via
 `android-source-dependencies`. Their actual bridge names are distinct:
-`solana-wallet-session` and `solana-wallet-platform`. The released adapter 0.4.0
-and generated app select the LeptosKit 0.4.0 release, which supports hybrid
+`solana-wallet-session` and `solana-wallet-platform`. The released adapter 0.5.0
+and generated app select the LeptosKit 0.5.0 release, which supports hybrid
 registration, Android source dependencies, and Android action/scheme visibility
 queries. Exact registry dependencies give every framework package the same Rust
 crate identity. Cargo patch and replace tables are rejected.
