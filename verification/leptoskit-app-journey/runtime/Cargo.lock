@@ -46,16 +46,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "any_spawner"
-version = "0.3.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1384d3fe1eecb464229fcf6eebb72306591c56bf27b373561489458a7c73027d"
-dependencies = [
- "futures",
- "thiserror",
-]
-
-[[package]]
 name = "arrayref"
 version = "0.3.9"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -66,17 +56,6 @@ name = "arrayvec"
 version = "0.7.8"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d3fb67a6e08acf24fdeccbac2cb6ac4305825bd1f117462e0e6f2f193345ad56"
-
-[[package]]
-name = "async-lock"
-version = "3.5.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0876700b0d007ad25d5508865a4259c3af9af6d296bf663a0d586d0bc3369f6f"
-dependencies = [
- "event-listener",
- "event-listener-strategy",
- "pin-project-lite",
-]
 
 [[package]]
 name = "atomic-waker"
@@ -225,15 +204,6 @@ name = "const-oid"
 version = "0.10.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "be95d4a884358a21a199689323c29e9256b4a1b315e22f183d155422041d3a9a"
-
-[[package]]
-name = "convert_case"
-version = "0.12.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1af709f1f33454bf52eadfc8c78b3b9ef9cb26fb54d16dc9cd9a7299f899fd1b"
-dependencies = [
- "unicode-segmentation",
-]
 
 [[package]]
 name = "cpubits"
@@ -485,12 +455,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "either"
-version = "1.19.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0e9c71c2167ca323c882b99918929403426e2373ea17242ff5653e0d5e1058be"
-
-[[package]]
 name = "elliptic-curve"
 version = "0.14.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -524,26 +488,6 @@ checksum = "39cab71617ae0d63f51a36d69f866391735b51691dbda63cf6f96d042b63efeb"
 dependencies = [
  "libc",
  "windows-sys 0.61.2",
-]
-
-[[package]]
-name = "event-listener"
-version = "5.4.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5a23add41df1562121a9393cb065eab5146a1242410f23a644851e90cfd669d2"
-dependencies = [
- "parking",
- "pin-project-lite",
-]
-
-[[package]]
-name = "event-listener-strategy"
-version = "0.5.4"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8be9f3dfaaffdae2972880079a491a1a8bb7cbed0b8dd7a347f668b4150a3b93"
-dependencies = [
- "event-listener",
- "pin-project-lite",
 ]
 
 [[package]]
@@ -669,17 +613,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "53c0fa8157de1303bfffdaa1cc2a673bfffb60102f76b0ef4441659124373fed"
 
 [[package]]
-name = "futures-macro"
-version = "0.3.34"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "9fb9654ba8355388abeb8dcb4fc62f511300867002afc858860463bdd9fe0c44"
-dependencies = [
- "proc-macro2",
- "quote",
- "syn 3.0.9",
-]
-
-[[package]]
 name = "futures-sink"
 version = "0.3.34"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -700,7 +633,6 @@ dependencies = [
  "futures-channel",
  "futures-core",
  "futures-io",
- "futures-macro",
  "futures-sink",
  "futures-task",
  "memchr",
@@ -773,12 +705,6 @@ dependencies = [
  "rand_core 0.10.1",
  "subtle",
 ]
-
-[[package]]
-name = "guardian"
-version = "1.3.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "17e2ac29387b1aa07a1e448f7bb4f35b500787971e965b02842b900afa5c8f6f"
 
 [[package]]
 name = "hashbrown"
@@ -877,12 +803,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "6dbf3de79e51f3d586ab4cb9d5c3e2c14aa28ed23d180cf89b4df0454a69cc87"
 
 [[package]]
-name = "httpdate"
-version = "1.0.3"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "df3b46402a9d5adb4c86a0cf463f42e19994e3ee891101b1841f30a545cb49a9"
-
-[[package]]
 name = "hybrid-array"
 version = "0.4.15"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -905,7 +825,6 @@ dependencies = [
  "http",
  "http-body",
  "httparse",
- "httpdate",
  "itoa",
  "pin-project-lite",
  "smallvec",
@@ -953,15 +872,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "1663ee7d8cf2900cc1414b1e1eec9f348d6eaa3bcab07579f4726a4b8499f447"
 
 [[package]]
-name = "itertools"
-version = "0.15.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8b4baf93f58d4425749ca49a51c50ebab072c5df6994d08fed93541c331481dc"
-dependencies = [
- "either",
-]
-
-[[package]]
 name = "itoa"
 version = "1.0.18"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -996,9 +906,9 @@ checksum = "09edd9e8b54e49e587e4f6295a7d29c3ea94d469cb40ab8ca70b288248a81db2"
 
 [[package]]
 name = "leptoskit_3d"
-version = "0.4.0"
+version = "0.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "333f6980ac9765c928f912fc488eafcb1695fe44f9e656fe7c1a56545cd26972"
+checksum = "f7c3fbc454aa7ed463d28256334e3b8c6494d248881261e24eb9f83e7055626d"
 dependencies = [
  "leptoskit_log",
  "log",
@@ -1006,18 +916,18 @@ dependencies = [
 
 [[package]]
 name = "leptoskit_animation"
-version = "0.4.0"
+version = "0.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "836319e6e770e26862d3038fe99c134a6989c1c97ef0f2b0daabd6df4a3128f9"
+checksum = "9829e17c867433fa60b504d7302e97ddc5deeba2b15d97207deb0669b5ee4890"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "leptoskit_appkit"
-version = "0.4.0"
+version = "0.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a11320b61580643c5e1f76e0b7abb2a45918ad0bf15da48f9b23c0b969126254"
+checksum = "691b4824a967cb418bbc6585ccb0004040f61a7a8ffa8784965073943bc5954c"
 dependencies = [
  "leptoskit_native",
  "leptoskit_yoga",
@@ -1033,9 +943,9 @@ dependencies = [
 
 [[package]]
 name = "leptoskit_bridge"
-version = "0.4.0"
+version = "0.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "dde934ac7d609a437c64cb2990016b8ef2eda7c2f62da8478372c55ec08fdb89"
+checksum = "d6a546659c226cba5e48788de89dc5be359a20dcfcabbc21dee27da923a12fd8"
 dependencies = [
  "bytes",
  "leptoskit_log",
@@ -1045,9 +955,9 @@ dependencies = [
 
 [[package]]
 name = "leptoskit_bridge_ffi"
-version = "0.4.0"
+version = "0.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "a1460f48517bf68d7380468f94d09cc8d31855285ae22efc5f97feae90f7e066"
+checksum = "36be953a3567e794f35eb20ebb2a6b1bb753068e0b74963e6df321e009613125"
 dependencies = [
  "leptoskit_appkit",
  "leptoskit_bridge",
@@ -1063,15 +973,25 @@ dependencies = [
 ]
 
 [[package]]
-name = "leptoskit_codepush"
-version = "0.4.0"
+name = "leptoskit_canvas"
+version = "0.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "da4ed9b3c845012ba64ccb9d4fe30e78f40412311ec98ed47abe40cd94740087"
+checksum = "698f5089b766a7a1eee549b5cd93ec8c88bc53a5e0b2e6764ad73f249d0974c7"
+dependencies = [
+ "serde",
+]
+
+[[package]]
+name = "leptoskit_codepush"
+version = "0.5.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ec235bca09c3d3b0bdcd1de605bc9ca4d89afa70852d3ffd555c3137f25a0746"
 dependencies = [
  "base64 0.22.1",
  "ed25519-dalek 3.0.0",
  "flate2",
  "fs4",
+ "getrandom 0.4.3",
  "hex",
  "semver",
  "serde",
@@ -1084,36 +1004,58 @@ dependencies = [
 
 [[package]]
 name = "leptoskit_log"
-version = "0.4.0"
+version = "0.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5c55019b674affc25435ed07e0974c43c4daa1d3655ee3ef350dca2c7e959d3d"
+checksum = "55b4dc80af7ec9cc7268f924882e62fb6a30a77652c35cbf86b5490dc3ff4bb5"
 dependencies = [
  "cc",
+ "leptoskit_reactive",
  "log",
 ]
 
 [[package]]
-name = "leptoskit_native"
-version = "0.4.0"
+name = "leptoskit_macros"
+version = "0.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "bfde503fd50bdc8fff35beab9057911aa430f6af3cee4602ce5973175a56f356"
+checksum = "d84dcb90be7a65675042c0add682a0f1646b5648476aa5a349170495be7acd18"
+dependencies = [
+ "proc-macro2",
+ "quote",
+ "syn 3.0.9",
+]
+
+[[package]]
+name = "leptoskit_native"
+version = "0.5.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2c49b5256d569a86cbfb17f325ce88c8d0648850fb3b4354f44fa2976cfc144d"
 dependencies = [
  "leptoskit_3d",
  "leptoskit_animation",
+ "leptoskit_canvas",
  "leptoskit_log",
+ "leptoskit_macros",
+ "leptoskit_reactive",
  "leptoskit_rive",
  "leptoskit_yoga",
- "reactive_graph",
- "reactive_stores",
  "serde",
  "serde_json",
 ]
 
 [[package]]
-name = "leptoskit_rive"
-version = "0.4.0"
+name = "leptoskit_reactive"
+version = "0.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "80019a9d2a1d84c59c4d084efac3d88a908307b8354ce4d7921cafafe8e87158"
+checksum = "4958cb8587401c2d70077ab38a90b89e5093986cb371ada98e8aaec9a45d18c1"
+dependencies = [
+ "parking_lot",
+]
+
+[[package]]
+name = "leptoskit_rive"
+version = "0.5.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "494f20a205fbabf328df7b75d356f738474b7819d4139eb9a5a204a39663764f"
 dependencies = [
  "base64 0.22.1",
  "cc",
@@ -1129,9 +1071,9 @@ dependencies = [
 
 [[package]]
 name = "leptoskit_rive_runtime"
-version = "0.4.0"
+version = "0.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "08180a85443865963c2133add6e1b68f9417058715e53b55db1c67136076137a"
+checksum = "f8d01ffb84ad76df63afdaa5dae0204e62e56d0670a8ad95aa803057164f5b8c"
 dependencies = [
  "cc",
  "flate2",
@@ -1140,10 +1082,25 @@ dependencies = [
 ]
 
 [[package]]
-name = "leptoskit_uikit"
-version = "0.4.0"
+name = "leptoskit_trace"
+version = "0.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "3ca3c89bbf965e659575d7477a5bd827355bad0a5d7408e60f7260a72c34e6ac"
+checksum = "df403cccba57777945bf322b240cb90058e69add46e72ba1cbca6776a5baf6ef"
+dependencies = [
+ "base64 0.22.1",
+ "flate2",
+ "hex",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "thiserror",
+]
+
+[[package]]
+name = "leptoskit_uikit"
+version = "0.5.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0807b59bfea6e7dadd47a2c640818af963eaba11cc8ab2d41f867cd201790657"
 dependencies = [
  "leptoskit_native",
  "leptoskit_yoga",
@@ -1158,14 +1115,15 @@ dependencies = [
 
 [[package]]
 name = "leptoskit_wasm"
-version = "0.4.0"
+version = "0.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f4409dacfb0aecdb2d380a71cc911271d572adf7d7aa8bb66a0b15ceedd28bf1"
+checksum = "1f65e2a1ab821dc7cdc121d2516d383aaf9a0b4728a5242c4ee1a719f76ab0b7"
 dependencies = [
  "leptoskit_bridge",
  "leptoskit_log",
  "leptoskit_native",
  "leptoskit_rive",
+ "leptoskit_trace",
  "leptoskit_yoga",
  "log",
  "serde",
@@ -1178,9 +1136,9 @@ dependencies = [
 
 [[package]]
 name = "leptoskit_yoga"
-version = "0.4.0"
+version = "0.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "29f39672e910532d85fd5534d37e12cc93bbcaeb017e19a659558500b7a40c30"
+checksum = "8692715d845cff9476753c7f218d01a1e4e548491381d9d659213311889b7a12"
 dependencies = [
  "serde",
 ]
@@ -1202,6 +1160,15 @@ name = "linux-raw-sys"
 version = "0.12.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "32a66949e030da00e8c7d4434b251670a91556f4144941d37452769c25d58a53"
+
+[[package]]
+name = "lock_api"
+version = "0.4.14"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "224399e74b87b5f3557511d98dff8b14089b3dadafcab6bb93eab67d3aace965"
+dependencies = [
+ "scopeguard",
+]
 
 [[package]]
 name = "log"
@@ -1386,12 +1353,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c08d65885ee38876c4f86fa503fb49d7b507c2b62552df7c70b2fce627e06381"
 
 [[package]]
-name = "or_poisoned"
-version = "0.1.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8c04f5d74368e4d0dfe06c45c8627c81bd7c317d52762d118fb9b3076f6420fd"
-
-[[package]]
 name = "p256"
 version = "0.14.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1405,16 +1366,27 @@ dependencies = [
 ]
 
 [[package]]
-name = "parking"
-version = "2.2.1"
+name = "parking_lot"
+version = "0.12.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "f38d5652c16fde515bb1ecef450ab0f6a219d619a7274976324d5e377f7dceba"
+checksum = "93857453250e3077bd71ff98b6a65ea6621a19bb0f559a85248955ac12c45a1a"
+dependencies = [
+ "lock_api",
+ "parking_lot_core",
+]
 
 [[package]]
-name = "paste"
-version = "1.0.15"
+name = "parking_lot_core"
+version = "0.9.12"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "57c0d7b74b563b49d38dae00a0c37d4d6de9b432382b2892f0574ddcae73fd0a"
+checksum = "2621685985a2ebf1c516881c026032ac7deafcda1a2c9b7850dc81e3dfcb64c1"
+dependencies = [
+ "cfg-if",
+ "libc",
+ "redox_syscall",
+ "smallvec",
+ "windows-link",
+]
 
 [[package]]
 name = "percent-encoding"
@@ -1573,54 +1545,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "63b8176103e19a2643978565ca18b50549f6101881c443590420e4dc998a3c69"
 
 [[package]]
-name = "reactive_graph"
-version = "0.3.0-rc1"
+name = "redox_syscall"
+version = "0.5.18"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "dd58eb4309d97cd249fa2fddf16dbbf141b9c360e7e7f7b930765c058a760fe1"
+checksum = "ed2bf2547551a7053d6fdfafda3f938979645c44812fbfcda098faae3f1a362d"
 dependencies = [
- "any_spawner",
- "async-lock",
- "futures",
- "guardian",
- "indexmap",
- "or_poisoned",
- "paste",
- "pin-project-lite",
- "rustc-hash",
- "rustc_version",
- "send_wrapper",
- "slotmap",
- "thiserror",
- "web-sys",
-]
-
-[[package]]
-name = "reactive_stores"
-version = "0.5.0-rc1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1bbb289f3a96225c4f09d8a6f39c92eb857a9876554739f034cbf564637e81d2"
-dependencies = [
- "guardian",
- "indexmap",
- "itertools",
- "or_poisoned",
- "paste",
- "reactive_graph",
- "reactive_stores_macro",
- "rustc-hash",
- "send_wrapper",
-]
-
-[[package]]
-name = "reactive_stores_macro"
-version = "0.5.0-rc1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "431658b8b87fb47e57464b3561acd8685ddd5784e0ae1fc7bd06335eb96aad29"
-dependencies = [
- "convert_case",
- "proc-macro2",
- "quote",
- "syn 3.0.9",
+ "bitflags 2.13.2",
 ]
 
 [[package]]
@@ -1646,12 +1576,6 @@ dependencies = [
  "untrusted",
  "windows-sys 0.52.0",
 ]
-
-[[package]]
-name = "rustc-hash"
-version = "2.1.3"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6b1e7f9a428571be2dc5bc0505c13fb6bf936822b894ec87abf8a08a4e51742d"
 
 [[package]]
 name = "rustc_version"
@@ -1726,6 +1650,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "scopeguard"
+version = "1.2.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "94143f37725109f92c262ed2cf5e59bce7498c01bcc1502d7b9afe439a4e9f49"
+
+[[package]]
 name = "sec1"
 version = "0.8.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1747,15 +1677,6 @@ checksum = "8a7852d02fc848982e0c167ef163aaff9cd91dc640ba85e263cb1ce46fae51cd"
 dependencies = [
  "serde",
  "serde_core",
-]
-
-[[package]]
-name = "send_wrapper"
-version = "0.6.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "cd0b0ec5f1c1ca621c432a25813d8d60c88abe6d3e08a3eb9cf37d97a0fe3d73"
-dependencies = [
- "futures-core",
 ]
 
 [[package]]
@@ -1883,15 +1804,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0c790de23124f9ab44544d7ac05d60440adc586479ce501c1d6d7da3cd8c9cf5"
 
 [[package]]
-name = "slotmap"
-version = "1.1.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "bdd58c3c93c3d278ca835519292445cb4b0d4dc59ccfdf7ceadaab3f8aeb4038"
-dependencies = [
- "version_check",
-]
-
-[[package]]
 name = "smallvec"
 version = "1.16.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1930,9 +1842,9 @@ dependencies = [
 
 [[package]]
 name = "solana_kit_client"
-version = "0.2.2"
+version = "0.2.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c701b103593bad372f52940c5880e02f834f142e1546d38015fca4ec2533fa43"
+checksum = "8b090bf618ac250ce8a241d71e5dc0a557b89a95585071550b972a7e05b0163a"
 dependencies = [
  "base64 0.22.1",
  "bs58",
@@ -1944,23 +1856,23 @@ dependencies = [
 
 [[package]]
 name = "solana_kit_core"
-version = "0.2.2"
+version = "0.2.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0e13d00730cf075104e5733df0bd2cd7a3f454f2b29e0bc41c869a011e1fb2bd"
+checksum = "21976e226af110ea3d09e22dd9791884edf08979f38afe7e98f004b25aea7c0f"
 dependencies = [
  "bs58",
  "curve25519-dalek 5.1.0",
  "ed25519-dalek 3.0.0",
- "sha2 0.10.9",
+ "sha2 0.11.1",
  "subtle",
  "zeroize",
 ]
 
 [[package]]
 name = "solana_kit_leptoskit"
-version = "0.4.0"
+version = "0.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5af24f7bd7b47b731a74d55e765dcae47249f3dadd73b56d020ae886b2016c50"
+checksum = "a99b3ec9b84a37f2b71074fdbd6eca680dc1674a95c6d70c4f46d9d51507a401"
 dependencies = [
  "leptoskit_bridge",
  "leptoskit_bridge_ffi",
@@ -1979,9 +1891,9 @@ dependencies = [
 
 [[package]]
 name = "solana_kit_native"
-version = "0.2.2"
+version = "0.2.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "76f7f217688213992a12425f9ce29d863a9e64139ec7eb25f950b1fc28970519"
+checksum = "1e9169668e861fddfdf46e887ad06c96df334a67b030320275371b72d0227d64"
 dependencies = [
  "base64 0.22.1",
  "bytes",
@@ -2003,9 +1915,9 @@ dependencies = [
 
 [[package]]
 name = "solana_kit_wallet"
-version = "0.3.2"
+version = "0.3.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "de76a5d55dc5e4955a006a5645eb2e648dad5ee11e2ec908fbe7d2ccfdc8e4e8"
+checksum = "e9d2f3aac7cd98fcc96ee9b6bf07d8da94099bcdfd0804c91f23a9d699bb9375"
 dependencies = [
  "aes",
  "aes-gcm",
@@ -2227,12 +2139,6 @@ name = "unicode-ident"
 version = "1.0.27"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "a2c754d6c33795a1c324727428e5a7dedb5b06195f9890bdbcba760d3e246563"
-
-[[package]]
-name = "unicode-segmentation"
-version = "1.13.3"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c6f5d3c3b1bf09027a88a6bc961fc00497d651009560b5463668dc81b0fa87a8"
 
 [[package]]
 name = "unicode-width"

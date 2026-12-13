@@ -15,6 +15,7 @@ env:
   RUSTUP_TOOLCHAIN: "1.99.1"
   # The released generator. Install it from crates.io with the lockfile the
   # release publishes; no repository checkout supplies the app's Cargo source.
+  # Only the `leptoskit` binary is installed; the crate's `lk` alias is skipped.
   LEPTOSKIT_CLI_VERSION: "0.5.0"
   # The harness scripts (native UI driver, simulator build) ship beside the
   # generator source, so the installed journeys read them from this exact tag.
@@ -42,7 +43,7 @@ jobs:
         run: |
           set -euo pipefail
           cargo +1.99.1 install leptoskit_cli --version "=$LEPTOSKIT_CLI_VERSION" \
-            --locked --root "$RUNNER_TEMP/leptoskit"
+            --locked --bin leptoskit --root "$RUNNER_TEMP/leptoskit"
           "$RUNNER_TEMP/leptoskit/bin/leptoskit" --version |
             grep -Fx "leptoskit $LEPTOSKIT_CLI_VERSION"
 
@@ -263,7 +264,7 @@ jobs:
         run: |
           set -euo pipefail
           cargo +1.99.1 install leptoskit_cli --version "=$LEPTOSKIT_CLI_VERSION" \
-            --locked --root "$RUNNER_TEMP/leptoskit"
+            --locked --bin leptoskit --root "$RUNNER_TEMP/leptoskit"
           "$RUNNER_TEMP/leptoskit/bin/leptoskit" --version |
             grep -Fx "leptoskit $LEPTOSKIT_CLI_VERSION"
 
@@ -529,7 +530,7 @@ jobs:
         run: |
           set -euo pipefail
           cargo +1.99.1 install leptoskit_cli --version "=$LEPTOSKIT_CLI_VERSION" \
-            --locked --root "$RUNNER_TEMP/leptoskit"
+            --locked --bin leptoskit --root "$RUNNER_TEMP/leptoskit"
           "$RUNNER_TEMP/leptoskit/bin/leptoskit" --version |
             grep -Fx "leptoskit $LEPTOSKIT_CLI_VERSION"
 

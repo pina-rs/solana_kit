@@ -60,7 +60,8 @@ Local execution on 2026-10-22 used Rust 1.99.1 on macOS ARM64:
 | Wasmtime 50.0.0, WASI p2         | exact oracle, exit 0        | exact error, exit 1                           |
 | Actual pinned LeptosKit WasmHost | report and commit 1 checked | Press event, exact error and commit 2 checked |
 
-The host uses published `leptoskit_wasm` 0.5.0 through its own locked workspace;
+The host uses `leptoskit_wasm` commit
+`fecf8628d326ff7b03f295523e6bb584c3fdf88d` through its own locked workspace;
 this executes upstream wasmi, without JavaScript. The compiled guest imports
 only `leptoskit::node_create`, `leptoskit::node_set_props`, and `leptoskit::commit`.
 The runtime track's closed binary import checker was executed on this artifact;
@@ -93,6 +94,14 @@ cargo run --manifest-path verification/boundaries/leptoskit/Cargo.toml --locked 
 cargo fmt --manifest-path verification/boundaries/leptoskit/Cargo.toml --check
 cargo clippy --manifest-path verification/boundaries/leptoskit/Cargo.toml --locked -- -D warnings
 ```
+
+The standalone `verification/boundaries/leptoskit` workspace now resolves
+published `leptoskit_wasm` 0.5.0 from crates.io. On 2026-12-13 that registry host
+re-executed the same compiled guest: it reported the canonical `Ok(())` commit
+and, after one `Press` event, the exact `CreateAccount serialized bytes mismatch`
+error as commit 2. This is current registry-resolution evidence for the same
+rendering API the guest already used; the 2026-10-22 table above remains the
+record of the earlier Git-pinned host.
 
 The dedicated boundaries workflow repeats native checks on Linux, macOS and
 Windows, and System execution in checksum-pinned Linux browser/WASI hosts and
