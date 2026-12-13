@@ -503,10 +503,21 @@ jobs:
           path: framework
           persist-credentials: false
 
+      # `leptoskit new` writes the Gradle project later in this job, so the
+      # cache key comes from the checked-out inputs that pin its Gradle graph:
+      # the framework's native Gradle templates and this workflow's generator
+      # version and harness revision. A later job with the same inputs then
+      # restores the dependency cache rather than resolving the whole classpath
+      # from Maven Central, which answered HTTP 429.
       - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
         with:
           distribution: temurin
           java-version: "21"
+          cache: gradle
+          cache-dependency-path: |
+            framework/crates/leptoskit_cli/src/native/templates/build.gradle.kts
+            framework/crates/leptoskit_cli/src/native/templates/gradle/gradle-wrapper.properties
+            sdk/.github/workflows/generated-wallet.yml
 
       - name: Install the pinned compiler and Android targets
 
