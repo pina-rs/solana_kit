@@ -13,7 +13,13 @@ env:
   GIT_HTTP_USER_AGENT: solana-kit-verification
   CARGO_INCREMENTAL: "0"
   RUSTUP_TOOLCHAIN: "1.99.1"
-  LEPTOSKIT_REVISION: 53bc831f18612affb2723f5b810f136eda4e94e8
+  # The released generator. Install it from crates.io with the lockfile the
+  # release publishes; no repository checkout supplies the app's Cargo source.
+  # Only the `leptoskit` binary is installed; the crate's `lk` alias is skipped.
+  LEPTOSKIT_CLI_VERSION: "0.5.0"
+  # The harness scripts (native UI driver, simulator build) ship beside the
+  # generator source, so the installed journeys read them from this exact tag.
+  LEPTOSKIT_REVISION: f50327d624c380005ee11c5ddee2493d5f2d48de
   LEPTOSKIT_SOURCE: https://github.com/leptoskit/leptoskit
   LEPTOSKIT_REPOSITORY: leptoskit/leptoskit
 
@@ -26,25 +32,20 @@ jobs:
           path: sdk
           persist-credentials: false
 
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: ${{ env.LEPTOSKIT_REPOSITORY }}
-          ref: ${{ env.LEPTOSKIT_REVISION }}
-          path: framework
-          persist-credentials: false
-
       - name: Install the pinned compiler
 
         run: |
           rustup toolchain install 1.99.1 --profile minimal \
             --component clippy --target wasm32-unknown-unknown
 
-      - name: Build the public generator
+      - name: Install the published generator
 
         run: |
           set -euo pipefail
-          cargo +1.99.1 build --locked --manifest-path framework/Cargo.toml \
-            -p leptoskit_cli --bin leptoskit --message-format=json > "$RUNNER_TEMP/cli.jsonl"
+          cargo +1.99.1 install leptoskit_cli --version "=$LEPTOSKIT_CLI_VERSION" \
+            --locked --bin leptoskit --root "$RUNNER_TEMP/leptoskit"
+          "$RUNNER_TEMP/leptoskit/bin/leptoskit" --version |
+            grep -Fx "leptoskit $LEPTOSKIT_CLI_VERSION"
 
       - name: Check the preparation command
 
@@ -64,14 +65,14 @@ jobs:
             [.packages[] | select(.name | startswith("leptoskit"))] |
             length > 0 and
             all(.source == "registry+https://github.com/rust-lang/crates.io-index" and
-              .version == "0.4.0") and
+              .version == "0.5.0") and
             (group_by(.name) | all(length == 1))
           ' "$RUNNER_TEMP/runtime-metadata.json"
           jq -e '
             [.packages[] | select(.name == "solana_kit_leptoskit")] |
             length == 1 and
             all(.source == "registry+https://github.com/rust-lang/crates.io-index" and
-              .version == "0.4.0" and
+              .version == "0.5.0" and
               .metadata.leptoskit.runtime["android-source-dependencies"] == ["solana_kit_native"])
           ' "$RUNNER_TEMP/runtime-metadata.json"
           jq -e '
@@ -88,10 +89,10 @@ jobs:
           ' "$RUNNER_TEMP/runtime-metadata.json"
           native_manifest="$(jq -er '
             [.packages[] | select(.name == "solana_kit_native" and
-              .version == "0.2.2" and
+              .version == "0.2.3" and
               .source == "registry+https://github.com/rust-lang/crates.io-index") |
               .manifest_path] |
-            if length == 1 then .[0] else error("expected one registry solana_kit_native 0.2.2") end
+            if length == 1 then .[0] else error("expected one registry solana_kit_native 0.2.3") end
           ' "$RUNNER_TEMP/runtime-metadata.json")"
           for file in AndroidWalletPlatform.kt AssociationUri.kt ForegroundActivity.kt; do
             diff -u "$(dirname "$native_manifest")/android/$file" \
@@ -113,11 +114,7 @@ jobs:
 
         run: |
           set -euo pipefail
-          cli="$(jq -sre '[.[] | select(.reason == "compiler-artifact" and
-            .target.name == "leptoskit" and (.target.kind | index("bin")) != null) |
-            .executable | select(. != null)] |
-            if length == 1 then .[0] else error("expected one public CLI") end' \
-            "$RUNNER_TEMP/cli.jsonl")"
+          cli="$RUNNER_TEMP/leptoskit/bin/leptoskit"
           for fixture in wallet wallet-rpc; do
             app="$RUNNER_TEMP/$fixture-app"
             "$cli" new "$app" --name solana_wallet_app --platform native --native-target macos
@@ -144,14 +141,14 @@ jobs:
               [.packages[] | select(.name | startswith("leptoskit"))] |
               length > 0 and
               all(.source == "registry+https://github.com/rust-lang/crates.io-index" and
-                .version == "0.4.0") and
+                .version == "0.5.0") and
               (group_by(.name) | all(length == 1))
             ' "$RUNNER_TEMP/$fixture-consumer-metadata.json"
             jq -e '
               [.packages[] | select(.name == "solana_kit_leptoskit")] |
               length == 1 and
               all(.source == "registry+https://github.com/rust-lang/crates.io-index" and
-                .version == "0.4.0")
+                .version == "0.5.0")
             ' "$RUNNER_TEMP/$fixture-consumer-metadata.json"
             jq -e --arg fixture "$fixture" '
               [.packages[] | select((.name | startswith("solana_kit_")) and
@@ -221,6 +218,9 @@ jobs:
           path: sdk
           persist-credentials: false
 
+      # The native UI driver and platform setup scripts are harness assets
+      # beside the generator source. They never join the app's Cargo graph:
+      # every app and controller dependency resolves from crates.io.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: ${{ env.LEPTOSKIT_REPOSITORY }}
@@ -259,22 +259,20 @@ jobs:
           xcrun swift --version
           xcodebuild -version
 
-      - name: Build the public generator
+      - name: Install the published generator
 
         run: |
           set -euo pipefail
-          cargo +1.99.1 build --locked --manifest-path framework/Cargo.toml \
-            -p leptoskit_cli --bin leptoskit --message-format=json > "$RUNNER_TEMP/cli.jsonl"
+          cargo +1.99.1 install leptoskit_cli --version "=$LEPTOSKIT_CLI_VERSION" \
+            --locked --bin leptoskit --root "$RUNNER_TEMP/leptoskit"
+          "$RUNNER_TEMP/leptoskit/bin/leptoskit" --version |
+            grep -Fx "leptoskit $LEPTOSKIT_CLI_VERSION"
 
       - name: Build the actual generated Apple app and composed registrant
 
         run: |
           set -euo pipefail
-          cli="$(jq -sre '[.[] | select(.reason == "compiler-artifact" and
-            .target.name == "leptoskit" and (.target.kind | index("bin")) != null) |
-            .executable | select(. != null)] |
-            if length == 1 then .[0] else error("expected one public CLI") end' \
-            "$RUNNER_TEMP/cli.jsonl")"
+          cli="$RUNNER_TEMP/leptoskit/bin/leptoskit"
           app="$RUNNER_TEMP/wallet-rpc-app"
           "$cli" new "$app" --name solana_wallet_app --platform native \
             --native-target "${{ matrix.platform }}"
@@ -495,6 +493,9 @@ jobs:
           path: sdk
           persist-credentials: false
 
+      # The native UI driver and platform setup scripts are harness assets
+      # beside the generator source. They never join the app's Cargo graph:
+      # every app and controller dependency resolves from crates.io.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: ${{ env.LEPTOSKIT_REPOSITORY }}
@@ -502,10 +503,21 @@ jobs:
           path: framework
           persist-credentials: false
 
+      # `leptoskit new` writes the Gradle project later in this job, so the
+      # cache key comes from the checked-out inputs that pin its Gradle graph:
+      # the framework's native Gradle templates and this workflow's generator
+      # version and harness revision. A later job with the same inputs then
+      # restores the dependency cache rather than resolving the whole classpath
+      # from Maven Central, which answered HTTP 429.
       - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
         with:
           distribution: temurin
           java-version: "21"
+          cache: gradle
+          cache-dependency-path: |
+            framework/crates/leptoskit_cli/src/native/templates/build.gradle.kts
+            framework/crates/leptoskit_cli/src/native/templates/gradle/gradle-wrapper.properties
+            sdk/.github/workflows/generated-wallet.yml
 
       - name: Install the pinned compiler and Android targets
 
@@ -524,28 +536,66 @@ jobs:
             "cmake;3.22.1" emulator "system-images;android-35;default;x86_64" platform-tools
           printf 'ANDROID_NDK_HOME=%s/ndk/%s\n' "$ANDROID_HOME" "$NDK_VERSION" >> "$GITHUB_ENV"
 
-      - name: Build the public generator and installed controller
+      - name: Install the published generator
 
         run: |
           set -euo pipefail
-          cargo +1.99.1 build --locked --manifest-path framework/Cargo.toml \
-            -p leptoskit_cli --bin leptoskit --message-format=json > "$RUNNER_TEMP/cli.jsonl"
+          cargo +1.99.1 install leptoskit_cli --version "=$LEPTOSKIT_CLI_VERSION" \
+            --locked --bin leptoskit --root "$RUNNER_TEMP/leptoskit"
+          "$RUNNER_TEMP/leptoskit/bin/leptoskit" --version |
+            grep -Fx "leptoskit $LEPTOSKIT_CLI_VERSION"
 
+      - name: Build the installed controller
+
+        run: |
+          set -euo pipefail
           manifest=sdk/verification/leptoskit-app-journey/installed/Cargo.toml
           cargo +1.99.1 test --locked --manifest-path "$manifest" --all-targets
           cargo +1.99.1 clippy --locked --manifest-path "$manifest" --all-targets -- -D warnings
           cargo +1.99.1 build --locked --manifest-path "$manifest" \
             --message-format=json > "$RUNNER_TEMP/installed-controller.jsonl"
 
+      # Maven Central answered HTTP 429 to this job's cold Gradle classpath
+      # resolution, so this job resolves Central from Google's documented
+      # HTTPS mirror instead:
+      # https://docs.cloud.google.com/docs/buildpacks/java
+      # The init script runs before the generated settings script installs its
+      # repositories and rewrites only the exact default Central URL in place:
+      # repository order, Google Maven, the Gradle Plugin Portal and
+      # RepositoriesMode stay as generated. `$HOME/.gradle` is the default
+      # Gradle home here, and the restored cache does not seed it with an
+      # init.d directory.
+      - name: Rewrite the default Maven Central repository to Google's mirror
+
+        run: |
+          set -euo pipefail
+          init="$HOME/.gradle/init.d/maven-central-mirror.gradle"
+          mkdir -p "$(dirname "$init")"
+          cat >"$init" <<'GRADLE'
+          def canonical = 'https://repo.maven.apache.org/maven2/'
+          def mirror = 'https://maven-central.storage-download.googleapis.com/maven2/'
+
+          def useMirror = { String scope, RepositoryHandler repositories ->
+            repositories.withType(MavenArtifactRepository).all { repository ->
+              if (repository.url.toString() == canonical) {
+                repository.url = mirror
+                println "Maven Central mirror ${scope} ${repository.name} -> ${mirror}"
+              }
+            }
+          }
+
+          gradle.beforeSettings { settings ->
+            useMirror('pluginManagement', settings.pluginManagement.repositories)
+            useMirror('dependencyResolutionManagement',
+              settings.dependencyResolutionManagement.repositories)
+          }
+          GRADLE
+
       - name: Build the ordinary generated Android app and composed runtime
 
         run: |
           set -euo pipefail
-          cli="$(jq -sre '[.[] | select(.reason == "compiler-artifact" and
-            .target.name == "leptoskit" and (.target.kind | index("bin")) != null) |
-            .executable | select(. != null)] |
-            if length == 1 then .[0] else error("expected one public CLI") end' \
-            "$RUNNER_TEMP/cli.jsonl")"
+          cli="$RUNNER_TEMP/leptoskit/bin/leptoskit"
           app="$RUNNER_TEMP/wallet-rpc-app"
           "$cli" new "$app" --name solana_wallet_app --platform native --native-target android
           cargo +1.99.1 run --locked --manifest-path sdk/Cargo.toml \
@@ -557,10 +607,10 @@ jobs:
           native_manifest="$(cargo +1.99.1 metadata --locked --manifest-path "$app/Cargo.toml" \
             --format-version 1 | jq -er '
               [.packages[] | select(.name == "solana_kit_native" and
-                .version == "0.2.2" and
+                .version == "0.2.3" and
                 .source == "registry+https://github.com/rust-lang/crates.io-index") |
                 .manifest_path] |
-              if length == 1 then .[0] else error("expected one registry solana_kit_native 0.2.2") end
+              if length == 1 then .[0] else error("expected one registry solana_kit_native 0.2.3") end
             ')"
           native_android="$(dirname "$native_manifest")/android"
           generated_sources="$app/.leptoskit/android/sources"
@@ -595,7 +645,7 @@ jobs:
           set -euo pipefail
           # The remaining journey uses the generated APK and installed controller.
           # Neither needs the generator binary or its compilation intermediates.
-          rm -rf framework/target
+          rm -rf "$RUNNER_TEMP/leptoskit"
           df -h "$HOME" "$RUNNER_TEMP"
 
       - name: Enable the owned emulator accelerator

@@ -11,12 +11,15 @@ pub mod ink;
 use std::path::Path;
 use std::path::PathBuf;
 
-use leptos::prelude::*;
+use leptoskit_docs::Children;
 use leptoskit_docs::Components;
+use leptoskit_docs::HtmlNode;
 use leptoskit_docs::PropError;
 use leptoskit_docs::Props;
 use leptoskit_docs::Server;
 use leptoskit_docs::Site;
+use leptoskit_web::RawHtml;
+use leptoskit_web::html;
 use skribble_rough::FillStyle;
 use skribble_rough::Point;
 
@@ -78,46 +81,68 @@ pub fn components() -> Components {
             let start = props
                 .url("start")
                 .ok_or_else(|| PropError::new("<Hero> needs a `start` link"))??;
-            Ok(view! { <Hero start>{children()}</Hero> }.into_any())
+            Ok(hero(start, children))
         })
         .with("Highlight", highlight)
         .with("Platforms", |_props, children| {
-            Ok(view! { <div class="sk-platforms">{children()}</div> }.into_any())
+            Ok(html::div().class("sk-platforms").child(children()).into())
         })
         .with("Platform", |props, children| {
             let name = props.require("name")?.to_owned();
             let krate = props.require("crate")?.to_owned();
-            Ok(view! { <Platform name krate>{children()}</Platform> }.into_any())
+            Ok(platform(name, krate, children()))
         })
 }
 
-#[component]
-fn Hero(start: String, children: Children) -> impl IntoView {
+/// Renders `<Hero>`: the Markdown it wraps beside the brand mark and the two
+/// calls to action.
+fn hero(start: String, children: Children) -> HtmlNode {
     let mark = Doodle::new(ink::BRAND_WIDTH, ink::BRAND_HEIGHT, Palette::Page)
         .class("sk-hero-mark")
         .render(&ink::brand_mark(ink::BRAND_SEED));
     let arrow = hero_arrow();
 
-    view! {
-        <section class="sk-hero">
-            <div class="sk-hero-copy">
-                {children()}
-                <p class="sk-hero-actions">
-                    <a class="sk-button sk-button-primary" href=start>
-                        "Get started"
-                    </a>
-                    <a class="sk-button" href=REPOSITORY>
-                        "Source on GitHub"
-                    </a>
-                </p>
-            </div>
-            <div class="sk-hero-art" aria-hidden="true">
-                <span class="sk-hero-mark-wrap" inner_html=mark />
-                <span class="sk-hero-arrow" inner_html=arrow />
-                <span class="sk-hero-note">"one core, every runtime"</span>
-            </div>
-        </section>
-    }
+    html::section()
+        .class("sk-hero")
+        .child(
+            html::div().class("sk-hero-copy").child(children()).child(
+                html::p()
+                    .class("sk-hero-actions")
+                    .child(
+                        html::a()
+                            .class("sk-button sk-button-primary")
+                            .attr("href", start)
+                            .text("Get started"),
+                    )
+                    .child(
+                        html::a()
+                            .class("sk-button")
+                            .attr("href", REPOSITORY)
+                            .text("Source on GitHub"),
+                    ),
+            ),
+        )
+        .child(
+            html::div()
+                .class("sk-hero-art")
+                .attr("aria-hidden", "true")
+                .child(
+                    html::span()
+                        .class("sk-hero-mark-wrap")
+                        .raw_html(RawHtml::trusted(mark)),
+                )
+                .child(
+                    html::span()
+                        .class("sk-hero-arrow")
+                        .raw_html(RawHtml::trusted(arrow)),
+                )
+                .child(
+                    html::span()
+                        .class("sk-hero-note")
+                        .text("one core, every runtime"),
+                ),
+        )
+        .into()
 }
 
 /// The arrow's intrinsic width.
@@ -212,7 +237,7 @@ const PLATFORM_ROUGHNESS: f64 = 1.8;
 const DEFAULT_PORT: u16 = 4410;
 
 /// Renders `<Highlight>`: `children` underlined, looped, or marked by hand.
-fn highlight(props: &Props<'_>, children: Children) -> Result<AnyView, PropError> {
+fn highlight(props: &Props<'_>, children: Children) -> Result<HtmlNode, PropError> {
     let kind = props.parse("kind")?.unwrap_or(HighlightKind::Underline);
 
     let default_tone = match kind {
@@ -240,17 +265,20 @@ fn highlight(props: &Props<'_>, children: Children) -> Result<AnyView, PropError
     let svg = ink::overlay(&paths, Canvas::WORD);
     let style = format!("--sk-tone: var(--{})", tone.name());
 
-    Ok(view! {
-        <span class=format!("sk-highlight {class}") style=style>
-            <span class="sk-highlight-ink" inner_html=svg />
-            <span class="sk-highlight-text">{children()}</span>
-        </span>
-    }
-    .into_any())
+    Ok(html::span()
+        .class(format!("sk-highlight {class}"))
+        .attr("style", style)
+        .child(
+            html::span()
+                .class("sk-highlight-ink")
+                .raw_html(RawHtml::trusted(svg)),
+        )
+        .child(html::span().class("sk-highlight-text").child(children()))
+        .into())
 }
 
-#[component]
-fn Platform(name: String, krate: String, children: Children) -> impl IntoView {
+/// Renders `<Platform>`: one sketched card per place the SDK runs.
+fn platform(name: String, krate: String, children: HtmlNode) -> HtmlNode {
     let seed = ink::seed_for(&name);
     let frame = ink::overlay(
         &ink::draw(
@@ -263,16 +291,21 @@ fn Platform(name: String, krate: String, children: Children) -> impl IntoView {
         Canvas::CARD,
     );
 
-    view! {
-        <div class="sk-platform">
-            <span class="sk-platform-ink" inner_html=frame />
-            <p class="sk-platform-name">{name}</p>
-            <p class="sk-platform-crate">
-                <code>{krate}</code>
-            </p>
-            <div class="sk-platform-body">{children()}</div>
-        </div>
-    }
+    html::div()
+        .class("sk-platform")
+        .child(
+            html::span()
+                .class("sk-platform-ink")
+                .raw_html(RawHtml::trusted(frame)),
+        )
+        .child(html::p().class("sk-platform-name").text(name))
+        .child(
+            html::p()
+                .class("sk-platform-crate")
+                .child(html::code().text(krate)),
+        )
+        .child(html::div().class("sk-platform-body").child(children))
+        .into()
 }
 
 /// Build or serve the solana_kit documentation site.

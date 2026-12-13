@@ -41,7 +41,7 @@ impl NativeRuntime {
     fn dependency(self, sdk: &Path) -> String {
         match self {
             Self::Wallet => {
-                "solana_kit_leptoskit = { version = \"=0.4.0\", features = [\"wallet-host\"] }\n"
+                "solana_kit_leptoskit = { version = \"=0.5.0\", features = [\"wallet-host\"] }\n"
                     .into()
             }
             Self::Journey => format!(
@@ -229,7 +229,7 @@ fn guest_entry(original: &str) -> Result<String> {
         "\tlet navigation = routes::Navigation::new(routes::Route::Home);\n",
         "\tnavigation.bind_system_back();\n",
         "\tleptoskit::guest::mount(move || {\n",
-        "\t\treactive_graph::owner::provide_context(state.clone());\n",
+        "\t\tleptoskit::reactive::provide_context(state.clone());\n",
         "\t\tnavigation.render()\n",
         "\t});",
     );
@@ -257,12 +257,12 @@ fn guest_entry(original: &str) -> Result<String> {
 
 fn guest_dependencies() -> [&'static str; 9] {
     [
-        "solana_kit_leptoskit = { version = \"=0.4.0\", features = [\"wallet-session\", \"wallet-ui\"] }\n",
-        "solana_kit_core = { version = \"=0.2.2\", features = [\"crypto\"] }\n",
-        "solana_kit_wallet = { version = \"=0.3.2\", features = [\"mwa\"] }\n",
-        "solana_kit_client = { version = \"=0.2.2\", default-features = false, features = [\"confirmation-factories\"] }\n",
-        "solana_kit_system = { version = \"=0.2.2\" }\n",
-        "leptoskit_bridge = { version = \"=0.4.0\", features = [\"guest\"] }\n",
+        "solana_kit_leptoskit = { version = \"=0.5.0\", features = [\"wallet-session\", \"wallet-ui\"] }\n",
+        "solana_kit_core = { version = \"=0.2.3\", features = [\"crypto\"] }\n",
+        "solana_kit_wallet = { version = \"=0.3.3\", features = [\"mwa\"] }\n",
+        "solana_kit_client = { version = \"=0.2.3\", default-features = false, features = [\"confirmation-factories\"] }\n",
+        "solana_kit_system = { version = \"=0.2.3\" }\n",
+        "leptoskit_bridge = { version = \"=0.5.0\", features = [\"guest\"] }\n",
         "futures = { version = \"=0.3.34\", default-features = false, features = [\"executor\", \"std\"] }\n",
         "base64 = \"=0.22.1\"\n",
         "serde_json = \"=1.0.157\"\n",

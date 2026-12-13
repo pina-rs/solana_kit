@@ -7,14 +7,14 @@ license = "Unlicense"
 publish = false
 description = "The solana_kit documentation site: the book in docs/book, built with leptoskit_docs and drawn by hand with skribble's rough engine."
 
-# The site builds outside the SDK workspace so its leptos and tree-sitter
-# dependencies never enter the SDK's lockfile.
+# The site builds outside the SDK workspace so its rendering engine and
+# tree-sitter dependencies never enter the SDK's lockfile.
 [workspace]
 
 [dependencies]
 clap = { version = "4", features = ["derive"] }
-leptos = { version = "0.9.0-rc0", features = ["ssr"] }
-leptoskit_docs = "=0.4.0"
+leptoskit_docs = "=0.5.0"
+leptoskit_web = "=0.5.0"
 # skribble_rough's published release is pinned exactly so the site's ink
 # stays byte-stable between builds.
 skribble_rough = "=0.2.0"

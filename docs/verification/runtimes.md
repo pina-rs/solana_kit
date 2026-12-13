@@ -59,6 +59,19 @@ dispatches a `Press` event and requires the corrupted report and second commit.
 The guest's small unsafe FFI wrappers implement that pinned synchronous copy ABI;
 core and the host harness forbid unsafe code.
 
+## Registry LeptosKit 0.5.0 host execution
+
+The standalone host workspace now depends on published `leptoskit_wasm` 0.5.0
+from crates.io instead of a Git revision. On 2026-12-13, `cargo xtask leptoskit`
+built the Rust conformance guest, required exactly its three rendering imports
+(`node_create`, `node_set_props`, `commit`), and ran it in that registry host on
+wasmi 2.0.0 with no JavaScript. The host reported
+`actual LeptosKit WasmHost: canonical 481/481; corruption 480/481 observed`, a
+one-fuel host trapped before any commit, and both reports matched the suite's
+expected `solana-kit-core-v60` results case for case. Only this host ran in that
+session; the native, Chrome and Wasmtime rows of the v58 record below were not
+re-executed and still describe the 2026-11-04 run.
+
 ## Current v58 local execution
 
 On 2026-11-04, `cargo xtask all` passed from the working tree based on

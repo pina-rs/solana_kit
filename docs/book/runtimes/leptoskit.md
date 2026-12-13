@@ -33,30 +33,30 @@ Enable `guest` only in the interpreted guest, never in a browser bundle. A brows
 
 ## Add the crate
 
-For the released adapter 0.4.0, use the published LeptosKit 0.4.0 and SDK 0.2.2 crates shown below. Set `default-features = false` on direct dependencies on `solana_kit_client`, `solana_kit_native`, and `solana_kit_browser` so `arbitrary-precision` stays off the shared `serde_json` dependency. For current adapter development, use the dependency sources documented in the [LeptosKit workspace](https://github.com/leptoskit/leptoskit). The application and adapter must agree on the Cargo source of any SDK and framework types they exchange.
+For the released adapter 0.5.0, use the published LeptosKit 0.5.0 and SDK 0.2.3 crates shown below. Set `default-features = false` on direct dependencies on `solana_kit_client`, `solana_kit_native`, and `solana_kit_browser` so `arbitrary-precision` stays off the shared `serde_json` dependency. For current adapter development, use the dependency sources documented in the [LeptosKit workspace](https://github.com/leptoskit/leptoskit). The application and adapter must agree on the Cargo source of any SDK and framework types they exchange.
 
 ```toml
 # guest/Cargo.toml
 [dependencies]
-solana_kit_client = { version = "=0.2.2", default-features = false }
-solana_kit_core = "=0.2.2"
-solana_kit_leptoskit = { version = "=0.4.0", features = ["guest"] }
-leptoskit_bridge = { version = "=0.4.0", features = ["guest"] }
+solana_kit_client = { version = "=0.2.3", default-features = false }
+solana_kit_core = "=0.2.3"
+solana_kit_leptoskit = { version = "=0.5.0", features = ["guest"] }
+leptoskit_bridge = { version = "=0.5.0", features = ["guest"] }
 ```
 
 ```toml
 # host/Cargo.toml
 [dependencies]
-solana_kit_native = { version = "=0.2.2", default-features = false }
-solana_kit_leptoskit = { version = "=0.4.0", features = ["host"] }
-leptoskit_wasm = { version = "=0.4.0" }
+solana_kit_native = { version = "=0.2.3", default-features = false }
+solana_kit_leptoskit = { version = "=0.5.0", features = ["host"] }
+leptoskit_wasm = { version = "=0.5.0" }
 ```
 
 Build the guest for `wasm32-unknown-unknown`. Both halves resolve the same published LeptosKit release.
 
 ## Guest: make an RPC call
 
-In the guest, `GuestHttp` is an ordinary `Transport`. The [SDK registry fixture](https://github.com/pina-rs/solana_kit/tree/main/verification/leptoskit-http) exercises this API with adapter version 0.4.0.
+In the guest, `GuestHttp` is an ordinary `Transport`. The [SDK registry fixture](https://github.com/pina-rs/solana_kit/tree/main/verification/leptoskit-http) exercises this API with adapter version 0.5.0.
 
 ```rust
 use solana_kit_client::{Client, Error, Limits, methods::Balance};
@@ -144,5 +144,7 @@ The wallet features add a native wallet picker (`wallet-ui`), an Android Mobile 
 | `GuestWebSocket`, `SocketDriver`, `GuestSubscriptionSocket` | Source extension; the crate README marks it as not yet executed                                                                                                                                                           |
 | `GuestRest`, `install_rest`                                 | Source extension; real provider journeys are pending                                                                                                                                                                      |
 | Generated desktop, Android and iOS apps                     | The `generated-wallet` CI workflow builds a LeptosKit-generated wallet app and drives it on macOS, an iOS simulator and an Android emulator. The crate README still lists the full set of installed journeys as required. |
+
+The workflow installs the published `leptoskit_cli` 0.5.0 with its release lockfile from crates.io. The pinned source tag supplies only the native UI harness assets; every application dependency resolves from the registry.
 
 The receipts are [LeptosKit HTTP](https://github.com/pina-rs/solana_kit/blob/main/docs/verification/leptoskit-http.md) and [LeptosKit async](https://github.com/pina-rs/solana_kit/blob/main/docs/verification/leptoskit-async.md). The generated app source is in [`verification/leptoskit-app-journey`](https://github.com/pina-rs/solana_kit/tree/main/verification/leptoskit-app-journey).
