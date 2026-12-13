@@ -555,6 +555,42 @@ jobs:
           cargo +1.99.1 build --locked --manifest-path "$manifest" \
             --message-format=json > "$RUNNER_TEMP/installed-controller.jsonl"
 
+      # Maven Central answered HTTP 429 to this job's cold Gradle classpath
+      # resolution, so this job resolves Central from Google's documented
+      # HTTPS mirror instead:
+      # https://docs.cloud.google.com/docs/buildpacks/java
+      # The init script runs before the generated settings script installs its
+      # repositories and rewrites only the exact default Central URL in place:
+      # repository order, Google Maven, the Gradle Plugin Portal and
+      # RepositoriesMode stay as generated. `$HOME/.gradle` is the default
+      # Gradle home here, and the restored cache does not seed it with an
+      # init.d directory.
+      - name: Rewrite the default Maven Central repository to Google's mirror
+
+        run: |
+          set -euo pipefail
+          init="$HOME/.gradle/init.d/maven-central-mirror.gradle"
+          mkdir -p "$(dirname "$init")"
+          cat >"$init" <<'GRADLE'
+          def canonical = 'https://repo.maven.apache.org/maven2/'
+          def mirror = 'https://maven-central.storage-download.googleapis.com/maven2/'
+
+          def useMirror = { String scope, RepositoryHandler repositories ->
+            repositories.withType(MavenArtifactRepository).all { repository ->
+              if (repository.url.toString() == canonical) {
+                repository.url = mirror
+                println "Maven Central mirror ${scope} ${repository.name} -> ${mirror}"
+              }
+            }
+          }
+
+          gradle.beforeSettings { settings ->
+            useMirror('pluginManagement', settings.pluginManagement.repositories)
+            useMirror('dependencyResolutionManagement',
+              settings.dependencyResolutionManagement.repositories)
+          }
+          GRADLE
+
       - name: Build the ordinary generated Android app and composed runtime
 
         run: |
