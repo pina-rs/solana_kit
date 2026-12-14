@@ -16,10 +16,10 @@ env:
   # The released generator. Install it from crates.io with the lockfile the
   # release publishes; no repository checkout supplies the app's Cargo source.
   # Only the `leptoskit` binary is installed; the crate's `lk` alias is skipped.
-  LEPTOSKIT_CLI_VERSION: "0.5.0"
+  LEPTOSKIT_CLI_VERSION: "0.5.1"
   # The harness scripts (native UI driver, simulator build) ship beside the
   # generator source, so the installed journeys read them from this exact tag.
-  LEPTOSKIT_REVISION: f50327d624c380005ee11c5ddee2493d5f2d48de
+  LEPTOSKIT_REVISION: 45e37b927d564d284fc8180c322a728c6410dde2
   LEPTOSKIT_SOURCE: https://github.com/leptoskit/leptoskit
   LEPTOSKIT_REPOSITORY: leptoskit/leptoskit
 
@@ -65,14 +65,14 @@ jobs:
             [.packages[] | select(.name | startswith("leptoskit"))] |
             length > 0 and
             all(.source == "registry+https://github.com/rust-lang/crates.io-index" and
-              .version == "0.5.0") and
+              .version == "0.5.1") and
             (group_by(.name) | all(length == 1))
           ' "$RUNNER_TEMP/runtime-metadata.json"
           jq -e '
             [.packages[] | select(.name == "solana_kit_leptoskit")] |
             length == 1 and
             all(.source == "registry+https://github.com/rust-lang/crates.io-index" and
-              .version == "0.5.0" and
+              .version == "0.5.1" and
               .metadata.leptoskit.runtime["android-source-dependencies"] == ["solana_kit_native"])
           ' "$RUNNER_TEMP/runtime-metadata.json"
           jq -e '
@@ -141,14 +141,14 @@ jobs:
               [.packages[] | select(.name | startswith("leptoskit"))] |
               length > 0 and
               all(.source == "registry+https://github.com/rust-lang/crates.io-index" and
-                .version == "0.5.0") and
+                .version == "0.5.1") and
               (group_by(.name) | all(length == 1))
             ' "$RUNNER_TEMP/$fixture-consumer-metadata.json"
             jq -e '
               [.packages[] | select(.name == "solana_kit_leptoskit")] |
               length == 1 and
               all(.source == "registry+https://github.com/rust-lang/crates.io-index" and
-                .version == "0.5.0")
+                .version == "0.5.1")
             ' "$RUNNER_TEMP/$fixture-consumer-metadata.json"
             jq -e --arg fixture "$fixture" '
               [.packages[] | select((.name | startswith("solana_kit_")) and

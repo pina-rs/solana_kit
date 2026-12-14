@@ -95,13 +95,13 @@ cargo fmt --manifest-path verification/boundaries/leptoskit/Cargo.toml --check
 cargo clippy --manifest-path verification/boundaries/leptoskit/Cargo.toml --locked -- -D warnings
 ```
 
-The standalone `verification/boundaries/leptoskit` workspace now resolves
-published `leptoskit_wasm` 0.5.0 from crates.io. On 2026-12-13 that registry host
-re-executed the same compiled guest: it reported the canonical `Ok(())` commit
-and, after one `Press` event, the exact `CreateAccount serialized bytes mismatch`
-error as commit 2. This is current registry-resolution evidence for the same
-rendering API the guest already used; the 2026-10-22 table above remains the
-record of the earlier Git-pinned host.
+The standalone `verification/boundaries/leptoskit` workspace pins
+`leptoskit_wasm` 0.5.1 from crates.io.
+
+On 2026-12-13, the 0.5.0 registry host re-executed the same compiled guest. It
+reported the canonical `Ok(())` commit and, after one `Press` event, the exact
+`CreateAccount serialized bytes mismatch` error as commit 2. The 2026-10-22
+table above records the earlier Git-pinned host.
 
 The dedicated boundaries workflow repeats native checks on Linux, macOS and
 Windows, and System execution in checksum-pinned Linux browser/WASI hosts and

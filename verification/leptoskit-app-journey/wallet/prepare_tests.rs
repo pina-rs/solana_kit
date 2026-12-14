@@ -378,8 +378,8 @@ default-members = ["."]
 [dependencies]
 {name}_app = {{ path = "{name}_app", default-features = false }}
 {name}_backend = {{ path = "{name}_backend" }}
-leptoskit = {{ version = "=0.5.0", default-features = false, features = ["server", "rpc-ssr"] }}
-leptoskit_router = {{ version = "=0.5.0", default-features = false }}
+leptoskit = {{ version = "=0.5.1", default-features = false, features = ["server", "rpc-ssr"] }}
+leptoskit_router = {{ version = "=0.5.1", default-features = false }}
 "#
     )
 }
@@ -394,13 +394,13 @@ publish = false
 
 [dependencies]
 {name}_shared = {{ path = "../{name}_shared" }}
-leptoskit = {{ version = "=0.5.0", default-features = false }}
-leptoskit_router = {{ version = "=0.5.0", default-features = false }}
+leptoskit = {{ version = "=0.5.1", default-features = false }}
+leptoskit_router = {{ version = "=0.5.1", default-features = false }}
 # The embedded wasm-bindgen CLI accepts exactly its matching library version.
 wasm-bindgen = {{ version = "=0.2.129", optional = true }}
 
 [build-dependencies]
-leptoskit_build = {{ version = "=0.5.0", default-features = false }}
+leptoskit_build = {{ version = "=0.5.1", default-features = false }}
 "#
     )
 }
@@ -415,8 +415,8 @@ publish = false
 
 [dependencies]
 {name}_shared = {{ path = "../{name}_shared" }}
-leptoskit = {{ version = "=0.5.0", default-features = false, features = ["server", "rpc-ssr"] }}
-leptoskit_rpc = {{ version = "=0.5.0", default-features = false, features = ["ssr"] }}
+leptoskit = {{ version = "=0.5.1", default-features = false, features = ["server", "rpc-ssr"] }}
+leptoskit_rpc = {{ version = "=0.5.1", default-features = false, features = ["ssr"] }}
 "#
     )
 }
@@ -451,7 +451,7 @@ name = "leptoskit_app"
 crate-type = ["staticlib"]
 
 [target.'cfg({gate})'.dependencies]
-leptoskit_bridge_ffi = {{ version = "=0.5.0", default-features = false, features = ["app"] }}
+leptoskit_bridge_ffi = {{ version = "=0.5.1", default-features = false, features = ["app"] }}
 "#
     )
 }
