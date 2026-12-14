@@ -61,11 +61,12 @@ core and the host harness forbid unsafe code.
 
 ## Registry LeptosKit 0.5.0 host execution
 
-The standalone host workspace now depends on published `leptoskit_wasm` 0.5.0
-from crates.io instead of a Git revision. On 2026-12-13, `cargo xtask leptoskit`
-built the Rust conformance guest, required exactly its three rendering imports
-(`node_create`, `node_set_props`, `commit`), and ran it in that registry host on
-wasmi 2.0.0 with no JavaScript. The host reported
+The standalone host workspace pins `leptoskit_wasm` 0.5.1 from crates.io.
+
+On 2026-12-13, `cargo xtask leptoskit` built the Rust conformance guest,
+required exactly its three rendering imports (`node_create`, `node_set_props`,
+`commit`), and ran it in the `leptoskit_wasm` 0.5.0 registry host on wasmi 2.0.0
+with no JavaScript. The host reported
 `actual LeptosKit WasmHost: canonical 481/481; corruption 480/481 observed`, a
 one-fuel host trapped before any commit, and both reports matched the suite's
 expected `solana-kit-core-v60` results case for case. Only this host ran in that
