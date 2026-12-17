@@ -108,72 +108,110 @@ fn codama_primary_rejects_semantic_drift() {
     let primary: Value = serde_json::from_slice(&bytes).unwrap();
     oracle::compare(primary.clone()).unwrap();
 
-    for (path, replacement) in [
-        ("/version", json!("1.0.0")),
-        (
-            "/program/publicKey",
-            json!("11111111111111111111111111111111"),
-        ),
-        (
-            "/program/instructions/11/arguments/0/defaultValue/number",
-            json!(8),
-        ),
-        ("/program/instructions/0/discriminators/0/offset", json!(1)),
-        (
-            "/program/instructions/1/arguments/3/type/prefix/format",
-            json!("u16"),
-        ),
-        (
-            "/program/instructions/5/arguments/2/type/item/type/encoding",
-            json!("hex"),
-        ),
-        (
-            "/program/instructions/9/accounts/12/isWritable",
-            json!(true),
-        ),
-        ("/program/instructions/11/accounts/0/isSigner", json!(false)),
-        ("/program/accounts/0/data/fields", json!([{}])),
-        (
-            "/program/accounts/4/data/fields/5/type/format",
-            json!("u64"),
-        ),
-        ("/program/accounts/5/pda/name", json!("schema")),
-        ("/program/accounts/6/data/fields/6/name", json!("revision")),
-        (
-            "/program/pdas/2/seeds/0/value/string",
-            json!("eventAuthority"),
-        ),
-        ("/program/pdas/6/seeds/3/type/format", json!("u16")),
-        (
-            "/program/events/0/discriminators/0/constant/value/data",
-            json!("e4"),
-        ),
-        (
-            "/program/events/0/data/fields/2/type/prefix/endian",
-            json!("be"),
-        ),
-        ("/program/errors/11/code", json!(12)),
-        ("/program/errors/0/name", json!("invalidSchema")),
-    ] {
+    reject_instruction_drift(&primary);
+    reject_account_and_event_drift(&primary);
+    reject_role_drift(&primary);
+    reject_truncated_catalogs(&primary);
+}
+
+fn reject_replacements(primary: &Value, replacements: &[(&str, Value)]) {
+    for (path, replacement) in replacements {
         let mut changed = primary.clone();
-        *changed.pointer_mut(path).unwrap() = replacement;
+        *changed.pointer_mut(path).unwrap() = replacement.clone();
         assert!(
             oracle::compare(changed).is_err(),
             "accepted drift at {path}"
         );
     }
+}
+
+fn reject_instruction_drift(primary: &Value) {
+    const UNUSED_TAG: u8 = 8;
+
+    reject_replacements(
+        primary,
+        &[
+            ("/version", json!("1.0.0")),
+            (
+                "/program/publicKey",
+                json!("11111111111111111111111111111111"),
+            ),
+            (
+                "/program/instructions/11/arguments/0/defaultValue/number",
+                json!(UNUSED_TAG),
+            ),
+            ("/program/instructions/0/discriminators/0/offset", json!(1)),
+            (
+                "/program/instructions/1/arguments/3/type/prefix/format",
+                json!("u16"),
+            ),
+            (
+                "/program/instructions/5/arguments/2/type/item/type/encoding",
+                json!("hex"),
+            ),
+        ],
+    );
+}
+
+fn reject_account_and_event_drift(primary: &Value) {
+    const UNKNOWN_ERROR_CODE: u32 = 12;
+
+    reject_replacements(
+        primary,
+        &[
+            ("/program/accounts/0/data/fields", json!([{}])),
+            (
+                "/program/accounts/4/data/fields/5/type/format",
+                json!("u64"),
+            ),
+            ("/program/accounts/5/pda/name", json!("schema")),
+            ("/program/accounts/6/data/fields/6/name", json!("revision")),
+            (
+                "/program/pdas/2/seeds/0/value/string",
+                json!("eventAuthority"),
+            ),
+            ("/program/pdas/6/seeds/3/type/format", json!("u16")),
+            (
+                "/program/events/0/discriminators/0/constant/value/data",
+                json!("e4"),
+            ),
+            (
+                "/program/events/0/data/fields/2/type/prefix/endian",
+                json!("be"),
+            ),
+            ("/program/errors/11/code", json!(UNKNOWN_ERROR_CODE)),
+            ("/program/errors/0/name", json!("invalidSchema")),
+        ],
+    );
+}
+
+fn reject_role_drift(primary: &Value) {
+    const CREATE_TOKENIZED_ATTESTATION_INDEX: usize = 9;
+
+    reject_replacements(
+        primary,
+        &[
+            (
+                "/program/instructions/9/accounts/12/isWritable",
+                json!(true),
+            ),
+            ("/program/instructions/11/accounts/0/isSigner", json!(false)),
+        ],
+    );
 
     let mut changed = primary.clone();
     changed["program"]["instructions"][0]["accounts"][0]["isOptional"] = json!(true);
     assert!(oracle::compare(changed).is_err());
 
     let mut changed = primary.clone();
-    changed["program"]["instructions"][9]["accounts"]
+    changed["program"]["instructions"][CREATE_TOKENIZED_ATTESTATION_INDEX]["accounts"]
         .as_array_mut()
         .unwrap()
         .swap(2, 3);
     assert!(oracle::compare(changed).is_err());
+}
 
+fn reject_truncated_catalogs(primary: &Value) {
     for path in [
         "/program/instructions",
         "/program/instructions/11/arguments",
