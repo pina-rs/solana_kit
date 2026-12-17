@@ -12,6 +12,7 @@ pub use compute_buffer::{
 pub use fees::{
     PriorityFeeError, ResolvePriorityFeeInput, ResolvedPriorityFee, resolve_priority_fee,
 };
+pub use smart_preparation::create_smart_transaction_concurrent;
 pub use smart_preparation::{
     PreparedSmartTransaction, SmartTransactionBuildError, SmartTransactionError,
     SmartTransactionInput, SmartTransactionOptions, SmartTransactionStage,
