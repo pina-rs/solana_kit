@@ -3,6 +3,10 @@
 use solana_kit_client::methods::Method;
 use solana_kit_helius::{Decimal, Field, das::GetAssetRequest, preconf};
 
+mod events;
+mod filters;
+mod streams;
+
 const COMPLETE_FRAME_BYTES: usize = 152;
 const TRUNCATED_FRAME_BYTES: usize = COMPLETE_FRAME_BYTES - 1;
 const TRANSACTION_OFFSET: usize = 18;
@@ -42,6 +46,9 @@ pub fn presence_and_decimal_precision() {
 
 /// Literal little-endian header fields and a minimal structural transaction are preserved.
 pub fn preconfirmation_binary_contracts() {
+    events::vectors();
+    filters::vectors();
+    streams::vectors();
     let mut frame = literal_frame();
     let decoded =
         preconf::decode_frame(&frame, COMPLETE_FRAME_BYTES).expect("complete literal frame");

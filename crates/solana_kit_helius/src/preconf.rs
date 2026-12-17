@@ -2,7 +2,15 @@
 
 use solana_kit_core::transaction::Transaction;
 
-/// The only wire version understood by the pinned contract.
+mod event;
+mod filter;
+mod stream;
+
+pub use event::{Event, EventError, SLOT_WIRE_VERSION, SlotNotification, SlotStatus, decode_event};
+pub use filter::{Filter, InstructionFilter, Memcmp, MemcmpEncoding, Source};
+pub use stream::{Options, Stream};
+
+/// Wire version for transaction notifications.
 pub const WIRE_VERSION: u8 = 1;
 /// Header bytes before the versioned transaction payload.
 pub const HEADER_LENGTH: usize = 18;
