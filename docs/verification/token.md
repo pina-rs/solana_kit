@@ -79,6 +79,33 @@ count restrictions are invented. Encoders enforce byte limits; decoding shares
 allocation claims through nested Reader scopes, and builders separately cap
 account positions against the caller's item budget.
 
+## Optional transfer destination check
+
+The handwritten `plans` helper follows
+[Token js@v0.19.0](https://github.com/solana-program/token/blob/a33cf713bb4372a7fdfd530deb43d72db6c5b939/clients/js/src/assertValidTokenTransferDestination.ts)
+and was compared with [Dart PR 361](https://github.com/openbudgetfun/solana_kit/pull/361)
+at `0be1cd349227b5218af8a54a981907a049448db9`. This comparison leaves the
+generator inputs and frozen Dart revision above unchanged.
+
+[Call the validator](../../crates/solana_kit_token/README.md#check-a-transfer-destination)
+with recipient and destination snapshots. A mismatched address or failed ATA
+derivation is a separate input error. The first policy failure preserves both
+addresses, the TypeScript diagnostic and a typed reason with any observed
+owner or mint. The generated Token codec rejects malformed fields, including
+the invalid state byte handled explicitly by Dart, as `not-token-account`.
+
+Only the 165-byte base is decoded. Outside classic SPL Token, longer data must
+have account type 2 at byte offset 165 and must differ from the 355-byte
+multisig size. Extension contents and mint ownership are outside this check.
+The caller selects the mint's token program and supplies current snapshots.
+The helper performs no RPC, signing or plan mutation.
+
+`mbx test --locked -p solana_kit_token --features plans -j1` runs
+[the destination cases](../../crates/solana_kit_token/tests/destination.rs)
+covering the nine reasons, precedence, exceptions, snapshot substitution,
+program overrides and Token-2022 boundaries, alongside the existing plan and
+codec tests. Omit `--features plans` to check the default client.
+
 ## Boundaries and residual work
 
 The [415-ID receipt](../parity/token.tsv) retains every original canonical field,

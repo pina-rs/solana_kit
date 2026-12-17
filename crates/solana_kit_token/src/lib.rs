@@ -8,3 +8,7 @@ pub use generated::*;
 mod plans;
 #[cfg(feature = "plans")]
 pub use plans::*;
+#[cfg(feature = "plans")]
+mod destination;
+#[cfg(feature = "plans")]
+pub use destination::*;
