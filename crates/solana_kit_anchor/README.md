@@ -17,6 +17,11 @@ is `no_std + alloc`; it starts no executor and performs no network operations.
 Construct a normal Kit `Instruction` from encoded data and caller-owned account
 metadata, then use existing Kit message, signer and client APIs.
 
+Each instruction, account and event must declare a nonempty `discriminator`
+array of integers from 0 through 255. Custom lengths and all-zero prefixes
+are valid. For manually built IDLs, the coder rejects empty instruction and
+account prefixes on encode and decode and skips events with empty prefixes.
+
 Every operation takes explicit byte, item and depth budgets. Field types remain
 deferred, so an IDL containing unsupported generic instantiations can be parsed
 and inspected; using that field returns an error. One-byte options, all pinned

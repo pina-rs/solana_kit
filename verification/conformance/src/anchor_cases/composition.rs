@@ -1,7 +1,7 @@
 //! Complete original Anchor test bodies, adapted only for host-neutral reporting.
 use super::consumer::instruction;
 use alloc::{boxed::Box, string::ToString, vec};
-use solana_kit_anchor::{Coder, Field, Idl, Limits, Primitive, Type, Value, Values, Variant};
+use solana_kit_anchor::{Coder, Field, Idl, Limits, Primitive, Type, Value, Variant};
 use solana_kit_core::{AccountMeta, AccountRole};
 
 const LIMITS: Limits = Limits::new(4096, 1024, 32);
@@ -29,7 +29,11 @@ pub(super) fn ordinary_consumer_builds_an_instruction_with_exact_duplicate_metad
 
 pub(super) fn public_type_spelling_and_deferred_field_parsing_are_usable()
 -> Result<(), &'static str> {
-    let idl = Idl::parse(r#"{"instructions":[{"name":"x","args":["u8"]}]}"#, LIMITS).unwrap();
+    let idl = Idl::parse(
+        r#"{"instructions":[{"name":"x","discriminator":[1],"args":["u8"]}]}"#,
+        LIMITS,
+    )
+    .unwrap();
     let field: Field = idl.instructions["x"].args[0].clone();
     let reparsed = Field::parse(&field.raw_type, 0, LIMITS).unwrap();
 
@@ -46,16 +50,11 @@ pub(super) fn public_type_spelling_and_deferred_field_parsing_are_usable()
 
 pub(super) fn empty_explicit_prefix_and_nested_options_have_unambiguous_values()
 -> Result<(), &'static str> {
-    let idl = Idl::parse(r#"{"instructions":[{"name":"x"}]}"#, LIMITS).unwrap();
+    let empty = r#"{"instructions":[{"name":"x","discriminator":[]}]}"#;
+    super::assert!(Idl::parse(empty, LIMITS).is_err());
+
+    let idl = Idl::parse("{}", LIMITS).unwrap();
     let coder = Coder::new(&idl, LIMITS);
-
-    super::assert!(
-        coder
-            .encode_instruction("x", &Values::new())
-            .unwrap()
-            .is_empty()
-    );
-
     let ty = Type::Option(Box::new(Type::Option(Box::new(Type::Primitive(
         Primitive::Uint8,
     )))));

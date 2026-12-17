@@ -1,6 +1,10 @@
 //! Complete-log provenance checks protect against foreign CPI event forgery.
 
-use crate::{Coder, Error, Value, coder::strip, decode};
+use crate::{
+    Coder, Error, Value,
+    coder::{matches_discriminator, strip},
+    decode,
+};
 use alloc::{string::String, vec::Vec};
 use base64::{Engine, engine::general_purpose::STANDARD};
 
@@ -64,7 +68,7 @@ impl Coder<'_> {
         let payload = decode_payload(encoded)?;
 
         for entry in &self.idl.events {
-            if !payload.starts_with(&entry.discriminator) {
+            if !matches_discriminator(&payload, &entry.discriminator) {
                 continue;
             }
 
