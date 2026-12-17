@@ -37,7 +37,7 @@ impl SignInPayload {
         Ok(())
     }
 
-    /// Creates the pinned SIWS message, rejecting CR or LF in every field.
+    /// Creates the SIWS message, preserving whitespace and rejecting CR or LF in every field.
     pub fn message(&self) -> Result<String, Error> {
         self.validate_lines()?;
         let mut message = format!(
@@ -61,7 +61,7 @@ impl SignInPayload {
         }
 
         append_resources(&mut message, self.resources.as_deref().unwrap_or_default());
-        Ok(message.trim_end().into())
+        Ok(message.trim_end_matches('\n').into())
     }
 }
 
