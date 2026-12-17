@@ -21,6 +21,20 @@ const RECOVER_ROLES: [AccountRole; 7] = [
     AccountRole::WritableSigner,
     AccountRole::Readonly,
 ];
+const RECOVER_MULTISIG_ROLES: [AccountRole; 7] = [
+    AccountRole::Writable,
+    AccountRole::Readonly,
+    AccountRole::Writable,
+    AccountRole::Readonly,
+    AccountRole::Readonly,
+    AccountRole::Writable,
+    AccountRole::Readonly,
+];
+const RECOVER_WALLET_INDEX: usize = 5;
+const RECOVER_WITH_PROGRAM_ACCOUNTS: usize = RECOVER_ROLES.len() + 1;
+
+/// Maximum signer accounts in a Token or Token-2022 multisig.
+pub const MAX_MULTISIG_SIGNERS: usize = 11;
 
 fn metadata<const N: usize>(addresses: [Address; N], roles: [AccountRole; N]) -> [AccountMeta; N] {
     core::array::from_fn(|index| AccountMeta {
@@ -136,6 +150,38 @@ impl RecoverNestedAccounts {
         )
     }
 
+    /// Adds the optional readonly eighth nested token program account.
+    ///
+    /// Use this when the nested mint belongs to a different token program than
+    /// the owner mint, for example Token for the owner and Token-2022 for the
+    /// nested account. The returned form always carries eight accounts, even
+    /// when `nested_token_program` equals `token_program`.
+    #[must_use]
+    pub const fn with_nested_token_program(
+        self,
+        nested_token_program: Address,
+    ) -> RecoverNestedWithProgramAccounts {
+        RecoverNestedWithProgramAccounts {
+            accounts: self,
+            nested_token_program,
+        }
+    }
+
+    /// Builds multisig recovery with ordered readonly signer accounts.
+    ///
+    /// The wallet is emitted as a writable non-signer. The readonly nested token
+    /// program is required at index seven and defaults to `token_program`; use
+    /// [`RecoverNestedMultisigAccounts::with_nested_token_program`] to override it.
+    ///
+    /// # Errors
+    /// Rejects an empty signer list or more than [`MAX_MULTISIG_SIGNERS`] signers.
+    pub fn with_multisig_signers(
+        self,
+        signers: &[Address],
+    ) -> Result<RecoverNestedMultisigAccounts, Error> {
+        RecoverNestedMultisigAccounts::new(self, signers)
+    }
+
     pub(crate) fn parse(accounts: &[AccountMeta]) -> Result<Self, Error> {
         let [
             nested_associated_token,
@@ -154,6 +200,175 @@ impl RecoverNestedAccounts {
             owner_mint,
             wallet,
             token_program,
+        })
+    }
+}
+
+/// Ordered inputs for nested account recovery with an explicit nested token program.
+///
+/// The first seven accounts and the one-byte tag remain those of
+/// [`RecoverNestedAccounts`]. The optional eighth account is readonly and
+/// carries the token program that owns the nested mint and nested account.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct RecoverNestedWithProgramAccounts {
+    /// The seven canonical recovery accounts.
+    pub accounts: RecoverNestedAccounts,
+    /// Readonly token program for the nested mint and nested account.
+    pub nested_token_program: Address,
+}
+
+impl RecoverNestedWithProgramAccounts {
+    /// Produces the exact eight ordered account positions without deduplication.
+    #[must_use]
+    pub fn metadata(self) -> [AccountMeta; RECOVER_WITH_PROGRAM_ACCOUNTS] {
+        let mut accounts = [AccountMeta {
+            address: self.nested_token_program,
+            role: AccountRole::Readonly,
+        }; RECOVER_WITH_PROGRAM_ACCOUNTS];
+        accounts[..RECOVER_ROLES.len()].copy_from_slice(&self.accounts.metadata());
+        accounts
+    }
+
+    pub(crate) fn parse(accounts: &[AccountMeta]) -> Result<Self, Error> {
+        let Some((nested_token_program, base)) = accounts.split_last() else {
+            return Err(Error::InvalidValue);
+        };
+
+        if nested_token_program.role != AccountRole::Readonly {
+            return Err(Error::InvalidValue);
+        }
+
+        Ok(Self {
+            accounts: RecoverNestedAccounts::parse(base)?,
+            nested_token_program: nested_token_program.address,
+        })
+    }
+}
+
+/// Ordered inputs for nested account recovery authorized by a multisig wallet.
+///
+/// The first seven accounts follow [`RecoverNestedAccounts`], except `wallet`
+/// is emitted as a writable non-signer. The required eighth account is the
+/// readonly nested token program, defaulting to the owner `token_program`.
+/// Ordered readonly signers follow at index eight.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct RecoverNestedMultisigAccounts {
+    /// The seven canonical recovery accounts; `wallet` is a writable non-signer.
+    pub accounts: RecoverNestedAccounts,
+    /// Readonly nested token program at index seven.
+    pub nested_token_program: Address,
+    signers: [Address; MAX_MULTISIG_SIGNERS],
+    signer_count: usize,
+}
+
+impl RecoverNestedMultisigAccounts {
+    /// Builds multisig recovery from canonical accounts and ordered signer addresses.
+    ///
+    /// The nested token program defaults to `accounts.token_program`.
+    ///
+    /// # Errors
+    /// Rejects an empty signer list or more than [`MAX_MULTISIG_SIGNERS`] signers.
+    pub fn new(accounts: RecoverNestedAccounts, signers: &[Address]) -> Result<Self, Error> {
+        if signers.is_empty() || signers.len() > MAX_MULTISIG_SIGNERS {
+            return Err(Error::InvalidValue);
+        }
+
+        let mut stored = [accounts.token_program; MAX_MULTISIG_SIGNERS];
+        stored[..signers.len()].copy_from_slice(signers);
+        Ok(Self {
+            accounts,
+            nested_token_program: accounts.token_program,
+            signers: stored,
+            signer_count: signers.len(),
+        })
+    }
+
+    /// Replaces the readonly nested token program at index seven.
+    #[must_use]
+    pub const fn with_nested_token_program(mut self, nested_token_program: Address) -> Self {
+        self.nested_token_program = nested_token_program;
+        self
+    }
+
+    /// Ordered readonly signer addresses appended after the nested token program.
+    #[must_use]
+    pub fn signers(&self) -> &[Address] {
+        &self.signers[..self.signer_count]
+    }
+
+    /// Produces ordered multisig accounts without deduplication.
+    #[must_use]
+    pub fn metadata(self) -> Vec<AccountMeta> {
+        let mut accounts = Vec::with_capacity(RECOVER_ROLES.len() + 1 + self.signer_count);
+        accounts.extend(self.accounts.metadata());
+        accounts[RECOVER_WALLET_INDEX].role = AccountRole::Writable;
+        accounts.push(AccountMeta {
+            address: self.nested_token_program,
+            role: AccountRole::Readonly,
+        });
+        accounts.extend(self.signers().iter().map(|address| AccountMeta {
+            address: *address,
+            role: AccountRole::ReadonlySigner,
+        }));
+        accounts
+    }
+
+    /// Parses the fixed multisig wire layout.
+    ///
+    /// Account five is a writable non-signer wallet, account seven is the
+    /// readonly nested token program, and one to eleven readonly signer accounts
+    /// follow at index eight. Every other length or role is rejected.
+    pub(crate) fn parse(accounts: &[AccountMeta]) -> Result<Self, Error> {
+        let prefix_len = RECOVER_ROLES.len() + 1;
+        let Some(signer_count) = accounts.len().checked_sub(prefix_len) else {
+            return Err(Error::InvalidValue);
+        };
+
+        if signer_count == 0 || signer_count > MAX_MULTISIG_SIGNERS {
+            return Err(Error::InvalidValue);
+        }
+
+        let (base, rest) = accounts.split_at(RECOVER_ROLES.len());
+        let [
+            nested_associated_token,
+            nested_mint,
+            destination_associated_token,
+            owner_associated_token,
+            owner_mint,
+            wallet,
+            token_program,
+        ] = addresses(base, RECOVER_MULTISIG_ROLES)?;
+        let Some((nested_token_program, signer_accounts)) = rest.split_first() else {
+            return Err(Error::InvalidValue);
+        };
+
+        if nested_token_program.role != AccountRole::Readonly
+            || signer_accounts
+                .iter()
+                .any(|account| account.role != AccountRole::ReadonlySigner)
+        {
+            return Err(Error::InvalidValue);
+        }
+
+        let mut signers = [token_program; MAX_MULTISIG_SIGNERS];
+
+        for (stored, account) in signers.iter_mut().zip(signer_accounts) {
+            *stored = account.address;
+        }
+
+        Ok(Self {
+            accounts: RecoverNestedAccounts {
+                nested_associated_token,
+                nested_mint,
+                destination_associated_token,
+                owner_associated_token,
+                owner_mint,
+                wallet,
+                token_program,
+            },
+            nested_token_program: nested_token_program.address,
+            signers,
+            signer_count,
         })
     }
 }

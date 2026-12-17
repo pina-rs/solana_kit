@@ -29,7 +29,11 @@ use solana_kit_core::{
     codecs::{Error, Limits},
 };
 
+const RECOVER_WITH_PROGRAM_ACCOUNTS: usize = 8;
+
 /// Canonical Associated Token Account invocations.
+// Fixed-capacity multisig storage keeps the additive enum `Copy`; boxing would break that API.
+#[allow(clippy::large_enum_variant)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum AssociatedTokenInstruction {
     /// Creates an account and fails if it exists.
@@ -38,6 +42,10 @@ pub enum AssociatedTokenInstruction {
     CreateIdempotent(CreateAccounts),
     /// Recovers tokens and lamports from a nested associated account.
     RecoverNested(RecoverNestedAccounts),
+    /// Recovers tokens and lamports with an explicit readonly nested token program.
+    RecoverNestedWithProgram(RecoverNestedWithProgramAccounts),
+    /// Recovers tokens and lamports for a multisig wallet.
+    RecoverNestedMultisig(RecoverNestedMultisigAccounts),
     /// Creates an account with optional bump and length hints.
     CreateWithArgs(CreateWithArgs),
 }
@@ -45,8 +53,8 @@ pub enum AssociatedTokenInstruction {
 impl AssociatedTokenInstruction {
     /// Builds exact ordered metadata and the canonical instruction data.
     ///
-    /// Create, idempotent create, and nested recovery stay one byte. `CreateWithArgs`
-    /// is the seven-byte SIMD-0567 payload.
+    /// Create, idempotent create, and all nested recovery forms stay one byte.
+    /// `CreateWithArgs` is the seven-byte SIMD-0567 payload.
     ///
     /// # Errors
     /// Rejects byte or account-count budgets that cannot contain this invocation.
@@ -70,6 +78,10 @@ impl AssociatedTokenInstruction {
             Self::Create(accounts) => Ok((Vec::from([0]), accounts.metadata().to_vec())),
             Self::CreateIdempotent(accounts) => Ok((Vec::from([1]), accounts.metadata().to_vec())),
             Self::RecoverNested(accounts) => Ok((Vec::from([2]), accounts.metadata().to_vec())),
+            Self::RecoverNestedWithProgram(accounts) => {
+                Ok((Vec::from([2]), accounts.metadata().to_vec()))
+            }
+            Self::RecoverNestedMultisig(accounts) => Ok((Vec::from([2]), accounts.metadata())),
             Self::CreateWithArgs(value) => Ok((value.data()?.to_vec(), value.metadata())),
         }
     }
@@ -78,7 +90,9 @@ impl AssociatedTokenInstruction {
 /// Fully parses a canonical instruction with exact roles and account counts.
 ///
 /// `CreateWithArgs` accepts the six create accounts, or seven when the last is a
-/// readonly rent sysvar. Nested recovery still requires exactly seven accounts.
+/// readonly rent sysvar. Nested recovery accepts seven accounts, eight with a
+/// readonly nested token program, or nine to nineteen for a multisig wallet
+/// with one to eleven readonly signer accounts.
 ///
 /// # Errors
 /// Rejects foreign programs, wrong counts or roles, unknown tags, truncated or
@@ -119,10 +133,27 @@ fn parse_single_byte(instruction: &Instruction) -> Result<AssociatedTokenInstruc
         1 => Ok(AssociatedTokenInstruction::CreateIdempotent(
             CreateAccounts::parse(accounts)?,
         )),
-        _ => Ok(AssociatedTokenInstruction::RecoverNested(
-            RecoverNestedAccounts::parse(accounts)?,
-        )),
+        2 => parse_recover_nested(accounts),
+        _ => Err(Error::InvalidDiscriminator),
     }
+}
+
+fn parse_recover_nested(accounts: &[AccountMeta]) -> Result<AssociatedTokenInstruction, Error> {
+    if accounts.len() > RECOVER_WITH_PROGRAM_ACCOUNTS {
+        return Ok(AssociatedTokenInstruction::RecoverNestedMultisig(
+            RecoverNestedMultisigAccounts::parse(accounts)?,
+        ));
+    }
+
+    if accounts.len() == RECOVER_WITH_PROGRAM_ACCOUNTS {
+        return Ok(AssociatedTokenInstruction::RecoverNestedWithProgram(
+            RecoverNestedWithProgramAccounts::parse(accounts)?,
+        ));
+    }
+
+    Ok(AssociatedTokenInstruction::RecoverNested(
+        RecoverNestedAccounts::parse(accounts)?,
+    ))
 }
 
 /// Source error code for an owner that disagrees with address derivation.

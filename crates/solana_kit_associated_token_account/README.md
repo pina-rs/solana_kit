@@ -17,12 +17,20 @@ The implementation follows handwritten Dart source
 generator remains unchanged and cannot yet model these account contracts.
 
 `AssociatedTokenInstruction` holds typed create, idempotent create, nested
-recovery and `CreateWithArgs` inputs. The first three stay one byte. `CreateWithArgs`
-is the seven-byte SIMD-0567 payload: mode, bump hint and account-length hint, with
-zero meaning the hint is absent. Its account list matches create, plus an optional
-trailing readonly rent sysvar. Builders preserve all account positions and
-duplicates. Parsing checks the canonical ATA identity, exact byte length, tags,
-account count and roles. Nested recovery still requires exactly seven accounts.
+recovery, nested recovery with an explicit nested token program, multisig
+nested recovery, and `CreateWithArgs` inputs. The first five stay one byte.
+`CreateWithArgs` is the seven-byte SIMD-0567 payload: mode, bump hint and
+account-length hint, with zero meaning the hint is absent. Its account list
+matches create, plus an optional trailing readonly rent sysvar. Builders
+preserve all account positions and duplicates. Parsing checks the canonical ATA
+identity, exact byte length, tags, account count and roles. `RecoverNested`
+keeps its seven-account API and wire; `RecoverNestedWithProgram` appends the
+optional eighth readonly `nested_token_program` account at index seven for
+mixed Token and Token-2022 mints. `RecoverNestedMultisig` emits a writable
+non-signer wallet, requires the readonly nested token program at index seven
+(defaulting to the owner token program), and appends one to eleven ordered
+readonly signer accounts. Empty or oversized signer lists, wrong roles and other
+extra accounts are rejected.
 The Dart low-level parsers only decode data and permit caller-supplied
 mutable discriminators. Rust canonical parsing deliberately rejects those inputs.
 System and token account identities remain caller-owned, as in the Dart source.

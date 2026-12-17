@@ -27,13 +27,52 @@ ATA create, idempotent create and nested recovery stay one byte (tags 0, 1 and 2
 `CreateWithArgs` (SIMD-0567, tag 3) is exactly seven bytes: mode, bump hint and a
 little-endian account-length hint. Zero means the hint is absent. Its accounts
 match create, plus an optional trailing readonly rent sysvar. Nested recovery
-still requires exactly seven accounts; extended recovery layouts are rejected.
-Canonical parsing checks identity, count, roles, tag and trailing bytes. Source
-low-level parsers decode only data and permit mutable discriminator values.
-Those permissive standalone codecs are not implemented. System and token account
-identities remain caller-supplied. Associated addresses use owner, token program
-and mint seeds under the selected ATA program. Optional `crypto` reuses the
-existing core implementation without new runtime dependencies.
+keeps its seven-account `RecoverNested` API and wire, and adds
+`RecoverNestedWithProgram` for the optional eighth readonly nested token program
+at index seven. `RecoverNestedMultisig` models the multisig wire form: the wallet
+is a writable non-signer, the readonly nested token program is required at index
+seven (defaulting to the owner token program), and one to eleven ordered
+readonly signer accounts follow. Empty signer lists, more than eleven signers
+and malformed extra roles are rejected. Canonical parsing checks identity, count,
+roles, tag and trailing bytes. Source low-level parsers decode only data and
+permit mutable discriminator values. Those permissive standalone codecs are not
+implemented. System and token account identities remain caller-supplied.
+Associated addresses use owner, token program and mint seeds under the selected
+ATA program. Optional `crypto` reuses the existing core implementation without
+new runtime dependencies.
+
+## RecoverNested mixed-program and CreateWithArgs upstream evidence
+
+`solana-program/token` tag `js@v0.19.0` (commit
+`a33cf713bb4372a7fdfd530deb43d72db6c5b939`, `idl.json` SHA256
+`abbbac3d218884396dc7915ed12dea29362cde2f229b738c8308070e9d4813da`) and
+`solana-program/token-2022` tag `js@v0.21.0` (commit
+`1fffe42e6531fc4863b79d6681f87a979ea483c8`, `idl.json` SHA256
+`8ab5002283f879c79531e6f8b78aceb5a35d5fbfc4d0330d6ead138ba3fc5f43`) both list
+the same `additionalPrograms` `associatedToken` layouts. `recoverNestedAssociatedToken`
+has the seven canonical accounts followed by optional readonly `nestedTokenProgram`
+at index seven, with discriminator `2`. Its generated TypeScript builder
+(`clients/js/src/generated/instructions/recoverNestedAssociatedToken.ts` lines
+509-555) makes `multiSigners` wire-visible: they become appended readonly signer
+accounts, while `walletAddress` is writable and either a signer or a non-signer.
+`createAssociatedTokenWithArgs` has discriminator `3`, `mode`
+(`always = 0`, `idempotent = 1`), `bump: u8`, and little-endian `accountLen: u32`,
+with six create accounts plus optional readonly rent sysvar; Rust's
+`CreateWithArgs` wire matches those bytes and account roles.
+
+The p-ATA source in `solana-program/associated-token-account` main commit
+`efac70a21530802adc55b61259469d8c309b5d09` (`pinocchio/interface/src/instruction.rs`
+SHA256 `37227244d5a5acfbdfd16c194870c3fc066c1f2a5cece5899b8f4d01c75d11c2`,
+`pinocchio/program/src/recover.rs` SHA256
+`2cb059f5875e273e3b9a881fe035f307292697eef83a0f4c18b780ce418a664a`) consumes
+the first remaining account as the nested token program, defaulting to the owner
+token program, and uses it for the nested and destination PDA derivations. It
+also accepts an explicit eighth account matching the owner token program, and
+treats a token-program-owned multisig-length wallet as multisig authorized by
+the following readonly signer accounts. The legacy non-pinocchio processor at
+the pinned interface commit reads only the seven canonical accounts. This Rust
+client follows the IDL/p-ATA layouts, including multisig signers, while keeping
+the original seven/eight-account single-owner forms unchanged.
 
 ## Reproducible receipt and evidence
 
@@ -53,14 +92,19 @@ mutable data classes and wider capabilities. The global ledger remains unchanged
 The independent source tests and literal probes are retained by the coordinator
 in ignored Unit115 evidence. All 32 original Dart Memo and ATA tests execute.
 Public Rust tests cover literal payloads, nulls, BOMs, malformed UTF-8, metadata,
-the original three ATA tags, `CreateWithArgs`, every wrong role, unknown tags
-from 4, trailing and empty data, foreign programs, budgets and both Token and
-Token-2022 PDA literals.
+the original three ATA tags, `CreateWithArgs`, the seven- and eight-account
+recovery wires, mixed-program `RecoverNestedWithProgram` in both directions plus
+a redundant matching program, multisig mixed and same-program defaults with one
+to eleven ordered signers, every wrong role, extra and missing accounts, unknown
+tags from 4, trailing and empty data, foreign programs, budgets and both Token
+and Token-2022 PDA literals.
 
 Two isolated conformance functions execute natively. They are not registered in
-the central suite, and its identity and case counts remain unchanged. Wasm checks
-are compilation evidence. No browser, WASI host, interpreted guest, validator,
-RPC, wallet, device or registry-consumer runtime proof is claimed for this unit.
+the central suite, and its identity and case counts remain unchanged. The same
+integration test target adds an isolated mixed-program recovery round-trip
+without changing the central suite registry. Wasm checks are compilation
+evidence. No browser, WASI host, interpreted guest, validator, RPC, wallet,
+device or registry-consumer runtime proof is claimed for this unit.
 
 ## Remaining finite renderer work
 
