@@ -36,7 +36,7 @@ The `*-independent` crates hold fixtures written without the SDK's own codecs, s
 
 `bash verification/android-wallet/check.sh` compiles the standalone Kotlin against Android SDK 36 and checks URI validation, lifecycle and entropy on the JVM. The `android-wallet` workflow also checks the Cargo package contents. The SDK's LeptosKit HTTP and generated-wallet fixtures use adapter version 0.5.1 and LeptosKit 0.5.1 from crates.io.
 
-`surfpool-native` is special. It needs a verified Surfpool 1.7.0 executable and a sandbox profile, and no CI workflow runs it. See [Surfpool](../services/surfpool.md).
+`surfpool-native` is special. It needs a verified Surfpool 1.10.0 executable and a macOS sandbox profile, and no CI workflow runs it. See [Surfpool](../services/surfpool.md).
 
 ## Receipts
 

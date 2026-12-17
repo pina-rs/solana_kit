@@ -91,7 +91,7 @@ async fn probe(owner: &Owner) -> Result<bool> {
     startup(&info.value)
 }
 
-/// Inspects the actual 1.7 status projection, including planning and task failures.
+/// Inspects the actual Surfpool startup status projection, including planning and task failures.
 fn startup(info: &serde_json::Value) -> Result<bool> {
     let status = info
         .get("startup")

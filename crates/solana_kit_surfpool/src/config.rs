@@ -127,7 +127,7 @@ impl SurfnetConfig {
 
     /// Rejects configured port collisions before the host allocates resources.
     pub fn validate(&self) -> Result<(), ConfigError> {
-        ports::validate([self.rpc_port, self.ws_port, self.studio_port])
+        ports::validate(&[self.rpc_port, self.ws_port, self.studio_port])
     }
 }
 

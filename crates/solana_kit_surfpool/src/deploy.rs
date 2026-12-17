@@ -26,7 +26,7 @@ pub struct DeployOptions<'a> {
 }
 
 impl<'a> DeployOptions<'a> {
-    /// Uses chunks that fit the default client budget and Surfpool 1.7's HTTP cap.
+    /// Uses chunks that fit the default client budget and Surfpool 1.10's HTTP cap.
     pub const fn new(program_id: Address, so_bytes: &'a [u8]) -> Self {
         Self {
             program_id,

@@ -112,7 +112,7 @@ impl Config {
         command
     }
 
-    /// Uses the portable CLI builder, adding only verified 1.7 host flags.
+    /// Uses the portable CLI builder, adding only verified host flags.
     pub(crate) fn arguments(&self, payer: &Keypair) -> Result<Vec<OsString>> {
         let prepared = SurfnetConfig::default()
             .start_args(self.ports, payer.address())

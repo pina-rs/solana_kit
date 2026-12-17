@@ -34,6 +34,7 @@ fn run_child() -> io::Result<()> {
         _ => {}
     }
 
+    verify_single_tpu_quic_flag()?;
     let host: IpAddr = env::var("SURFPOOL_NETWORK_HOST")
         .unwrap_or_else(|_| argument("--host"))
         .parse()
@@ -101,6 +102,23 @@ fn argument(name: &str) -> String {
     let index = args.iter().position(|argument| argument == name).unwrap();
 
     args[index + 1].clone()
+}
+
+fn verify_single_tpu_quic_flag() -> io::Result<()> {
+    let args: Vec<_> = env::args().collect();
+    let positions: Vec<_> = args
+        .iter()
+        .enumerate()
+        .filter_map(|(index, value)| (value == "--tpu-quic-port").then_some(index))
+        .collect();
+
+    if positions.len() != 1 || args.get(positions[0] + 1).map(String::as_str) != Some("0") {
+        return Err(io::Error::other(
+            "expected a single --tpu-quic-port 0 argument",
+        ));
+    }
+
+    Ok(())
 }
 
 fn environment() -> io::Result<()> {

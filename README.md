@@ -59,13 +59,13 @@ hand. Run `mdt update` after editing the pins, and `mdt check` before pushing.
 
 <!-- {=upstreamPins|trim} -->
 
-| Upstream repository                                                           | Pin                       | Used by                                                            |
-| ----------------------------------------------------------------------------- | ------------------------- | ------------------------------------------------------------------ |
-| [`anza-xyz/kit`](https://github.com/anza-xyz/kit)                             | `v8.6.0`                  | all crates (upstream marker)                                       |
-| [`openbudgetfun/solana_kit`](https://github.com/openbudgetfun/solana_kit)     | `0138bb956d2d`            | all crates (comparison baseline)                                   |
-| [`pina-rs/wasm_solana`](https://github.com/pina-rs/wasm_solana)               | `6f43f957a069`            | `solana_kit_browser`, `solana_kit_native` (transport research)     |
-| [`leptoskit/leptoskit`](https://github.com/leptoskit/leptoskit)               | `45e37b927d56`            | `solana_kit_leptoskit` (released adapter and runtime verification) |
-| [`solana-foundation/surfpool`](https://github.com/solana-foundation/surfpool) | `v1.7.0` (`9be726da6456`) | `solana_kit_surfpool` (external CLI research target)               |
+| Upstream repository                                                           | Pin                        | Used by                                                                   |
+| ----------------------------------------------------------------------------- | -------------------------- | ------------------------------------------------------------------------- |
+| [`anza-xyz/kit`](https://github.com/anza-xyz/kit)                             | `v8.6.0`                   | all crates (upstream marker)                                              |
+| [`openbudgetfun/solana_kit`](https://github.com/openbudgetfun/solana_kit)     | `0138bb956d2d`             | all crates (comparison baseline)                                          |
+| [`pina-rs/wasm_solana`](https://github.com/pina-rs/wasm_solana)               | `6f43f957a069`             | `solana_kit_browser`, `solana_kit_native` (transport research)            |
+| [`leptoskit/leptoskit`](https://github.com/leptoskit/leptoskit)               | `45e37b927d56`             | `solana_kit_leptoskit` (released adapter and runtime verification)        |
+| [`solana-foundation/surfpool`](https://github.com/solana-foundation/surfpool) | `v1.10.0` (`49dac22bc93f`) | `solana_kit_surfpool`, `solana_kit_native` (external CLI research target) |
 
 <!-- {/upstreamPins} -->
 

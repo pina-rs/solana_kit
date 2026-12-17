@@ -1,8 +1,11 @@
 //! Starts the devenv Surfpool CLI when it is installed and skips when it is not.
 #![cfg(all(feature = "surfpool", any(unix, windows)))]
 
-use solana_kit_client::Limits;
-use solana_kit_core::{Address, Hash, crypto::Keypair};
+use solana_kit_client::{
+    Limits,
+    methods::{AccountInfo, Balance, Commitment, ReadConfig, node::GetEpochInfo},
+};
+use solana_kit_core::{Address, Hash, accounts::MaybeAccount, crypto::Keypair};
 use solana_kit_native::{
     HttpConfig,
     surfpool::{
@@ -10,7 +13,12 @@ use solana_kit_native::{
         process::{ClosePolicy, OwnedSurfpool, ProcessOptions},
     },
 };
-use solana_kit_surfpool::config::{Ports, SurfnetConfig};
+use solana_kit_surfpool::{
+    builders::SetAccount,
+    cheatcodes::{PauseClock, ResumeClock, TimeTravel},
+    config::{Ports, SurfnetConfig},
+    types::TimeTarget,
+};
 use std::{
     fs,
     net::TcpListener,
@@ -24,14 +32,59 @@ const READY_TIMEOUT: Duration = Duration::from_secs(20);
 const RPC_LIMIT_BYTES: usize = 65_536;
 const RPC_LIMIT_DEPTH: usize = 32;
 const CLOSE_BUDGET: Duration = Duration::from_secs(5);
+const TEST_BALANCE: u64 = 20_000_000;
+const TEST_ACCOUNT_DATA: &[u8] = &[1, 3, 5, 7];
 
 #[tokio::test]
 async fn devenv_surfpool_cli_reaches_ready() {
+    let Some(executable) = locate_expected_cli() else {
+        return;
+    };
+
+    let (runtime, payer, mut owner) = spawn_instance(&executable);
+    let ready = owner.wait_rpc_ready(READY_TIMEOUT).await;
+    let smoke = if ready.is_ok() {
+        Some(exercise_cheatcodes(&owner, payer).await)
+    } else {
+        None
+    };
+    let closed = owner.close(close_policy()).await;
+    drop(runtime);
+
+    ready.unwrap_or_else(|error| panic!("Surfpool RPC did not become ready: {error}"));
+    smoke
+        .expect("smoke runs once ready")
+        .unwrap_or_else(|error| panic!("Surfpool cheatcode smoke failed: {error}"));
+    assert_clean_close(closed);
+}
+
+#[tokio::test]
+async fn concurrent_surfpool_cli_instances_isolate_tpu_quic_ports() {
+    let Some(executable) = locate_expected_cli() else {
+        return;
+    };
+
+    let (first_runtime, _, mut first) = spawn_instance(&executable);
+    let (second_runtime, _, mut second) = spawn_instance(&executable);
+    let first_ready = first.wait_rpc_ready(READY_TIMEOUT).await;
+    let second_ready = second.wait_rpc_ready(READY_TIMEOUT).await;
+    let first_closed = first.close(close_policy()).await;
+    let second_closed = second.close(close_policy()).await;
+    drop(second_runtime);
+    drop(first_runtime);
+
+    first_ready.unwrap_or_else(|error| panic!("first Surfpool did not become ready: {error}"));
+    second_ready.unwrap_or_else(|error| panic!("second Surfpool did not become ready: {error}"));
+    assert_clean_close(first_closed);
+    assert_clean_close(second_closed);
+}
+
+fn locate_expected_cli() -> Option<PathBuf> {
     let executable = match cli::locate() {
         Ok(path) => path,
         Err(error @ LocateError::Missing) => {
-            eprintln!("skipping devenv_surfpool_cli_reaches_ready: {error}");
-            return;
+            eprintln!("skipping live Surfpool CLI test: {error}");
+            return None;
         }
         Err(error) => panic!("{error}"),
     };
@@ -50,10 +103,14 @@ async fn devenv_surfpool_cli_reaches_ready() {
         env = cli::OVERRIDE_ENV,
     );
 
+    Some(executable)
+}
+
+fn spawn_instance(executable: &Path) -> (Runtime, Address, OwnedSurfpool) {
     let runtime = Runtime::new();
     let (payer, keypair_path) = write_payer(runtime.path());
-    let mut owner = OwnedSurfpool::spawn(
-        Command::new(&executable),
+    let owner = OwnedSurfpool::spawn(
+        Command::new(executable),
         ProcessOptions {
             config: SurfnetConfig::default(),
             ports: reserve_ports(),
@@ -71,9 +128,96 @@ async fn devenv_surfpool_cli_reaches_ready() {
     )
     .unwrap_or_else(|error| panic!("spawn failed: {error}"));
 
-    let ready = owner.wait_rpc_ready(READY_TIMEOUT).await;
-    let closed = owner.close(close_policy()).await;
-    ready.unwrap_or_else(|error| panic!("Surfpool RPC did not become ready: {error}"));
+    (runtime, payer, owner)
+}
+
+async fn exercise_cheatcodes(owner: &OwnedSurfpool, payer: Address) -> Result<(), String> {
+    exercise_account(owner, payer).await?;
+    exercise_clock(owner).await
+}
+
+async fn exercise_account(owner: &OwnedSurfpool, payer: Address) -> Result<(), String> {
+    let surfnet = owner.surfnet();
+    let initial = surfnet
+        .rpc()
+        .call(Balance(payer, None))
+        .await
+        .map_err(|error| format!("balance failed: {error}"))?;
+
+    if initial.value == 0 {
+        return Err("startup payer was not funded".into());
+    }
+
+    surfnet
+        .execute(
+            SetAccount::new(payer)
+                .with_lamports(TEST_BALANCE)
+                .with_data(TEST_ACCOUNT_DATA.to_vec()),
+        )
+        .await
+        .map_err(|error| format!("setAccount failed: {error}"))?;
+    let snapshot = surfnet
+        .rpc()
+        .call(AccountInfo(payer, ReadConfig::default()))
+        .await
+        .map_err(|error| format!("accountInfo failed: {error}"))?;
+    let MaybeAccount::Present(account) = snapshot.value else {
+        return Err("mutated payer account missing".into());
+    };
+
+    if account.lamports != TEST_BALANCE || account.data != TEST_ACCOUNT_DATA {
+        return Err("mutated account readback mismatch".into());
+    }
+
+    Ok(())
+}
+
+async fn exercise_clock(owner: &OwnedSurfpool) -> Result<(), String> {
+    let surfnet = owner.surfnet();
+    let paused = surfnet
+        .execute(PauseClock)
+        .await
+        .map_err(|error| format!("pauseClock failed: {error}"))?;
+    let target = u64::try_from(paused.value.absolute_slot)
+        .ok()
+        .and_then(|slot| slot.checked_add(10))
+        .ok_or_else(|| "invalid paused clock slot".to_owned())?;
+    let travelled = surfnet
+        .execute(TimeTravel(TimeTarget::AbsoluteSlot(target)))
+        .await
+        .map_err(|error| format!("timeTravel failed: {error}"))?;
+
+    if travelled.value.absolute_slot != i128::from(target) {
+        return Err("timeTravel slot mismatch".into());
+    }
+
+    let epoch = surfnet
+        .rpc()
+        .call(GetEpochInfo(Some(ReadConfig {
+            commitment: Some(Commitment::Processed),
+            ..ReadConfig::default()
+        })))
+        .await
+        .map_err(|error| format!("getEpochInfo failed: {error}"))?;
+
+    if epoch.absolute_slot != target {
+        return Err("processed epoch slot mismatch".into());
+    }
+
+    surfnet
+        .execute(ResumeClock)
+        .await
+        .map_err(|error| format!("resumeClock failed: {error}"))?;
+
+    Ok(())
+}
+
+fn assert_clean_close(
+    closed: Result<
+        &solana_kit_native::surfpool::process::CloseReceipt,
+        solana_kit_native::surfpool::process::CloseError,
+    >,
+) {
     let receipt = closed.unwrap_or_else(|error| panic!("Surfpool close failed: {error}"));
     assert!(receipt.status.success(), "exit status {}", receipt.status);
     assert!(!receipt.forced, "Surfpool was force-killed during close");

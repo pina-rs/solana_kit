@@ -1,10 +1,13 @@
 # Native Surfpool interop verification
 
-This private workspace binary exercises stock Surfpool **1.7.0** through the
-current `NativeHttp`, `Client` and typed `Surfnet`. It adds no public SDK API and
-does not install, download or select a binary implicitly. It is separate from
-the devenv Surfpool 1.8.0 CLI used by `solana_kit_native` process tests, and it
-still expects the caller to supply a verified 1.7.0 executable.
+This private workspace binary exercises stock Surfpool through the current
+`NativeHttp`, `Client` and typed `Surfnet`. It adds no public SDK API and does
+not install, download or select a binary implicitly. Because it calls the
+shared `SurfnetConfig::start_args` builder, its launch arguments now include
+`--tpu-quic-port 0` for Surfpool **1.10.0** (1.8+; Surfpool 1.7.0 rejects that
+flag). It is separate from the devenv Surfpool 1.10.0 CLI used by
+`solana_kit_native` process tests, and expects the caller to supply a verified
+executable on macOS.
 
 Root must independently verify the executable, provide a fresh private runtime
 path, a fresh base58 genesis hash, a fresh 16–64 character alphanumeric nonce,
@@ -21,7 +24,7 @@ the private runtime. The Surfpool child executable is
 wrapped in `/usr/bin/sandbox-exec -f PROFILE`. The environment is cleared, `HOME`
 is omitted, and only system `PATH`, private `TMPDIR`, `XDG_CONFIG_HOME` and the
 explicit telemetry opt-out are supplied. `NO_DNA` and `--offline` **do not** stop
-1.7.0's unconditional cloud version request; privacy depends on the supplied
+stock release builds' unconditional cloud version request (`version_check`); privacy depends on the supplied
 boundary. Do not relax that boundary to make startup pass.
 
 Startup uses the portable argument builder plus verified `--no-deploy`, in-memory
