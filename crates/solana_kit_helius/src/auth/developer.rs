@@ -67,11 +67,26 @@ model!(
     } optional {}
 );
 model!(
-    "Developer project's configured API keys.",
+    "Developer project's configured API keys. An omitted list defaults to empty.",
     DeveloperProjectDetails {
+        #[serde(default, deserialize_with = "project_keys")]
         api_keys: Vec<DeveloperApiKey> => "apiKeys",
     } optional {}
 );
+
+// Project reads can report an empty key ID. Explicit key creation still requires a nonempty ID.
+fn project_keys<'de, D: serde::Deserializer<'de>>(
+    decoder: D,
+) -> Result<Vec<DeveloperApiKey>, D::Error> {
+    model!("A key as listed on a project.", ListedKey {
+        key_id: SensitiveString => "keyId",
+    } optional {});
+    let keys = <Vec<ListedKey> as serde::Deserialize>::deserialize(decoder)?;
+    Ok(keys
+        .into_iter()
+        .map(|key| DeveloperApiKey { key_id: key.key_id })
+        .collect())
+}
 
 request!(
     "Authenticate a developer wallet.",

@@ -54,7 +54,8 @@ string_enum!(
         V1Nft => "V1_NFT",
         Custom => "Custom",
         V1Print => "V1_PRINT",
-        LegacyNft => "Legacy_NFT",
+        #[serde(alias = "Legacy_NFT")]
+        LegacyNft => "LEGACY_NFT",
         V2Nft => "V2_NFT",
         FungibleAsset => "FungibleAsset",
         Identity => "Identity",
@@ -63,6 +64,8 @@ string_enum!(
         FungibleToken => "FungibleToken",
         MplCoreAsset => "MplCoreAsset",
         MplCoreCollection => "MplCoreCollection",
+        MplCoreGroup => "MplCoreGroup",
+        MplBubblegumV2 => "MplBubblegumV2",
     }
 );
 string_enum!(

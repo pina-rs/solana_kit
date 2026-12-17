@@ -6,8 +6,12 @@
   },
   {
     "name": "batch-identity", "verb": "POST", "path": ["v1", "wallet", "batch-identity"], "query": [],
-    "params": {"addresses": ["a"]},
-    "result": [{"address": "a", "type": "protocol", "name": "Protocol", "category": "protocol", "tags": []}]
+    "params": {"addresses": ["a", "known.sol", "missing.sol"]},
+    "result": [
+      {"address": "a", "type": "protocol", "name": "Protocol", "category": "protocol", "tags": []},
+      {"address": "b", "type": "wallet", "name": "Known", "category": "wallet", "tags": [], "inputDomain": "known.sol", "unresolved": false},
+      {"address": null, "type": "unknown", "inputDomain": "missing.sol", "unresolved": true}
+    ]
   },
   {
     "name": "balances", "verb": "GET", "path": ["v1", "wallet", "a", "balances"], "query": [["page", "1"], ["limit", "100"], ["showZeroBalance", "false"], ["showNative", "true"], ["showNfts", "true"]],

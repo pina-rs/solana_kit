@@ -21,7 +21,7 @@ pub struct SignupCompletionPolicy {
     pub provisioning: PollPolicy,
 }
 
-/// Resumes a submitted payment receipt through checkout and API-key provisioning.
+/// Resumes a submitted payment through checkout and project discovery without creating keys.
 ///
 /// Pass the caller-owned `Pending` outcome after independently approving and
 /// submitting its payment. All other outcomes return unchanged without requests.
@@ -75,14 +75,8 @@ where
         return Ok(result);
     }
 
-    let project = provision_after_payment(
-        client,
-        identity,
-        policy.provisioning,
-        &mut now,
-        &mut sleep_until,
-    )
-    .await?;
+    let project =
+        provision_after_payment(client, policy.provisioning, &mut now, &mut sleep_until).await?;
 
     Ok(SignupAndPayResult::Completed {
         identity: identity.clone(),
@@ -121,10 +115,9 @@ fn checkout_result(
 }
 
 /// A fresh window begins only after confirmed checkout. Empty lists permit another
-/// bounded read; discovering the first project immediately reuses key provisioning.
+/// bounded read. Once a project appears, read its existing credentials once.
 async fn provision_after_payment<T, N, S, F, E>(
     client: &ServiceClient<T>,
-    identity: &AuthenticatedIdentity,
     policy: PollPolicy,
     now: &mut N,
     sleep_until: &mut S,
@@ -152,7 +145,7 @@ where
             .map_err(SignupCompletionError::Provisioning)?;
 
         if let Some(project) = projects.into_iter().next() {
-            return provisioned(client, identity, project.id)
+            return provisioned(client, project.id)
                 .await
                 .map_err(SignupCompletionError::Project);
         }

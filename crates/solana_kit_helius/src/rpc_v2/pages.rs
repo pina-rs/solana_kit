@@ -1,6 +1,7 @@
 //! V2 pages preserve the provider cursor and optional RPC evaluation context.
 
-use serde::{Deserialize, Deserializer};
+use serde::{Deserialize, Deserializer, de::Error as _};
+use serde_json::value::RawValue;
 use solana_kit_client::methods::Contextual;
 use std::collections::BTreeMap;
 
@@ -13,23 +14,57 @@ pub enum AccountPage {
     WithContext(Contextual<AccountPageData>),
 }
 
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct DirectTokenPage {
+    value: Vec<TokenAccountV2>,
+    #[serde(deserialize_with = "serde::Deserialize::deserialize")]
+    pagination_key: Option<String>,
+    #[serde(default)]
+    total_results: crate::Field<u64>,
+}
+
+impl From<DirectTokenPage> for AccountPage {
+    fn from(page: DirectTokenPage) -> Self {
+        Self::Plain(AccountPageData {
+            accounts: page.value,
+            pagination_key: page.pagination_key,
+            total_results: page.total_results,
+        })
+    }
+}
+
 impl<'de> Deserialize<'de> for AccountPage {
     fn deserialize<D: Deserializer<'de>>(decoder: D) -> Result<Self, D::Error> {
-        let raw = Box::<serde_json::value::RawValue>::deserialize(decoder)?;
-        let fields: BTreeMap<String, Box<serde_json::value::RawValue>> =
-            serde_json::from_str(raw.get()).map_err(serde::de::Error::custom)?;
-
-        // A malformed contextual response must not fall through to an unrelated plain page.
-        if fields.contains_key("value") || fields.contains_key("context") {
-            serde_json::from_str(raw.get()).map(Self::WithContext)
-        } else {
-            serde_json::from_str(raw.get()).map(Self::Plain)
-        }
-        .map_err(serde::de::Error::custom)
+        let raw = Box::<RawValue>::deserialize(decoder)?;
+        Self::decode(raw.get(), true).map_err(D::Error::custom)
     }
 }
 
 impl AccountPage {
+    // Only token queries support a direct value array. Never fall back from a
+    // malformed context or accept two competing account lists or cursors.
+    pub(super) fn decode(raw: &str, allow_direct: bool) -> serde_json::Result<Self> {
+        let fields: BTreeMap<String, &RawValue> = serde_json::from_str(raw)?;
+        let has_value = fields.contains_key("value");
+        let has_accounts = fields.contains_key("accounts");
+        let has_cursor = fields.contains_key("paginationKey");
+
+        match (fields.get("context"), has_value, has_accounts, has_cursor) {
+            (Some(context), true, false, false) if context.get().starts_with('{') => {
+                serde_json::from_str(raw).map(Self::WithContext)
+            }
+
+            (None, false, true, _) => serde_json::from_str(raw).map(Self::Plain),
+
+            (None, true, false, _) if allow_direct => {
+                serde_json::from_str::<DirectTokenPage>(raw).map(Self::from)
+            }
+
+            _ => Err(serde_json::Error::custom("invalid account page envelope")),
+        }
+    }
+
     /// Borrows the page while leaving evaluation context available to callers.
     pub const fn page(&self) -> &AccountPageData {
         match self {

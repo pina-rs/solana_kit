@@ -12,7 +12,7 @@ pub enum SignupCompletionError<E> {
     Provisioning(PollError<E>),
     /// No project appeared before the explicit time or observation budget ended.
     ProvisioningTimeout,
-    /// Reading the discovered project or reusing/creating its key failed.
+    /// Reading the discovered project and its existing keys failed.
     Project(SignupError),
 }
 

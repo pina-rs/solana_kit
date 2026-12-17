@@ -15,11 +15,18 @@ pub struct AuthenticatedIdentity {
     pub wallet_address: Address,
 }
 
-/// A provisioned project and its explicit credential-bearing endpoints.
+/// A subscribed project can exist before the caller creates a key.
 #[derive(Debug, Clone, PartialEq)]
 pub struct ProvisionedProject {
     /// Provider project identity.
     pub project_id: String,
+    /// The first existing key and its endpoints, or `None` when unavailable.
+    pub credentials: Option<ProjectCredentials>,
+}
+
+/// Project credentials returned together so endpoints always have a key.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ProjectCredentials {
     /// Project API key.
     pub api_key: SensitiveString,
     /// Mainnet and devnet endpoints, redacted when formatted.
@@ -29,7 +36,7 @@ pub struct ProvisionedProject {
 /// The three mutually exclusive outcomes of unified signup.
 #[derive(Debug, Clone, PartialEq)]
 pub enum SignupResult {
-    /// A matching existing project is ready.
+    /// A matching subscription exists, with or without project credentials.
     AlreadySubscribed {
         /// Authenticated identity.
         identity: AuthenticatedIdentity,

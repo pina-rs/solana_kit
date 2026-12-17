@@ -46,8 +46,7 @@ impl<'a> Coder<'a> {
             .instructions
             .get(name)
             .ok_or_else(|| Error::Unknown(name.to_string()))?;
-        let mut output = encode::Output::new(self.limits);
-        output.put(&instruction.discriminator)?;
+        let mut output = self.prefixed_output(&instruction.discriminator)?;
         encode::fields(self.idl, &instruction.args, args, &mut output, 0)?;
         Ok(output.finish())
     }
@@ -85,8 +84,7 @@ impl<'a> Coder<'a> {
                 .get(name)
                 .ok_or_else(|| Error::Unknown(name.to_string()))?;
             let definition = self.definition(name)?;
-            let mut output = encode::Output::new(self.limits);
-            output.put(&account.discriminator)?;
+            let mut output = self.prefixed_output(&account.discriminator)?;
             encode::defined(self.idl, definition, value, &mut output, 0)?;
             Ok(output.finish())
         };
@@ -121,6 +119,16 @@ impl<'a> Coder<'a> {
         let mut items = self.limits.max_items;
         validate(self, ty, 0, &mut items)?;
         Ok(ValueCodec { coder: *self, ty })
+    }
+
+    fn prefixed_output(&self, discriminator: &[u8]) -> Result<encode::Output, Error> {
+        if discriminator.is_empty() {
+            return Err(Error::Idl("expected a nonempty discriminator"));
+        }
+
+        let mut output = encode::Output::new(self.limits);
+        output.put(discriminator)?;
+        Ok(output)
     }
 
     pub(crate) fn reader<'b>(&self, bytes: &'b [u8]) -> Result<Reader<'b>, Error> {
@@ -174,6 +182,10 @@ impl ValueCodec<'_, '_> {
     }
 }
 
+pub(crate) fn matches_discriminator(data: &[u8], expected: &[u8]) -> bool {
+    !expected.is_empty() && crate::has_discriminator(data, expected)
+}
+
 pub(crate) fn strip(
     reader: &mut Reader<'_>,
     expected: &[u8],
@@ -185,7 +197,7 @@ pub(crate) fn strip(
         return Err(Error::Limit);
     }
 
-    if !reader.remaining().starts_with(expected) {
+    if !matches_discriminator(reader.remaining(), expected) {
         let found = reader
             .remaining()
             .iter()

@@ -101,7 +101,9 @@ fn malformed_documents_entries_and_definition_bodies_are_rejected() {
         json!({"types": [{"name": "Alias", "type": {"kind": "alias"}}]}),
         json!({"types": [{"name": "Bare", "type": "u8"}]}),
         json!({"types": [{"name": "Bad", "type": {"kind": "enum", "variants": [NON_OBJECT]}}]}),
-        json!({"instructions": [{"name": "x", "args": [{"name": "x", "type": null}]}]}),
+        json!({"instructions": [{"name": "x", "discriminator": [1], "args": [
+            {"name": "x", "type": null}
+        ]}]}),
     ];
 
     for node in nodes {
@@ -114,7 +116,7 @@ fn malformed_documents_entries_and_definition_bodies_are_rejected() {
 #[test]
 fn unsupported_field_nodes_fail_at_access_rather_than_document_parse() {
     let idl = Idl::from_value(
-        &json!({"instructions": [{"name": "x", "args": [
+        &json!({"instructions": [{"name": "x", "discriminator": [1], "args": [
             {"name": "x", "type": {"defined": {"name": "Box", "generics": []}}},
             {"name": "nameOnly"}, MALFORMED_ENTRY,
         ]}]}),
@@ -169,19 +171,31 @@ fn bare_variant_field_shapes_and_empty_definitions_are_preserved() {
 
 #[test]
 fn missing_prefixes_and_duplicate_names_match_last_write_semantics() {
+    for section in ["instructions", "accounts", "events"] {
+        let missing = json!({section: [{"name": "x"}]});
+        assert!(matches!(
+            Idl::from_value(&missing, LIMITS),
+            Err(Error::Idl(_))
+        ));
+        assert!(matches!(
+            Idl::parse(&missing.to_string(), LIMITS),
+            Err(Error::Idl(_))
+        ));
+    }
+
     let idl = Idl::from_value(&json!({
-        "instructions": [{"name": "x", "discriminator": [9]}, {"name": "x"}],
-        "accounts": [{}],
-        "events": [{"name": "z", "discriminator": [1]}, {"name": "a"}, {"name": "z", "discriminator": [2]}],
+        "instructions": [{"name": "x", "discriminator": [9]}, {"name": "x", "discriminator": [0]}],
+        "accounts": [{"discriminator": [3]}, {"discriminator": [4]}],
+        "events": [{"name": "z", "discriminator": [1]}, {"name": "a", "discriminator": [3]}, {"name": "z", "discriminator": [2]}],
     }), LIMITS).unwrap();
 
     assert!(idl.name.is_empty());
 
     assert!(idl.address.is_empty());
 
-    assert!(idl.instructions["x"].discriminator.is_empty());
+    assert_eq!(idl.instructions["x"].discriminator, [0]);
 
-    assert!(idl.accounts[""].discriminator.is_empty());
+    assert_eq!(idl.accounts[""].discriminator, [4]);
 
     assert_eq!(idl.events[0].name, "z");
 
@@ -230,10 +244,12 @@ fn idl_json_bytes_nodes_and_depth_are_caller_bounded() {
 fn wrong_string_field_types_are_rejected_without_empty_fallbacks() {
     let documents = [
         json!({"address": true}),
-        json!({"accounts": [{"name": true}]}),
-        json!({"events": [{"name": true}]}),
+        json!({"accounts": [{"name": true, "discriminator": [1]}]}),
+        json!({"events": [{"name": true, "discriminator": [1]}]}),
         json!({"errors": [{"code": 1, "name": "Oops", "msg": true}]}),
-        json!({"instructions": [{"name": "x", "args": [{"name": true, "type": "u8"}]}]}),
+        json!({"instructions": [{"name": "x", "discriminator": [1], "args": [
+            {"name": true, "type": "u8"}
+        ]}]}),
     ];
 
     for document in documents {

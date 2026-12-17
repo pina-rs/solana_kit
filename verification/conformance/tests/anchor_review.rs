@@ -50,7 +50,7 @@ fn floating_signed_zero_and_infinity_preserve_exact_bits() {
 #[test]
 fn recursive_optional_definition_encodes_finite_instruction_but_codec_validation_is_bounded() {
     let idl = Idl::from_value(&json!({
-        "instructions": [{"name": "x", "args": [{"name": "node", "type": {"defined": {"name": "Node"}}}]}],
+        "instructions": [{"name": "x", "discriminator": [1], "args": [{"name": "node", "type": {"defined": {"name": "Node"}}}]}],
         "types": [{"name": "Node", "type": {"kind": "struct", "fields": [
             {"name": "next", "type": {"option": {"defined": {"name": "Node"}}}}
         ]}}]
@@ -59,8 +59,8 @@ fn recursive_optional_definition_encodes_finite_instruction_but_codec_validation
     let fields = Values::from([("next".to_string(), Value::Option(None))]);
     let args = Values::from([("node".to_string(), Value::Struct(fields))]);
 
-    assert_eq!(coder.encode_instruction("x", &args).unwrap(), [0]);
-    assert_eq!(coder.decode_instruction("x", &[0]).unwrap().value, args);
+    assert_eq!(coder.encode_instruction("x", &args).unwrap(), [1, 0]);
+    assert_eq!(coder.decode_instruction("x", &[1, 0]).unwrap().value, args);
     assert!(coder.codec_for(&Type::Defined("Node".to_string())).is_err());
 }
 
@@ -68,7 +68,7 @@ fn recursive_optional_definition_encodes_finite_instruction_but_codec_validation
 fn empty_vector_depth_admission_matches_decode_and_nonempty_values() {
     let idl = Idl::from_value(
         &json!({"instructions": [
-            {"name": "x", "args": [{"name": "v", "type": {"vec": "u8"}}]}
+            {"name": "x", "discriminator": [1], "args": [{"name": "v", "type": {"vec": "u8"}}]}
         ]}),
         LIMITS,
     )
@@ -89,7 +89,7 @@ fn empty_vector_depth_admission_matches_decode_and_nonempty_values() {
 fn zero_length_fixed_array_respects_account_depth_boundary() {
     let idl = Idl::from_value(
         &json!({
-            "accounts": [{"name": "Item"}],
+            "accounts": [{"name": "Item", "discriminator": [1]}],
             "types": [{"name": "Item", "type": {"kind": "struct", "fields": [
                 {"name": "v", "type": {"array": ["u8", 0]}}
             ]}}]
@@ -101,8 +101,8 @@ fn zero_length_fixed_array_respects_account_depth_boundary() {
     let below = Coder::new(&idl, Limits::new(BYTE_LIMIT, ITEM_LIMIT, 2));
     let exact = Coder::new(&idl, Limits::new(BYTE_LIMIT, ITEM_LIMIT, 3));
 
-    assert_eq!(exact.encode_account("Item", &value).unwrap(), [0_u8; 0]);
-    assert_eq!(exact.decode_account("Item", &[]).unwrap().data, value);
+    assert_eq!(exact.encode_account("Item", &value).unwrap(), [1]);
+    assert_eq!(exact.decode_account("Item", &[1]).unwrap().data, value);
     assert!(below.encode_account("Item", &value).is_err());
-    assert!(below.decode_account("Item", &[]).is_err());
+    assert!(below.decode_account("Item", &[1]).is_err());
 }

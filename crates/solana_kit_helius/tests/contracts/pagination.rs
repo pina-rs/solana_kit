@@ -92,6 +92,7 @@ pub fn records_and_limits() {
 
     bounded_failures(first);
     empty_intermediate_page(second);
+    token_pages();
 }
 
 fn empty_intermediate_page(last: &'static str) {
@@ -150,4 +151,34 @@ fn bounded_failures(first: &'static str) {
     ));
 
     assert_eq!(requests.borrow().len(), 1);
+}
+
+fn token_pages() {
+    let (client, requests) = pages_client(&[
+        r#"{"value":[],"paginationKey":"next"}"#,
+        r#"{"value":[{"pubkey":"b","account":{"lamports":2,"owner":"p","data":["","base64"],"executable":false,"rentEpoch":0}}],"paginationKey":null}"#,
+    ]);
+    let request = GetTokenAccountsByOwnerV2Request {
+        owner_address: "o".into(),
+        filter: None,
+        config: Some(GetTokenAccountsByOwnerV2Config {
+            with_context: Some(false),
+            ..Default::default()
+        }),
+    };
+    let records = futures::executor::block_on(all_token_accounts_by_owner(
+        &client,
+        request,
+        Pagination {
+            max_pages: 2,
+            max_items: 1,
+        },
+    ))
+    .expect("direct token pages");
+    assert_eq!(records.len(), 1);
+    assert_eq!(records[0].pubkey, "b");
+    assert_eq!(
+        requests.borrow()[1]["params"],
+        serde_json::json!(["o", {}, {"withContext":false, "paginationKey":"next"}])
+    );
 }
