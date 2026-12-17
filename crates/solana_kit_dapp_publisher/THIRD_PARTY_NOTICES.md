@@ -6,9 +6,14 @@ from the MIT-licensed Dart `solana_kit_dapp_publisher_cli` package at immutable
 commit `0138bb956d2d81ccc0c56edc602401c0df2f2b46` in
 <https://github.com/openbudgetfun/solana_kit>.
 
+The complete publication templates, release name and URI binding, message
+restrictions and priority fee limits follow the MIT-licensed
+`publication_signer.dart` and `publication_workflow.dart` at
+[revision 44594801](https://github.com/openbudgetfun/solana_kit/commit/4459480176305b1d1f7cd4366f6e4f4d7f146add).
+
 The optional portal protocol also derives its fixed procedure/input names,
 envelope selection, explicit ingestion retry schedule and raw backend field
-catalog from that revision's `portal_client.dart`, `portal_workflow_client.dart`,
+catalog from the original revision's `portal_client.dart`, `portal_workflow_client.dart`,
 `workflow_client.dart`, `portal_types.dart` and `portal_translators.dart`.
 The portal protocol itself performs no backend normalization, media hydration,
 session caching or CLI orchestration.

@@ -3,7 +3,10 @@
 use super::ExpectedTransaction;
 use crate::Error;
 use solana_kit_core::{
-    Address, Signature, address_constants::COMPUTE_BUDGET_PROGRAM, crypto, transaction::Transaction,
+    Address, Signature,
+    address_constants::COMPUTE_BUDGET_PROGRAM,
+    crypto,
+    transaction::{Transaction, Version},
 };
 use solana_kit_mpl_token_metadata::PROGRAM;
 
@@ -13,6 +16,10 @@ pub(super) fn common(
     expected: ExpectedTransaction,
 ) -> Result<(), Error> {
     let message = transaction.message();
+
+    if !matches!(message.version(), Version::Legacy | Version::V0) {
+        return Err(Error::UnsupportedVersion);
+    }
 
     if !message.lookups().is_empty() {
         return Err(Error::UnresolvedLookups);
@@ -51,7 +58,7 @@ fn signatures(transaction: &Transaction) -> Result<(), Error> {
     Ok(())
 }
 
-/// Every occupied duplicate identity slot must agree before core can fill its empty slots.
+/// An occupied signer slot must agree before signature attachment.
 pub(super) fn occupied_signature(
     transaction: &Transaction,
     signer: Address,
@@ -93,11 +100,11 @@ fn programs(transaction: &Transaction) -> Result<(), Error> {
     Ok(())
 }
 
-/// Dart compares address sets: repeated equal identities do not add a new signer.
+/// The payer is always first. A distinct authority occupies one additional slot.
 pub(super) fn signer_set(actual: &[Address], expected: [Address; 2]) -> Result<(), Error> {
-    if !actual.iter().all(|address| expected.contains(address))
-        || !expected.iter().all(|address| actual.contains(address))
-    {
+    let count = if expected[0] == expected[1] { 1 } else { 2 };
+
+    if actual != &expected[..count] {
         return Err(Error::SignerSetMismatch);
     }
 

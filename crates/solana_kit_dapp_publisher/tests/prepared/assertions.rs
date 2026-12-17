@@ -1,4 +1,6 @@
 //! The caller signs a sealed exact message; policy failures precede that operation.
+#[path = "intent.rs"]
+pub(super) mod intent;
 #[path = "occupied_slots.rs"]
 pub(super) mod occupied_slots;
 #[path = "policy_cases.rs"]
@@ -16,10 +18,9 @@ use solana_kit_dapp_publisher::{Error, PublicationPolicy, validate_prepared_tran
 use support::*;
 
 #[cfg_attr(test, test)]
-pub fn legacy_v0_and_v1_preserve_independent_message_bytes_and_existing_mint_signature() -> Outcome
-{
-    for version in [Version::Legacy, Version::V0, Version::V1] {
-        let mut fixture = RawTransaction::release();
+pub fn legacy_and_v0_preserve_independent_message_bytes_and_existing_mint_signature() -> Outcome {
+    for version in [Version::Legacy, Version::V0] {
+        let mut fixture = RawTransaction::release()?;
         fixture.version = version;
         let wire = fixture.signed_mint()?;
         let sealed = validate_prepared_transaction(&wire, release_policy(), LIMITS)
@@ -71,7 +72,7 @@ pub fn legacy_v0_and_v1_preserve_independent_message_bytes_and_existing_mint_sig
 #[cfg_attr(test, test)]
 pub fn common_expectations_reject_changed_blockhash_payer_and_nonrequired_local_signer() -> Outcome
 {
-    let wire = RawTransaction::release().signed_mint()?;
+    let wire = RawTransaction::release()?.signed_mint()?;
     let checks = [
         (
             solana_kit_dapp_publisher::ExpectedTransaction {
@@ -99,6 +100,8 @@ pub fn common_expectations_reject_changed_blockhash_payer_and_nonrequired_local_
     for (expected, error) in checks {
         let policy = PublicationPolicy::ReleaseMint {
             expected,
+            name: NAME,
+            metadata_uri: URI,
             mint: mint().address(),
             collection: COLLECTION,
         };
@@ -110,7 +113,7 @@ pub fn common_expectations_reject_changed_blockhash_payer_and_nonrequired_local_
 
 #[cfg_attr(test, test)]
 pub fn invalid_existing_and_new_signatures_cannot_cross_the_seal() -> Outcome {
-    let fixture = RawTransaction::release();
+    let fixture = RawTransaction::release()?;
     let invalid = Signature::from_bytes([5; 64]);
     let wire = fixture.wire(&[(1, invalid)])?;
     assert_rejected(
@@ -131,7 +134,7 @@ pub fn invalid_existing_and_new_signatures_cannot_cross_the_seal() -> Outcome {
 
 #[cfg_attr(test, test)]
 pub fn each_transaction_allocation_is_admitted_before_parsing_or_nested_decoding() -> Outcome {
-    let wire = RawTransaction::release().signed_mint()?;
+    let wire = RawTransaction::release()?.signed_mint()?;
     require(
         matches!(
             validate_prepared_transaction(
@@ -158,7 +161,7 @@ pub fn each_transaction_allocation_is_admitted_before_parsing_or_nested_decoding
         validate_prepared_transaction(
             &wire,
             release_policy(),
-            Limits::new(LIMITS.max_bytes, wire.len() * 3),
+            Limits::new(LIMITS.max_bytes, wire.len() * 3 + METADATA_ITEMS),
         )
         .is_ok(),
         "exact transaction reservation rejected",
@@ -185,10 +188,8 @@ pub fn each_transaction_allocation_is_admitted_before_parsing_or_nested_decoding
 
 #[cfg_attr(test, test)]
 pub fn metadata_allocations_cannot_reuse_the_transaction_reservation() -> Outcome {
-    let mut fixture = RawTransaction::release();
-    fixture.data.splice(2..6, [1, 0, 0, 0, b'N']);
-    let wire = fixture.signed_mint()?;
-    let items = wire.len() * 3;
+    let wire = RawTransaction::release()?.signed_mint()?;
+    let items = wire.len() * 3 + METADATA_ITEMS - 1;
     require(
         matches!(
             validate_prepared_transaction(
@@ -214,9 +215,7 @@ pub fn metadata_allocations_cannot_reuse_the_transaction_reservation() -> Outcom
 #[cfg_attr(test, test)]
 pub fn incomplete_collections_are_not_reported_as_fully_signed_transactions() -> Outcome {
     let mut fixture = RawTransaction::verification()?;
-    fixture.accounts.insert(1, mint().address());
-    fixture.signers = 2;
-    fixture.program = 2;
+    fixture.separate_authority(mint().address());
     let sealed = validate_prepared_transaction(
         &fixture.wire(&[])?,
         verification_policy(mint().address()),
@@ -237,7 +236,7 @@ pub fn incomplete_collections_are_not_reported_as_fully_signed_transactions() ->
 
 #[cfg_attr(test, test)]
 pub fn lookup_descriptors_require_a_future_authenticated_snapshot_contract() -> Outcome {
-    let mut fixture = RawTransaction::release();
+    let mut fixture = RawTransaction::release()?;
     fixture.version = Version::V0;
     fixture.lookup = true;
     require(
@@ -251,7 +250,7 @@ pub fn lookup_descriptors_require_a_future_authenticated_snapshot_contract() -> 
 
 #[cfg_attr(test, test)]
 pub fn attached_signatures_do_not_change_the_unsigned_slot_encoding_contract() -> Outcome {
-    let fixture = RawTransaction::release();
+    let fixture = RawTransaction::release()?;
     let unsigned =
         Transaction::decode(&fixture.wire(&[])?).map_err(|_| "unsigned fixture decoding failed")?;
     require(

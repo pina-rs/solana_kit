@@ -32,7 +32,13 @@ pub enum Error {
     ProgramNotAllowed(Address),
     /// No instruction invokes the Token Metadata program.
     MissingMetadataInstruction,
-    /// The first Token Metadata Create has no matching collection key.
+    /// The transaction uses a version outside the legacy and v0 templates.
+    UnsupportedVersion,
+    /// A compute budget request is malformed, misplaced or exceeds publication caps.
+    InvalidComputeBudget,
+    /// Accounts, privileges or instructions differ from the publication template.
+    IntentMismatch,
+    /// The Token Metadata Create has no matching collection key.
     CollectionMismatch,
     /// The release mint's required existing signature is absent.
     MissingMintSignature,
@@ -73,6 +79,11 @@ impl fmt::Display for Error {
             Self::MissingMetadataInstruction => {
                 formatter.write_str("missing Token Metadata instruction")
             }
+            Self::UnsupportedVersion => {
+                formatter.write_str("unsupported publication transaction version")
+            }
+            Self::InvalidComputeBudget => formatter.write_str("invalid publication compute budget"),
+            Self::IntentMismatch => formatter.write_str("publication transaction intent mismatch"),
             Self::CollectionMismatch => formatter.write_str("publication collection mismatch"),
             Self::MissingMintSignature => {
                 formatter.write_str("missing existing release mint signature")

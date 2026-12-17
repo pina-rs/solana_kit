@@ -26,28 +26,33 @@ let message = AttestationMessage::new(100, Hash::from_bytes([0; 32]), request_id
 
 <!-- {/publisherAttestationExample} -->
 
-`validate_prepared_transaction` takes complete wire bytes, a typed `ReleaseMint`
-or `VerifyCollection` policy and explicit limits. Caller expectations bind the
-blockhash token, payer and local signer. The canonical outer program allowlist
-contains only Compute Budget and Token Metadata, and Metadata must be invoked.
-All present signatures are verified before a private immutable seal is returned.
-The seal exposes an immutable transaction and exact signing request. Signature
-attachment consumes it, verifies the supplied detached signature and requires
-every signature slot before returning a normal Kit transaction. Conflicting
-bytes for an occupied caller slot return `OccupiedSignatureMismatch`; identical
-bytes are verified again and may fill duplicate empty identity slots. Every
-existing signature remains byte-for-byte unchanged. The caller owns
-any review, approval, encoding, network submission and confirmation.
+`validate_prepared_transaction` takes complete wire bytes, a typed
+`PublicationPolicy` and explicit limits. Supply the expected blockhash token,
+payer and local signer. Only legacy and v0 messages without lookups are eligible.
+The policy checks every instruction, ordered account position, effective signer
+and writable privilege, and existing signature. Static keys may be reordered
+within a privilege group when the instruction indices still resolve correctly.
+Duplicate and extra keys fail validation.
 
-Release policy requires the exact payer/mint signer set, a valid existing mint
-signature and the expected collection in the first Metadata Create V1 payload.
-Verification policy requires the exact payer/authority signer set and the
-expected NFT metadata, collection mint, collection metadata, master edition and
-authority accounts. These preserve the source's narrower presence checks: they
-do not establish instruction intent, account authenticity, economic effects,
-blockhash freshness or validator acceptance. Lookup descriptors are rejected
-until an authenticated snapshot contract is added. Malformed and trailing Create
-data fail; unsupported collection variants never become a successful seal.
+- `ReleaseMint` borrows `name` and `metadata_uri` from the original preparation
+  request. Keep both alive through signature attachment. The payer is the
+  publisher and the distinct mint must already have signed. Create V1 must
+  describe the expected mutable NFT, with the publisher as sole verified creator,
+  zero royalties, zero print supply and the unverified app collection. Mint V1
+  must issue exactly one token to the publisher's associated token account.
+- `VerifyCollection` requires a single Verify(Collection V1) call for the release
+  metadata and expected app collection, including the collection metadata and
+  master edition PDAs. A distinct collection authority is a read-only signer.
+
+Either template may start with an optional compute unit limit followed by an
+optional unit price. Limits range from 1 to 1,400,000 units. The priority fee
+may be at most 100,000 lamports, using 1,400,000 units when the limit is absent.
+
+The seal exposes the original message for review and signing. Attachment rejects
+conflicting occupied signatures, verifies the detached signature and requires
+all slots to be filled. Callers still own approval, submission and confirmation.
+The checks cannot establish account state, blockhash freshness, economic effects
+or validator acceptance.
 
 Transaction `max_bytes` is checked before parsing. `max_items` conservatively
 reserves three elements per wire byte for the core copied message, parsed tree

@@ -17,7 +17,7 @@ pub(super) mod workflow;
 
 use crate::{CaseResult, case};
 use checks::Outcome;
-use prepared::{occupied_slots, policy_cases as policies};
+use prepared::{intent, occupied_slots, policy_cases as policies};
 
 type Group = (&'static str, fn() -> Outcome);
 
@@ -58,17 +58,20 @@ fn attestation() -> Outcome {
 
 /// Three complete bodies retain all message, signature and unsigned-slot assertions.
 fn envelopes() -> Outcome {
-    prepared::legacy_v0_and_v1_preserve_independent_message_bytes_and_existing_mint_signature()?;
+    prepared::legacy_and_v0_preserve_independent_message_bytes_and_existing_mint_signature()?;
     prepared::incomplete_collections_are_not_reported_as_fully_signed_transactions()?;
     prepared::attached_signatures_do_not_change_the_unsigned_slot_encoding_contract()
 }
 
-/// Nine original bodies exercise successful policy composition and each rejection boundary.
+/// Exercise the complete publication templates and each rejection boundary.
 fn policy() -> Outcome {
     prepared::common_expectations_reject_changed_blockhash_payer_and_nonrequired_local_signer()?;
     prepared::invalid_existing_and_new_signatures_cannot_cross_the_seal()?;
     prepared::lookup_descriptors_require_a_future_authenticated_snapshot_contract()?;
 
+    intent::all_account_positions_privileges_and_calls_are_bound()?;
+    intent::release_fields_recipient_and_supply_are_exact()?;
+    intent::verification_binds_collection_variant_and_readonly_authority()?;
     policies::only_canonical_outer_programs_are_allowed_and_metadata_is_required()?;
     policies::mint_identity_and_collection_must_match_independent_caller_expectations()?;
     policies::missing_truncated_unknown_and_trailing_create_data_reject_before_signing()?;
@@ -77,15 +80,17 @@ fn policy() -> Outcome {
     policies::a_changed_existing_signature_is_rejected_even_when_collection_policy_still_matches()
 }
 
-/// Three original bodies cover all envelopes and duplicate occupied/empty signer identities.
+/// Preserve occupied signatures and reject duplicate signer slots.
 fn occupied() -> Outcome {
     occupied_slots::conflicting_signature_bytes_are_rejected_for_an_occupied_caller_slot()?;
     occupied_slots::identical_occupied_signatures_preserve_the_entire_wire_transaction()?;
-    occupied_slots::matching_occupied_signature_can_fill_a_duplicate_empty_identity_slot()
+    occupied_slots::duplicate_signer_slots_are_rejected_even_with_valid_signatures()
 }
 
-/// Three original bodies enforce independent wire, metadata and attestation output limits.
+/// Enforce compute budget and independent wire, metadata and attestation output limits.
 fn budgets() -> Outcome {
+    intent::bounded_prefixes_and_reordered_static_keys_preserve_signed_bytes()?;
+    intent::only_exact_bounded_compute_budget_prefixes_are_allowed()?;
     prepared::each_transaction_allocation_is_admitted_before_parsing_or_nested_decoding()?;
     prepared::metadata_allocations_cannot_reuse_the_transaction_reservation()?;
     assertions::the_complete_attestation_output_is_admitted_before_json_allocation()

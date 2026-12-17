@@ -61,6 +61,11 @@ transactions with the supplied keypair, creates the attestation from portal bloc
 data, and submits store review. Checkpoints are stored at
 `.solana-kit-publisher/checkpoint.json` in the working directory.
 
-It does not retry mutations, submit transactions automatically, or publish normal
-implementation crates. Signing keys and API keys are never printed or written to
-the checkpoint.
+Before signing, the CLI checks the keypair and matches the entire transaction to
+the requested release name, metadata URI, mint and collection or to the expected
+collection verification. Only legacy and v0 messages without lookup tables are
+accepted. Extra instructions, incorrect accounts or privileges and priority
+fees above 100,000 lamports stop signing and submission.
+
+The CLI does not retry mutations. Signing keys and API keys are never printed
+or written to the checkpoint.
