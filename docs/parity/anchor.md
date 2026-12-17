@@ -31,8 +31,9 @@ Enums use u8 tags and synthesized `fieldN` tuple names. The Rust value enum
 expresses struct, enum and option states directly; there is no magic `__kind`
 map key. Nested option tags remain distinguishable.
 
-IDL discriminators are used verbatim, including empty, zero and non-eight-byte
-prefixes. Sighash helpers compute the standard eight-byte namespaces separately.
+Every instruction, account and event requires a nonempty array of integer
+bytes in `0..=255`. Custom lengths and all-zero prefixes are preserved.
+Sighash helpers compute the standard eight-byte namespaces separately.
 Instruction and account decodes retain the source's prefix-reading behavior and
 return consumed offsets; `ValueCodec::decode` is an explicit strict full read.
 Unknown names, missing fields, wrong dynamic values, truncation and discriminator
@@ -67,6 +68,11 @@ unknown codes are retained. Public errors implement `Display` and the standard
 error source chain.
 
 ## Deliberate source differences
+
+The typed discriminator checks follow [upstream 0f54cb7e](https://github.com/openbudgetfun/solana_kit/commit/0f54cb7e7e71e965fb43764cb7a9dafefd7400da).
+Even for manually constructed IDLs, empty prefixes fail instruction and account
+encoding and decoding and never select an event. The raw `has_discriminator`
+helper retains the pinned source's empty-slice behavior.
 
 Rust rejects fractional/negative array lengths, fractional error codes, and
 fractional/out-of-range discriminator bytes. Dart sometimes truncates numbers or

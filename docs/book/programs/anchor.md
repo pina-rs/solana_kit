@@ -78,7 +78,7 @@ fn amount_of(coder: &Coder<'_>, data: &[u8]) -> Result<Option<u128>, Error> {
 
 `DecodedAccount` holds the matched `discriminator`, the `data` value, and `consumed`. If you need a strict full read of one type, use `coder.codec_for(&ty)` to get a `ValueCodec`. Its `decode` rejects trailing bytes, and `decode_prefix` does not.
 
-The coder uses the IDL's discriminators exactly as given, including empty, zero, or non-eight-byte ones. The helpers `instruction_discriminator`, `account_discriminator`, `event_discriminator`, and `anchor_sighash` compute the standard eight-byte SHA-256 prefixes separately. `has_discriminator` checks a prefix.
+Every instruction, account, and event must declare a nonempty `discriminator` array of integers from 0 through 255. The coder preserves custom lengths and all-zero prefixes. The helpers `instruction_discriminator`, `account_discriminator`, `event_discriminator`, and `anchor_sighash` compute the standard eight-byte SHA-256 prefixes separately. `has_discriminator` is a raw prefix check that accepts an empty slice. Use the typed decoders to validate payloads against the IDL.
 
 ## Events
 
@@ -119,7 +119,7 @@ The crate's own failures are `solana_kit_anchor::Error`. It implements `Display`
 
 Unsupported field types are parsed lazily. An IDL that uses generic instantiations, aliases, or wide option prefixes still parses and can be inspected, but using one of those fields returns an error.
 
-The Anchor contract bodies (43 portable bodies, 169 assertion sites) run on native Rust, Chrome, both WASI previews, and the LeptosKit interpreter. All 62 original Dart test bodies also run against the pinned Dart source. Not claimed:
+The recorded Anchor run covered 43 portable bodies and 169 assertion sites on native Rust, Chrome, both WASI previews, and the LeptosKit interpreter. It predates the stricter discriminator checks. All 62 original Dart test bodies also run against the pinned Dart source. Not claimed:
 
 - Full source or ecosystem parity.
 - Account resolution.

@@ -95,7 +95,13 @@ fn list<'a>(value: &'a Json, key: &str) -> Result<&'a [Json], Error> {
 }
 
 fn discriminator(value: &Json) -> Result<Vec<u8>, Error> {
-    list(value, "discriminator")?
+    let bytes = list(value, "discriminator")?;
+
+    if bytes.is_empty() {
+        return Err(Error::Idl("expected a nonempty discriminator"));
+    }
+
+    bytes
         .iter()
         .map(|byte| {
             byte.as_u64()

@@ -57,7 +57,7 @@ pub enum Definition {
 pub struct Instruction {
     /// Instruction name.
     pub name: String,
-    /// Verbatim explicit prefix, with no synthesized sighash fallback.
+    /// Nonempty explicit prefix, with no synthesized sighash fallback.
     pub discriminator: Vec<u8>,
     /// Arguments in wire order.
     pub args: Vec<Field>,
@@ -68,7 +68,7 @@ pub struct Instruction {
 pub struct NamedDiscriminator {
     /// Entry name.
     pub name: String,
-    /// Explicit prefix; IDL documents may supply non-eight-byte prefixes.
+    /// Nonempty explicit prefix of any length.
     pub discriminator: Vec<u8>,
 }
 

@@ -1,5 +1,5 @@
 use anchor_client_contract_consumer::instruction;
-use solana_kit_anchor::{Coder, Field, Idl, Limits, Primitive, Type, Value, Values, Variant};
+use solana_kit_anchor::{Coder, Field, Idl, Limits, Primitive, Type, Value, Variant};
 use solana_kit_core::{AccountMeta, AccountRole};
 
 const LIMITS: Limits = Limits::new(4096, 1024, 32);
@@ -26,7 +26,11 @@ fn ordinary_consumer_builds_an_instruction_with_exact_duplicate_metadata() {
 
 #[test]
 fn public_type_spelling_and_deferred_field_parsing_are_usable() {
-    let idl = Idl::parse(r#"{"instructions":[{"name":"x","args":["u8"]}]}"#, LIMITS).unwrap();
+    let idl = Idl::parse(
+        r#"{"instructions":[{"name":"x","discriminator":[1],"args":["u8"]}]}"#,
+        LIMITS,
+    )
+    .unwrap();
     let field: Field = idl.instructions["x"].args[0].clone();
     let reparsed = Field::parse(&field.raw_type, 0, LIMITS).unwrap();
 
@@ -42,16 +46,11 @@ fn public_type_spelling_and_deferred_field_parsing_are_usable() {
 
 #[test]
 fn empty_explicit_prefix_and_nested_options_have_unambiguous_values() {
-    let idl = Idl::parse(r#"{"instructions":[{"name":"x"}]}"#, LIMITS).unwrap();
+    let empty = r#"{"instructions":[{"name":"x","discriminator":[]}]}"#;
+    assert!(Idl::parse(empty, LIMITS).is_err());
+
+    let idl = Idl::parse("{}", LIMITS).unwrap();
     let coder = Coder::new(&idl, LIMITS);
-
-    assert!(
-        coder
-            .encode_instruction("x", &Values::new())
-            .unwrap()
-            .is_empty()
-    );
-
     let ty = Type::Option(Box::new(Type::Option(Box::new(Type::Primitive(
         Primitive::Uint8,
     )))));
