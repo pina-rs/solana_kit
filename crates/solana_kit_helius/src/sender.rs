@@ -1,6 +1,6 @@
 //! Sender submission preserves explicit routing and exactly one exchange.
 //!
-//! Bind [`Service::Sender`] to [`MAINNET_ORIGIN`] with an adapter-supplied
+//! Bind [`Service::Sender`](crate::service::Service::Sender) to [`MAINNET_ORIGIN`](crate::sender::MAINNET_ORIGIN) with an adapter-supplied
 //! project API key, or to a trusted HTTPS proxy that supplies it. The adapter
 //! owns the final URL and must reject Sender on devnet before sending.
 
