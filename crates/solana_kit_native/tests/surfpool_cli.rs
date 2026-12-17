@@ -26,7 +26,6 @@ use std::{
     num::NonZeroU16,
     path::{Path, PathBuf},
     process::Command,
-    sync::atomic::{AtomicU64, Ordering},
     time::Duration,
 };
 
@@ -36,9 +35,6 @@ const RPC_LIMIT_DEPTH: usize = 32;
 const CLOSE_BUDGET: Duration = Duration::from_secs(5);
 const TEST_BALANCE: u64 = 20_000_000;
 const TEST_ACCOUNT_DATA: &[u8] = &[1, 3, 5, 7];
-const RUNTIME_ATTEMPTS: usize = 32;
-
-static NEXT_RUNTIME: AtomicU64 = AtomicU64::new(0);
 
 #[tokio::test]
 async fn devenv_surfpool_cli_reaches_ready() {
@@ -53,6 +49,7 @@ async fn devenv_surfpool_cli_reaches_ready() {
     } else {
         None
     };
+
     let closed = owner.close(close_policy()).await;
     drop(runtime);
 
@@ -275,38 +272,20 @@ struct Runtime(PathBuf);
 
 impl Runtime {
     fn new() -> Self {
-        let parent = std::env::temp_dir();
+        let directory = std::env::temp_dir().join(format!(
+            "solana-kit-surfpool-live-{}-{}",
+            std::process::id(),
+            fresh_genesis(),
+        ));
+        create_private_dir(&directory).expect("create private runtime directory");
+        let runtime = Self(directory);
 
-        for _ in 0..RUNTIME_ATTEMPTS {
-            let sequence = NEXT_RUNTIME.fetch_add(1, Ordering::Relaxed);
-            let directory = parent.join(format!(
-                "solana-kit-surfpool-live-{}-{sequence}-{:016x}",
-                std::process::id(),
-                random_u64(),
-            ));
-
-            match create_private_dir(&directory) {
-                Ok(()) => {
-                    let runtime = Self(directory);
-
-                    for name in ["config", "tmp", "logs"] {
-                        create_private_dir(&runtime.path().join(name)).unwrap();
-                    }
-
-                    return runtime;
-                }
-                Err(error) if error.kind() == io::ErrorKind::AlreadyExists => continue,
-                Err(error) => panic!(
-                    "failed to create private runtime directory {}: {error}",
-                    directory.display()
-                ),
-            }
+        for name in ["config", "tmp", "logs"] {
+            create_private_dir(&runtime.path().join(name))
+                .expect("create private runtime subdirectory");
         }
 
-        panic!(
-            "failed to allocate unique runtime directory in {}",
-            parent.display()
-        );
+        runtime
     }
 
     fn path(&self) -> &Path {
@@ -324,15 +303,6 @@ fn create_private_dir(path: &Path) -> io::Result<()> {
     {
         fs::DirBuilder::new().create(path)
     }
-}
-
-fn random_u64() -> u64 {
-    let mut bytes = [0u8; 8];
-    tokio_rustls::rustls::crypto::ring::default_provider()
-        .secure_random
-        .fill(&mut bytes)
-        .unwrap();
-    u64::from_ne_bytes(bytes)
 }
 
 fn assert_private_runtime_layout(directory: &Path) {
