@@ -1,12 +1,14 @@
 //! Enhanced queries retain their distinct object and positional parameter forms.
 
 mod accounts;
+mod historical;
 mod history;
 mod pages;
 mod pagination;
 mod transfers;
 
 pub use accounts::*;
+pub use historical::*;
 pub use history::*;
 pub use pages::*;
 pub use pagination::{
