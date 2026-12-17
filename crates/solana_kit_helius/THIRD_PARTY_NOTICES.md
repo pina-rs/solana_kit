@@ -15,6 +15,10 @@ SDK at commit `8560889fffe1af14d69e99d001cec29196756b87` in
 `MIT-HELIUS.txt`. Rust models and adapters are implemented independently; the
 provider SDK's networking implementation is not bundled.
 
+The Sender gateway and transfer filter follow Helius SDK v5.0.0
+(`83a0ae6ed1404d64ae109642293b628890b4fc69`) and the Dart migration
+(`254d10950fa3162de8953a3d14ad47c93ee9a901`).
+
 Withdrawal assessment uses the Kit Stake client's documented program rules at
 `b37e4f76d4fbd08ad28c291f77620541489089c7`. Live-rent integer behavior is checked
 against the published `solana-rent` version 4.5.0, whose archive checksum is

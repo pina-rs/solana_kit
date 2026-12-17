@@ -69,11 +69,12 @@ impl Config {
         }
     }
 
-    /// Returns the sender origin without credentials.
-    pub const fn sender_origin(&self) -> &'static str {
+    /// Returns the credential-free Sender gateway, or `None` on devnet.
+    /// A trusted proxy must also respect this mainnet-only restriction.
+    pub const fn sender_origin(&self) -> Option<&'static str> {
         match self.cluster {
-            HeliusCluster::Mainnet => "https://mainnet.helius-rpc.com",
-            HeliusCluster::Devnet => "https://devnet.helius-rpc.com",
+            HeliusCluster::Mainnet => Some(crate::sender::MAINNET_ORIGIN),
+            HeliusCluster::Devnet => None,
         }
     }
 }

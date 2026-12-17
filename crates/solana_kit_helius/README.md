@@ -5,14 +5,22 @@ REST operations use a separate caller-owned service adapter. The application own
 approved origins, credentials, deadlines, receive limits and cancellation. No
 operation starts a runtime or automatically retries a submission.
 
-All `SenderRegion` origin, fast and ping helpers use
-`https://sender.helius-rpc.com`, which Helius routes to the nearest region.
-Region keys remain serializable for compatibility, but no longer select a
-regional plaintext host. Helius documents those hosts only over HTTP; the Kit
-does not assume undocumented regional HTTPS support or fall back to HTTP.
-This changes regional routing and adds TLS setup to formerly plaintext calls;
-no latency equivalence is promised. Native REST composition rejects remote HTTP
-roots before connection, including manually supplied regional origins.
+Helius v5 Sender is mainnet-only. Map `Service::Sender` to
+`https://mainnet.helius-rpc.com` and have the adapter add the project's
+`api-key` query parameter. Alternatively, map the request to a trusted HTTPS
+proxy that supplies the key server-side. Keep the proxy's path and existing
+query parameters in the adapter. Reject devnet and missing authentication
+before sending. The portable request never carries a project key.
+
+Use `Route::Fast { swqos_only: false }` for Sender Max or set `swqos_only`
+to `true` for SWQOS-only. `Route::FastWithMevProtection` adds
+`mev-protect=true` for either tier. Both routes append `/fast` once.
+`Route::Root` still posts to the configured root without adding a path or
+query. It does not select the gateway's fast route.
+
+`Config::sender_origin()` now returns `None` on devnet. All serialized
+`SenderRegion` keys remain valid and resolve to the same mainnet gateway.
+Remove calls to `ping_url()` because the gateway has no ping route.
 
 Sender `Submission::wire` takes `SignedWire::new(&bytes)?` from the client crate.
 Both bare-string and JSON-RPC successes must parse canonically and equal the

@@ -90,11 +90,17 @@ The `transactions` module has helpers for preparing transactions. None of them s
 
 `create_smart_transaction`'s portable and native witnesses had not been executed when the crate was last updated. Its parity record is `docs/parity/helius-smart-preparation.md`.
 
+For transfer history, set `rpc_v2::GetTransfersByAddressConfig::top_level_instruction` to `Some(true)` to exclude transfers made by inner instructions. `None` omits the filter.
+
 ## Sender
 
 `sender::Submission` posts caller-signed wire bytes to the Sender origin once. It never signs or retries. Build the wire with `SignedWire::new(&bytes)?` from `solana_kit_client`. A successful response is a typed `Acknowledgement(Signature)`, and it must equal the transaction's own primary signature. An acknowledgement does not prove broadcast, confirmation or finality.
 
-All `SenderRegion` helpers point at `https://sender.helius-rpc.com`, which Helius routes to the nearest region. Native REST composition rejects remote plain-HTTP roots.
+[Helius v5 Sender](https://github.com/helius-labs/helius-sdk/releases/tag/v5.0.0) runs only on mainnet. `Config::sender_origin()` returns `Some("https://mainnet.helius-rpc.com")` on mainnet and `None` on devnet. Legacy `SenderRegion` values still serialize, but every region uses the same gateway. Remove connection warming via `ping_url()`. The gateway has no `/ping` route.
+
+Configure your `Service::Sender` adapter to add the project's `api-key` query parameter at the approved HTTPS gateway. For a keyless app, have the adapter map the request to a trusted HTTPS proxy that adds the key server-side. Preserve the proxy's configured path and query when applying routing flags. Reject devnet and unauthenticated gateway requests before opening a connection. Native REST composition rejects remote plain-HTTP roots.
+
+Use `Route::Fast { swqos_only: false }` to POST to `/fast` for Sender Max. Setting `swqos_only` to `true` adds `swqos_only=true`. Choose `Route::FastWithMevProtection` to add `mev-protect=true` for either tier. `Route::Root` leaves the configured path and query unchanged.
 
 ## Staking
 
