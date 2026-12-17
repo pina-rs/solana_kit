@@ -20,11 +20,13 @@ use solana_kit_surfpool::{
     types::TimeTarget,
 };
 use std::{
-    fs,
+    collections::HashSet,
+    fs, io,
     net::TcpListener,
     num::NonZeroU16,
     path::{Path, PathBuf},
     process::Command,
+    sync::atomic::{AtomicU64, Ordering},
     time::Duration,
 };
 
@@ -34,6 +36,9 @@ const RPC_LIMIT_DEPTH: usize = 32;
 const CLOSE_BUDGET: Duration = Duration::from_secs(5);
 const TEST_BALANCE: u64 = 20_000_000;
 const TEST_ACCOUNT_DATA: &[u8] = &[1, 3, 5, 7];
+const RUNTIME_ATTEMPTS: usize = 32;
+
+static NEXT_RUNTIME: AtomicU64 = AtomicU64::new(0);
 
 #[tokio::test]
 async fn devenv_surfpool_cli_reaches_ready() {
@@ -77,6 +82,49 @@ async fn concurrent_surfpool_cli_instances_isolate_tpu_quic_ports() {
     second_ready.unwrap_or_else(|error| panic!("second Surfpool did not become ready: {error}"));
     assert_clean_close(first_closed);
     assert_clean_close(second_closed);
+}
+
+#[test]
+fn runtime_allocations_are_unique_private_and_independently_cleaned() {
+    let mut runtimes: Vec<Runtime> = std::thread::scope(|scope| {
+        let handles: Vec<_> = (0..4)
+            .map(|_| scope.spawn(|| (0..4).map(|_| Runtime::new()).collect::<Vec<_>>()))
+            .collect();
+
+        handles
+            .into_iter()
+            .flat_map(|handle| handle.join().expect("runtime allocation thread panicked"))
+            .collect()
+    });
+
+    let paths: Vec<PathBuf> = runtimes
+        .iter()
+        .map(|runtime| runtime.path().to_path_buf())
+        .collect();
+    let unique: HashSet<&PathBuf> = paths.iter().collect();
+    assert_eq!(unique.len(), paths.len());
+
+    for path in &paths {
+        assert_private_runtime_layout(path);
+    }
+
+    let duplicate = create_private_dir(&paths[0]).unwrap_err();
+    assert_eq!(duplicate.kind(), io::ErrorKind::AlreadyExists);
+
+    let first = runtimes.remove(0);
+    let first_path = first.path().to_path_buf();
+    drop(first);
+    assert!(!first_path.exists());
+
+    for path in &paths[1..] {
+        assert!(path.is_dir());
+    }
+
+    drop(runtimes);
+
+    for path in &paths[1..] {
+        assert!(!path.exists());
+    }
 }
 
 fn locate_expected_cli() -> Option<PathBuf> {
@@ -227,31 +275,86 @@ struct Runtime(PathBuf);
 
 impl Runtime {
     fn new() -> Self {
-        let directory = std::env::temp_dir().join(format!(
-            "solana-kit-surfpool-live-{}-{}",
-            std::process::id(),
-            std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .unwrap_or_default()
-                .as_nanos(),
-        ));
-        fs::create_dir_all(&directory).unwrap();
+        let parent = std::env::temp_dir();
 
-        for name in ["config", "tmp", "logs"] {
-            fs::create_dir(directory.join(name)).unwrap();
+        for _ in 0..RUNTIME_ATTEMPTS {
+            let sequence = NEXT_RUNTIME.fetch_add(1, Ordering::Relaxed);
+            let directory = parent.join(format!(
+                "solana-kit-surfpool-live-{}-{sequence}-{:016x}",
+                std::process::id(),
+                random_u64(),
+            ));
+
+            match create_private_dir(&directory) {
+                Ok(()) => {
+                    let runtime = Self(directory);
+
+                    for name in ["config", "tmp", "logs"] {
+                        create_private_dir(&runtime.path().join(name)).unwrap();
+                    }
+
+                    return runtime;
+                }
+                Err(error) if error.kind() == io::ErrorKind::AlreadyExists => continue,
+                Err(error) => panic!(
+                    "failed to create private runtime directory {}: {error}",
+                    directory.display()
+                ),
+            }
         }
 
-        #[cfg(unix)]
-        {
-            use std::os::unix::fs::PermissionsExt;
-            fs::set_permissions(&directory, fs::Permissions::from_mode(0o700)).unwrap();
-        }
-        Self(directory)
+        panic!(
+            "failed to allocate unique runtime directory in {}",
+            parent.display()
+        );
     }
 
     fn path(&self) -> &Path {
         &self.0
     }
+}
+
+fn create_private_dir(path: &Path) -> io::Result<()> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::DirBuilderExt;
+        fs::DirBuilder::new().mode(0o700).create(path)
+    }
+    #[cfg(not(unix))]
+    {
+        fs::DirBuilder::new().create(path)
+    }
+}
+
+fn random_u64() -> u64 {
+    let mut bytes = [0u8; 8];
+    tokio_rustls::rustls::crypto::ring::default_provider()
+        .secure_random
+        .fill(&mut bytes)
+        .unwrap();
+    u64::from_ne_bytes(bytes)
+}
+
+fn assert_private_runtime_layout(directory: &Path) {
+    assert!(directory.is_dir());
+    assert_private_permissions(directory);
+
+    for name in ["config", "tmp", "logs"] {
+        let child = directory.join(name);
+        assert!(child.is_dir());
+        assert_private_permissions(&child);
+    }
+}
+
+fn assert_private_permissions(path: &Path) {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        let mode = fs::metadata(path).unwrap().permissions().mode() & 0o777;
+        assert_eq!(mode, 0o700, "expected 0700 for {}", path.display());
+    }
+    #[cfg(not(unix))]
+    let _ = path;
 }
 
 impl Drop for Runtime {
