@@ -14,6 +14,26 @@ pub enum AccountPage {
     WithContext(Contextual<AccountPageData>),
 }
 
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct DirectTokenPage {
+    value: Vec<TokenAccountV2>,
+    #[serde(deserialize_with = "serde::Deserialize::deserialize")]
+    pagination_key: Option<String>,
+    #[serde(default)]
+    total_results: crate::Field<u64>,
+}
+
+impl From<DirectTokenPage> for AccountPage {
+    fn from(page: DirectTokenPage) -> Self {
+        Self::Plain(AccountPageData {
+            accounts: page.value,
+            pagination_key: page.pagination_key,
+            total_results: page.total_results,
+        })
+    }
+}
+
 impl<'de> Deserialize<'de> for AccountPage {
     fn deserialize<D: Deserializer<'de>>(decoder: D) -> Result<Self, D::Error> {
         let raw = Box::<RawValue>::deserialize(decoder)?;
@@ -26,34 +46,21 @@ impl AccountPage {
     // malformed context or accept two competing account lists or cursors.
     pub(super) fn decode(raw: &str, allow_direct: bool) -> serde_json::Result<Self> {
         let fields: BTreeMap<String, &RawValue> = serde_json::from_str(raw)?;
-        match (
-            fields.get("context"),
-            fields.contains_key("value"),
-            fields.contains_key("accounts"),
-        ) {
-            (Some(context), true, false)
-                if context.get().starts_with('{') && !fields.contains_key("paginationKey") =>
-            {
+        let has_value = fields.contains_key("value");
+        let has_accounts = fields.contains_key("accounts");
+        let has_cursor = fields.contains_key("paginationKey");
+
+        match (fields.get("context"), has_value, has_accounts, has_cursor) {
+            (Some(context), true, false, false) if context.get().starts_with('{') => {
                 serde_json::from_str(raw).map(Self::WithContext)
             }
-            (None, false, true) => serde_json::from_str(raw).map(Self::Plain),
-            (None, true, false) if allow_direct => {
-                #[derive(Deserialize)]
-                #[serde(rename_all = "camelCase")]
-                struct Direct {
-                    value: Vec<TokenAccountV2>,
-                    #[serde(deserialize_with = "serde::Deserialize::deserialize")]
-                    pagination_key: Option<String>,
-                    #[serde(default)]
-                    total_results: crate::Field<u64>,
-                }
-                let page: Direct = serde_json::from_str(raw)?;
-                Ok(Self::Plain(AccountPageData {
-                    accounts: page.value,
-                    pagination_key: page.pagination_key,
-                    total_results: page.total_results,
-                }))
+
+            (None, false, true, _) => serde_json::from_str(raw).map(Self::Plain),
+
+            (None, true, false, _) if allow_direct => {
+                serde_json::from_str::<DirectTokenPage>(raw).map(Self::from)
             }
+
             _ => Err(serde_json::Error::custom("invalid account page envelope")),
         }
     }

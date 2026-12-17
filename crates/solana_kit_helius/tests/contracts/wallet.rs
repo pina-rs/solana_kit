@@ -221,19 +221,23 @@ fn historical_point(point: BalanceAtPoint, echo: &str, key: &str, value: &str) {
     assert!(!display.contains("a/b?c"));
 }
 
+/// Mutate one field at a time so an invalid domain result cannot pass as a resolved wallet.
 fn batch_identities(fixture: &Fixture) {
     let query: GetBatchIdentityRequest =
         serde_json::from_str(fixture.params.get()).expect("batch request");
     let response = fixture.result.get();
     let entries = query.decode(response.as_bytes()).expect("mixed batch");
+
     assert!(matches!(&entries[1], BatchIdentityResult::Resolved(entry)
         if entry.identity.address == "b" && entry.input_domain.as_deref() == Some("known.sol")));
     assert!(matches!(&entries[2], BatchIdentityResult::Unresolved(entry)
         if entry.input_domain == "missing.sol"));
+
     let implicit = response.replace(r#", "unresolved": false"#, "");
     assert_ne!(implicit, response);
     assert!(query.decode(implicit.as_bytes()).is_ok());
     assert!(query.decode(b"[]").is_err());
+
     for (original, replacement) in [
         (r#""address": "a""#, r#""address": "b""#),
         ("missing.sol", "other.sol"),

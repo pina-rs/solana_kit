@@ -55,25 +55,25 @@ pub struct UnresolvedBatchIdentity {
     unresolved: bool,
 }
 
+mod wire {
+    model!("Batch identity fields.", Entry {
+        #[serde(deserialize_with = "serde::Deserialize::deserialize")]
+        address: Option<String> => "address",
+        entity_type: String => "type",
+    } optional {
+        input_domain: String => "inputDomain",
+        unresolved: bool => "unresolved",
+        name: String => "name",
+        category: String => "category",
+        tags: Vec<String> => "tags",
+    });
+}
+
 impl<'de> Deserialize<'de> for BatchIdentityResult {
     fn deserialize<D: Deserializer<'de>>(decoder: D) -> Result<Self, D::Error> {
-        model!("Batch identity fields.", Entry {
-            #[serde(deserialize_with = "serde::Deserialize::deserialize")]
-            address: Option<String> => "address",
-            entity_type: String => "type",
-        } optional {
-            input_domain: String => "inputDomain",
-            unresolved: bool => "unresolved",
-            name: String => "name",
-            category: String => "category",
-            tags: Vec<String> => "tags",
-        });
-        let entry = Entry::deserialize(decoder)?;
-        let input_domain = match entry.input_domain {
-            Field::Missing => None,
-            Field::Value(domain) if !domain.is_empty() => Some(domain),
-            _ => return Err(D::Error::custom("invalid inputDomain")),
-        };
+        let entry = wire::Entry::deserialize(decoder)?;
+        let input_domain = parse_input_domain(entry.input_domain).map_err(D::Error::custom)?;
+
         match (
             entry.unresolved,
             entry.address,
@@ -95,6 +95,7 @@ impl<'de> Deserialize<'de> for BatchIdentityResult {
                 entity_type: "unknown",
                 unresolved: true,
             })),
+
             (
                 flag @ (Field::Missing | Field::Value(false)),
                 Some(address),
@@ -113,8 +114,18 @@ impl<'de> Deserialize<'de> for BatchIdentityResult {
                 input_domain,
                 unresolved: flag.value().copied(),
             })),
+
             _ => Err(D::Error::custom("inconsistent batch identity")),
         }
+    }
+}
+
+fn parse_input_domain(field: Field<String>) -> Result<Option<String>, &'static str> {
+    match field {
+        Field::Missing => Ok(None),
+
+        Field::Value(domain) if !domain.is_empty() => Ok(Some(domain)),
+        _ => Err("invalid inputDomain"),
     }
 }
 

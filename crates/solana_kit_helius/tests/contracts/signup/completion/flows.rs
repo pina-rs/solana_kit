@@ -117,10 +117,13 @@ pub fn completed_provisioning() {
             reply(details),
         ];
         let (actual, calls) = execute(&pending(), replies, policy());
+
         let mut project = provisioned_project();
+
         if !has_key {
             project.credentials = None;
         }
+
         assert_eq!(
             actual.expect("confirmed payment provisioned"),
             SignupAndPayResult::Completed {
@@ -132,9 +135,11 @@ pub fn completed_provisioning() {
         );
         assert_eq!(calls.len(), 5);
         assert_read(&calls[0], &["checkout", "intent/opaque", "status"]);
+
         for call in &calls[1..4] {
             assert_read(call, &["projects"]);
         }
+
         assert_read(&calls[4], &["projects", "project/opaque"]);
     }
 }

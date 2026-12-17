@@ -60,6 +60,7 @@ fn billing_case(period: BillingPeriod, end: &str, expected: bool) {
         expected,
         "{end}"
     );
+
     assert_eq!(calls.len(), if expected { 2 } else { 1 });
 }
 
@@ -95,6 +96,7 @@ fn existing_key(details: &str, expected: Option<&str>) {
         project.credentials.as_ref().map(|c| c.api_key.expose()),
         expected
     );
+
     if let Some(credentials) = project.credentials {
         assert_eq!(
             credentials.endpoints.mainnet.expose(),
