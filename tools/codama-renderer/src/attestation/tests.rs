@@ -98,3 +98,97 @@ fn counted_strings_use_the_existing_owned_string_adapter_and_reject_unframed_tex
         json!({"kind":"stringTypeNode","encoding":"utf8"});
     assert!(render(&unframed).is_err());
 }
+
+/// Exercise the comparison independently of the byte pin, using CI's verified download.
+#[test]
+#[ignore = "requires the external SAS_IDL supplied by remaining-programs.yml"]
+fn codama_primary_rejects_semantic_drift() {
+    let path = std::env::var_os("SAS_IDL").expect("missing SAS_IDL");
+    let bytes = std::fs::read(path).unwrap();
+    let primary: Value = serde_json::from_slice(&bytes).unwrap();
+    oracle::compare(primary.clone()).unwrap();
+
+    for (path, replacement) in [
+        ("/version", json!("1.0.0")),
+        (
+            "/program/publicKey",
+            json!("11111111111111111111111111111111"),
+        ),
+        (
+            "/program/instructions/11/arguments/0/defaultValue/number",
+            json!(8),
+        ),
+        ("/program/instructions/0/discriminators/0/offset", json!(1)),
+        (
+            "/program/instructions/1/arguments/3/type/prefix/format",
+            json!("u16"),
+        ),
+        (
+            "/program/instructions/5/arguments/2/type/item/type/encoding",
+            json!("hex"),
+        ),
+        (
+            "/program/instructions/9/accounts/12/isWritable",
+            json!(true),
+        ),
+        ("/program/instructions/11/accounts/0/isSigner", json!(false)),
+        ("/program/accounts/0/data/fields", json!([{}])),
+        (
+            "/program/accounts/4/data/fields/5/type/format",
+            json!("u64"),
+        ),
+        ("/program/accounts/5/pda/name", json!("schema")),
+        ("/program/accounts/6/data/fields/6/name", json!("revision")),
+        (
+            "/program/pdas/2/seeds/0/value/string",
+            json!("eventAuthority"),
+        ),
+        ("/program/pdas/6/seeds/3/type/format", json!("u16")),
+        (
+            "/program/events/0/discriminators/0/constant/value/data",
+            json!("e4"),
+        ),
+        (
+            "/program/events/0/data/fields/2/type/prefix/endian",
+            json!("be"),
+        ),
+        ("/program/errors/11/code", json!(12)),
+        ("/program/errors/0/name", json!("invalidSchema")),
+    ] {
+        let mut changed = primary.clone();
+        *changed.pointer_mut(path).unwrap() = replacement;
+        assert!(
+            oracle::compare(changed).is_err(),
+            "accepted drift at {path}"
+        );
+    }
+
+    let mut changed = primary.clone();
+    changed["program"]["instructions"][0]["accounts"][0]["isOptional"] = json!(true);
+    assert!(oracle::compare(changed).is_err());
+
+    let mut changed = primary.clone();
+    changed["program"]["instructions"][9]["accounts"]
+        .as_array_mut()
+        .unwrap()
+        .swap(2, 3);
+    assert!(oracle::compare(changed).is_err());
+
+    for path in [
+        "/program/instructions",
+        "/program/instructions/11/arguments",
+        "/program/instructions/9/accounts",
+        "/program/accounts",
+        "/program/events",
+        "/program/pdas",
+        "/program/errors",
+    ] {
+        let mut changed = primary.clone();
+        let nodes = changed.pointer_mut(path).unwrap().as_array_mut().unwrap();
+        nodes.pop();
+        assert!(
+            oracle::compare(changed).is_err(),
+            "accepted truncation at {path}"
+        );
+    }
+}

@@ -121,6 +121,9 @@ and exported declarations in the ledger. `solana_kit_subscriptions` is the
 recurring-payments program. The generation script's current PROGRAMS list has
 12 entries, so it must not be mistaken for the complete 17-client set. ATA is
 explicitly handwritten; other generation inputs are audited in program-inputs.tsv.
+The Attestation row preserves Dart's original Shank revision. The separate
+[primary verification](../verification/remaining-program-clients.md#attestation-primary-verification)
+compares the client with the Codama IDL from `ts-client-v2.1.0`.
 
 ## Coverage and limits
 

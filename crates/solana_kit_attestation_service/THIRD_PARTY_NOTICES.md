@@ -6,16 +6,21 @@ The public reuse boundary is the complete MIT Dart package
 `DART-LICENSE` retains its complete MIT copyright and permission notice.
 Original Rust source is Unlicense. Both licenses are declared in Cargo metadata.
 
-The primary Solana Attestation Service revision
-`5b64cf09843d62ca800f7d73f8438ad3505de70e` remains an independent private schema
-and wire oracle. Its exact 16,475-byte IDL SHA256 is
-`924728c7b8327b5770ef63c34c804430d0a1953adcf96873bcee1f4f4ccb4a75`.
-Its archive SHA256 is
-`46270a1f71127bfceb547acd262ca36a7513ce66547d4b80fbab765672e7e3f4`.
-The reference ledger records an unresolved distribution license and the checkout
-has no root LICENSE, LICENSE.md or COPYING. Manifest license strings do not grant
-permission to distribute its implementation or IDL. Neither is copied into
-shipping files or required for public regeneration from the MIT-derived model.
+Independent verification uses Solana Attestation Service `ts-client-v2.1.0`
+at `3164299aac2c74c4925aada8643cb4531b5dbb55`. The
+[root LICENSE](https://github.com/solana-foundation/solana-attestation-service/blob/3164299aac2c74c4925aada8643cb4531b5dbb55/LICENSE)
+is MIT, copyright (c) 2025 Solana Foundation. The SHA-256 digests are
+
+- [Codama IDL](https://github.com/solana-foundation/solana-attestation-service/blob/3164299aac2c74c4925aada8643cb4531b5dbb55/idl/solana_attestation_service.json) (58,438 bytes)
+  `f0526b4ffe636c5d7be94a02bc05973682da170147c956aab3496548229e68de`
+- [Commit archive](https://codeload.github.com/solana-foundation/solana-attestation-service/tar.gz/3164299aac2c74c4925aada8643cb4531b5dbb55)
+  `d0fed5e2f4ff6262eec1d03bc079a9f57c34d035836804a28385c53dc312e98a`
+- Root LICENSE
+  `f2a8b3d63de983c0fbb16e2f64955cc0b7b0ce558f6ab14efb02b07083b2509a`
+
+The historical Dart inventory in `docs/parity/program-inputs.tsv` records the
+earlier Shank input and its own license evidence. Neither the new IDL nor the
+upstream implementation is shipped or required to regenerate this client.
 
 The Rust API makes account/instruction discriminators immutable codec prefixes.
 It also validates instruction identity and exact privileges, whereas the Dart

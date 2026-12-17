@@ -109,7 +109,7 @@ jobs:
           mkdir "$oracles"
           raw=https://raw.githubusercontent.com
           attestation="$raw/solana-foundation/solana-attestation-service"
-          attestation_revision=5b64cf09843d62ca800f7d73f8438ad3505de70e
+          attestation_revision=3164299aac2c74c4925aada8643cb4531b5dbb55
           squads="$raw/Squads-Protocol/v4"
           squads_revision=af94153ff77a28b6effe46b9c94baaa93742b48c
 
@@ -120,10 +120,13 @@ jobs:
           curl --fail --location --silent --show-error --user-agent solana-kit-verification \
             "$squads/$squads_revision/sdk/multisig/idl/squads_multisig_program.json" \
             --output "$oracles/squads.json"
-          printf '%s  %s\n' 924728c7b8327b5770ef63c34c804430d0a1953adcf96873bcee1f4f4ccb4a75 \
+          printf '%s  %s\n' f0526b4ffe636c5d7be94a02bc05973682da170147c956aab3496548229e68de \
             "$oracles/attestation.json" | sha256sum --check --strict
           printf '%s  %s\n' cb9a0a29040ec3853a5105c547ffc608bb0e3175d78dacf30d463aff939f9b9b \
             "$oracles/squads.json" | sha256sum --check --strict
+          SAS_IDL="$oracles/attestation.json" cargo +1.99.1 test --locked \
+            --manifest-path tools/codama-renderer/Cargo.toml --features verification \
+            --lib attestation::tests -- --include-ignored
           for program in attestation squads; do
             cargo +1.99.1 run --locked --manifest-path tools/codama-renderer/Cargo.toml \
               --features verification --bin solana_kit_codegen -- \
