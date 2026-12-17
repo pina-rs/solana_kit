@@ -263,6 +263,23 @@ fn multisig_rejects_empty_oversized_and_malformed_counts() {
 }
 
 #[test]
+fn multisig_round_trip_after_editing_token_program() {
+    let mut value = multisig(base_accounts(), None, &signers(1));
+    value.accounts.token_program = TOKEN_2022_PROGRAM;
+    let instruction = AssociatedTokenInstruction::RecoverNestedMultisig(value)
+        .instruction(ONE_SIGNER)
+        .unwrap();
+    assert_eq!(
+        instruction.accounts[TOKEN_PROGRAM_INDEX].address,
+        TOKEN_2022_PROGRAM
+    );
+    assert_eq!(
+        parse_instruction(&instruction, ONE_SIGNER),
+        Ok(AssociatedTokenInstruction::RecoverNestedMultisig(value))
+    );
+}
+
+#[test]
 fn multisig_preserves_duplicate_signer_addresses() {
     let first = signers(1)[0];
     let value = multisig(base_accounts(), None, &[first, first]);

@@ -1,5 +1,5 @@
 ---
-solana_kit_associated_token_account: minor
+solana_kit_associated_token_account: major
 ---
 
 # Recover nested ATAs across token programs
@@ -20,3 +20,9 @@ builds it and `with_nested_token_program` overrides the nested program.
 The existing seven-account `RecoverNested` API and one-byte tag 2 wire remain
 unchanged. The `CreateWithArgs` SIMD-0567 seven-byte payload and account layout
 match the same upstream IDLs.
+
+## Migration
+
+`AssociatedTokenInstruction` gains the `RecoverNestedWithProgram` and
+`RecoverNestedMultisig` variants. Update exhaustive matches to handle both
+variants or add a wildcard arm.

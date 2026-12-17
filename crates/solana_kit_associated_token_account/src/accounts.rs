@@ -31,10 +31,14 @@ const RECOVER_MULTISIG_ROLES: [AccountRole; 7] = [
     AccountRole::Readonly,
 ];
 const RECOVER_WALLET_INDEX: usize = 5;
-const RECOVER_WITH_PROGRAM_ACCOUNTS: usize = RECOVER_ROLES.len() + 1;
+pub(crate) const RECOVER_WITH_PROGRAM_ACCOUNTS: usize = RECOVER_ROLES.len() + 1;
 
 /// Maximum signer accounts in a Token or Token-2022 multisig.
 pub const MAX_MULTISIG_SIGNERS: usize = 11;
+
+const EMPTY_SIGNER_SLOT: Address = Address::from_bytes([0; 32]);
+const EMPTY_SIGNER_SLOTS: [Address; MAX_MULTISIG_SIGNERS] =
+    [EMPTY_SIGNER_SLOT; MAX_MULTISIG_SIGNERS];
 
 fn metadata<const N: usize>(addresses: [Address; N], roles: [AccountRole; N]) -> [AccountMeta; N] {
     core::array::from_fn(|index| AccountMeta {
@@ -273,7 +277,7 @@ impl RecoverNestedMultisigAccounts {
             return Err(Error::InvalidValue);
         }
 
-        let mut stored = [accounts.token_program; MAX_MULTISIG_SIGNERS];
+        let mut stored = EMPTY_SIGNER_SLOTS;
         stored[..signers.len()].copy_from_slice(signers);
         Ok(Self {
             accounts,
@@ -350,7 +354,7 @@ impl RecoverNestedMultisigAccounts {
             return Err(Error::InvalidValue);
         }
 
-        let mut signers = [token_program; MAX_MULTISIG_SIGNERS];
+        let mut signers = EMPTY_SIGNER_SLOTS;
 
         for (stored, account) in signers.iter_mut().zip(signer_accounts) {
             *stored = account.address;

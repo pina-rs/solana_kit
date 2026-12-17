@@ -29,8 +29,6 @@ use solana_kit_core::{
     codecs::{Error, Limits},
 };
 
-const RECOVER_WITH_PROGRAM_ACCOUNTS: usize = 8;
-
 /// Canonical Associated Token Account invocations.
 // Fixed-capacity multisig storage keeps the additive enum `Copy`; boxing would break that API.
 #[allow(clippy::large_enum_variant)]
@@ -139,13 +137,13 @@ fn parse_single_byte(instruction: &Instruction) -> Result<AssociatedTokenInstruc
 }
 
 fn parse_recover_nested(accounts: &[AccountMeta]) -> Result<AssociatedTokenInstruction, Error> {
-    if accounts.len() > RECOVER_WITH_PROGRAM_ACCOUNTS {
+    if accounts.len() > crate::accounts::RECOVER_WITH_PROGRAM_ACCOUNTS {
         return Ok(AssociatedTokenInstruction::RecoverNestedMultisig(
             RecoverNestedMultisigAccounts::parse(accounts)?,
         ));
     }
 
-    if accounts.len() == RECOVER_WITH_PROGRAM_ACCOUNTS {
+    if accounts.len() == crate::accounts::RECOVER_WITH_PROGRAM_ACCOUNTS {
         return Ok(AssociatedTokenInstruction::RecoverNestedWithProgram(
             RecoverNestedWithProgramAccounts::parse(accounts)?,
         ));
