@@ -12,6 +12,7 @@ use solana_kit_client::methods::{
 use solana_kit_core::Signature;
 
 mod regions;
+pub mod tip;
 pub use regions::{
     LAMPORTS_PER_SOL, MIN_TIP_LAMPORTS_MAX, MIN_TIP_LAMPORTS_SWQOS, SenderRegion, TIP_ACCOUNTS,
 };
