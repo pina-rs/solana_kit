@@ -43,6 +43,7 @@ pub fn account_pages() {
     }
 
     token_arguments();
+    token_pages();
     positional_failures();
 }
 
@@ -129,4 +130,53 @@ fn binary_history(json_query: &GetTransactionsForAddressRequest) {
             BinaryTransactionEncoding::Base64)) if text == "AA==")));
     assert!(full.decode(FULL).is_err());
     assert!(json_query.decode(&encoded).is_err());
+}
+
+fn token_pages() {
+    let query = request::<GetTokenAccountsByOwnerV2Request>(r#"["o"]"#);
+    let direct = PAGE.replace("\"accounts\"", "\"value\"");
+    let page = query.decode(&direct).expect("direct token page");
+    assert_eq!(page, query.decode(PAGE).expect("flat token page"));
+    assert_eq!(page.page().accounts[0].account.lamports, u64::MAX);
+    assert_eq!(page.page().pagination_key.as_deref(), Some("c"));
+    let empty = r#"{"value":[],"paginationKey":null}"#;
+    let plain = request::<GetTokenAccountsByOwnerV2Request>(r#"["o",{},{"withContext":false}]"#);
+    assert!(
+        plain
+            .decode(empty)
+            .expect("empty final page")
+            .page()
+            .accounts
+            .is_empty()
+    );
+    assert!(
+        request::<GetProgramAccountsV2Request>(r#"["p"]"#)
+            .decode(empty)
+            .is_err()
+    );
+
+    let contextual = format!(r#"{{"context":{{"slot":42,"apiVersion":"1"}},"value":{PAGE}}}"#);
+    let context = request::<GetTokenAccountsByOwnerV2Request>(r#"["o",{},{"withContext":true}]"#);
+    assert!(
+        matches!(context.decode(&contextual), Ok(AccountPage::WithContext(result))
+        if result.context.slot == 42 && result.value == page.into_page())
+    );
+    assert!(query.decode(&contextual).is_ok());
+    assert!(context.decode(empty).is_err());
+    assert!(plain.decode(&contextual).is_err());
+
+    for malformed in [
+        r#"{"value":[]}"#,
+        r#"{"value":[],"paginationKey":false}"#,
+        r#"{"value":[{}],"paginationKey":null}"#,
+        r#"{"value":null,"paginationKey":null}"#,
+        r#"{"value":[],"accounts":[],"paginationKey":null}"#,
+        r#"{"value":{"accounts":[],"paginationKey":null}}"#,
+        r#"{"context":null,"value":[],"paginationKey":null}"#,
+        r#"{"context":{"slot":1},"value":{"accounts":[]}}"#,
+        r#"{"context":[1],"value":{"accounts":[],"paginationKey":null}}"#,
+        r#"{"context":{"slot":1},"value":{"accounts":[],"paginationKey":null},"paginationKey":"other"}"#,
+    ] {
+        assert!(query.decode(malformed).is_err(), "accepted {malformed}");
+    }
 }

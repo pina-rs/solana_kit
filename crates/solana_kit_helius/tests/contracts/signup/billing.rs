@@ -18,52 +18,6 @@ const WINDOWS: &[(BillingPeriod, &str, bool)] = &[
     (BillingPeriod::Monthly, "malformed", false),
 ];
 
-/// Reuses the first key or creates exactly one key through the developer route.
-pub fn existing_projects() {
-    existing_key(r#"[{"keyId":"existing-key"}]"#, "existing-key");
-    existing_key("[]", "created-key");
-    first_project();
-}
-
-fn existing_key(keys: &str, expected: &str) {
-    let summary = project("developer_v4", START, "2024-02-01T00:00:00Z");
-    let details = format!(r#"{{"apiKeys":{keys}}}"#);
-    let replies = vec![
-        reply(&summary),
-        reply(&details),
-        reply(r#"{"keyId":"created-key"}"#),
-    ];
-    let (result, calls) = execute(request(Plan::Developer), replies);
-
-    let SignupResult::AlreadySubscribed { identity, project } = result.expect("matching plan")
-    else {
-        panic!("existing matching subscription");
-    };
-
-    assert_eq!(identity.jwt.expose(), "fixture-jwt");
-    assert_eq!(project.api_key.expose(), expected);
-    assert_eq!(project.project_id, "project/opaque");
-    assert_eq!(calls[1].path_segments, ["projects", "project/opaque"]);
-    assert_eq!(
-        project.endpoints.mainnet.expose(),
-        format!("https://mainnet.helius-rpc.com/?api-key={expected}")
-    );
-
-    if keys == "[]" {
-        assert_eq!(calls.len(), 3);
-        assert_eq!(
-            calls[2].path_segments,
-            ["projects", "project/opaque", "add-key"]
-        );
-        assert_eq!(
-            body(&calls[2]),
-            serde_json::json!({"userId":identity.wallet_address.to_string()})
-        );
-    } else {
-        assert_eq!(calls.len(), 2);
-    }
-}
-
 fn first_project() {
     let first = project("business_v4", START, "2024-02-01T00:00:00Z");
     let second = project("developer_v4", START, "2024-02-01T00:00:00Z");
@@ -107,4 +61,48 @@ fn billing_case(period: BillingPeriod, end: &str, expected: bool) {
         "{end}"
     );
     assert_eq!(calls.len(), if expected { 2 } else { 1 });
+}
+
+/// Matching subscriptions expose only the first key and never add one.
+pub fn existing_projects() {
+    existing_key(
+        r#"{"apiKeys":[{"keyId":"existing-key"},{"keyId":"unused"}]}"#,
+        Some("existing-key"),
+    );
+    existing_key(r#"{"apiKeys":[]}"#, None);
+    existing_key("{}", None);
+    existing_key(r#"{"apiKeys":[{"keyId":""},{"keyId":"unused"}]}"#, None);
+    first_project();
+}
+
+fn existing_key(details: &str, expected: Option<&str>) {
+    let summary = project("developer_v4", START, "2024-02-01T00:00:00Z");
+    let (result, calls) = execute(
+        request(Plan::Developer),
+        vec![reply(&summary), reply(details)],
+    );
+    let SignupResult::AlreadySubscribed { identity, project } = result.expect("matching plan")
+    else {
+        panic!("existing matching subscription");
+    };
+
+    assert_eq!(identity.jwt.expose(), "fixture-jwt");
+    assert_eq!(project.project_id, "project/opaque");
+    assert_eq!(calls.len(), 2);
+    assert!(calls.iter().all(|call| call.method == Verb::Get));
+    assert_eq!(calls[1].path_segments, ["projects", "project/opaque"]);
+    assert_eq!(
+        project.credentials.as_ref().map(|c| c.api_key.expose()),
+        expected
+    );
+    if let Some(credentials) = project.credentials {
+        assert_eq!(
+            credentials.endpoints.mainnet.expose(),
+            "https://mainnet.helius-rpc.com/?api-key=existing-key"
+        );
+        assert_eq!(
+            credentials.endpoints.devnet.expose(),
+            "https://devnet.helius-rpc.com/?api-key=existing-key"
+        );
+    }
 }

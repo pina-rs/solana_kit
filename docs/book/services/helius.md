@@ -102,7 +102,11 @@ All `SenderRegion` helpers point at `https://sender.helius-rpc.com`, which Heliu
 
 ## Auth, signup and checkout
 
-With `signup`, `auth::auth_signup` checks your first developer project. It then reuses or creates a project key, or prepares hosted checkout for a new subscription. After you approve and submit the payment yourself, `auth::resume_signup_and_pay` watches the intent and finishes provisioning. It uses the monotonic clock and sleep futures you pass in. With `checkout`, `create_payment`, `upgrade_plan` and `pay_renewal` return unsigned `PaymentLink` values. Payment approval, signing and submission always stay with your application.
+With `signup`, `auth::auth_signup` checks your first developer project or prepares hosted checkout for a new subscription. After you approve and submit payment, `auth::resume_signup_and_pay` observes the intent and discovers the project using your monotonic clock and sleep futures.
+
+Both paths return the first existing API key and its endpoints together in `project.credentials`. If the project has no key, you still receive its ID with `credentials: None`. Only an explicit `auth::DeveloperCreateApiKey` request adds a key.
+
+With `checkout`, `create_payment`, `upgrade_plan` and `pay_renewal` return unsigned `PaymentLink` values. Payment approval, signing and submission always stay with your application.
 
 ## What is not included
 

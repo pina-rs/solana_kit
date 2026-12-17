@@ -6,8 +6,8 @@
   },
   {
     "method": "getAssetBatch",
-    "params": {"ids": ["a", "b"], "options": {"showFungible": true}},
-    "result": [{"id": "a"}, {"id": "b"}]
+    "params": {"ids": ["a", "missing", "b"], "options": {"showFungible": true}},
+    "result": [{"id": "a"}, null, {"id": "b"}]
   },
   {
     "method": "getAssetProof",

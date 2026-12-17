@@ -32,6 +32,7 @@ request!(
     GetTokenAccountsByOwnerV2Config {} optional {
         commitment: CommitmentLevel => "commitment",
         min_context_slot: u64 => "minContextSlot",
+        with_context: bool => "withContext",
         encoding: AccountEncoding => "encoding",
         data_slice: DataSlice => "dataSlice",
         limit: u64 => "limit",

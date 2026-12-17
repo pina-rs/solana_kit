@@ -85,8 +85,23 @@ Complete types also deserialize directly, rejecting omitted or null required
 fields and incomplete nested accounts. Completeness checks field presence and
 types; it does not authenticate provider data or validate on-chain account state.
 
-Enable `signup` for `auth::auth_signup`. It checks the first developer project,
-reuses or creates a project key, or prepares hosted checkout for a new subscription.
+### Helius v4 batch and account responses
+
+`das::GetAssetBatchRequest` returns `Vec<Option<HeliusAsset>>`. A missing asset
+occupies its original position as `None`. Match each `wallet::BatchIdentityResult`
+from `GetBatchIdentityRequest` on `Resolved` or `Unresolved`. Resolved entries
+contain an `identity` and optional `input_domain`. An unresolved entry retains
+the queried domain. Both batches check the result count and input order.
+
+`GetTokenAccountsByOwnerV2Config::with_context` selects the response envelope.
+Use `None` to omit the flag. The default `value` array and older `accounts` list
+both produce `AccountPage::Plain`. Use `Some(true)` for `AccountPage::WithContext`.
+Each page requires a `paginationKey`, with null marking the final page.
+
+### Signup and checkout
+
+Enable `signup` for `auth::auth_signup`. It checks the first developer project
+or prepares hosted checkout for a new subscription.
 Pre-authenticated callers need no cryptography. Combine `signup` with `crypto`
 for encoded-key authentication, supplying Unix milliseconds explicitly. A caller
 factory binds the actual returned JWT to its approved Developer service adapter.
@@ -96,10 +111,15 @@ remain with the application.
 After submission, borrow a `SignupAndPayResult::Pending` receipt with
 `auth::resume_signup_and_pay`. Supply separate checkout and project-discovery
 policies, monotonic time and sleep futures. Completion observes the existing
-intent, discovers its first project and reuses or creates its API key. Checkout
-timeout preserves the pending receipt; borrowing retains it on errors and drop.
+intent and discovers its first project. Checkout timeout preserves the pending
+receipt. Borrowing retains it on errors and drop.
 See the [completion contract](../../docs/parity/helius-signup-completion.md) for
 ownership and verification scope.
+
+Both paths return the project ID even without a key. Read `api_key` and
+`endpoints` from `ProvisionedProject::credentials` when it is `Some`. An omitted
+or empty key list, or an empty first key ID, yields `None`. Neither path creates
+a key. Call `auth::DeveloperCreateApiKey` explicitly to add one.
 
 The `signup` feature composes `checkout` with date parsing; ordinary protocol
 clients keep their original dependency graph. Billing windows

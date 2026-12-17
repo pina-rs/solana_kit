@@ -108,9 +108,10 @@ async fn submitted_signup_completion_retains_send_and_the_borrowed_receipt() {
         panic!("payment did not reach a provisioned result");
     };
     assert_eq!(project.project_id, "project");
-    assert_eq!(project.api_key.expose(), "native-key");
+    let credentials = project.credentials.expect("existing project key");
+    assert_eq!(credentials.api_key.expose(), "native-key");
     assert_eq!(
-        project.endpoints.mainnet.expose(),
+        credentials.endpoints.mainnet.expose(),
         "https://mainnet.helius-rpc.com/?api-key=native-key"
     );
     assert_eq!(tx_signature, SIGNATURE);

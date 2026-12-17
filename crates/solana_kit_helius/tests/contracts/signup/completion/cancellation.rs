@@ -68,12 +68,6 @@ pub fn dropped_completion() {
         vec![None],
         vec![Some(reply(COMPLETE)), None],
         vec![Some(reply(COMPLETE)), Some(reply(PROJECTS)), None],
-        vec![
-            Some(reply(COMPLETE)),
-            Some(reply(PROJECTS)),
-            Some(reply(EMPTY_KEYS)),
-            None,
-        ],
     ];
 
     for script in stages {

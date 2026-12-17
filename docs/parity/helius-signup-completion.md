@@ -19,15 +19,16 @@ sleep-until function. The checkout policy bounds intent observation. A fresh
 provisioning window begins only after confirmed checkout and bounds first-project
 discovery. An empty final allowed project response returns `ProvisioningTimeout`
 without starting another timer. Both windows check time between exchanges;
-individual status, project, details and key-creation requests need caller transport
+individual status, project and details requests need caller transport
 deadlines.
 
 The helper observes the existing checkout intent and never initializes or
 resubmits payment. Completed checkout discovers the first project, then reuses
 the existing private signup provisioning helper. That helper reads the project's
-details and reuses its first key. Only a successful empty key list permits one
-creation request. It then builds mainnet and devnet endpoints from that key.
-Details or creation failures propagate without retries.
+details and returns its first key with the corresponding mainnet and devnet
+endpoints. If the key list is absent or empty, or the first key ID is empty,
+the project has `credentials: None`. Only an explicit `DeveloperCreateApiKey`
+request can add a key. Details failures propagate without retries.
 
 Checkout expiry and failure become `Expired` and `Failed`. Exhausting checkout
 time or observations returns the same `Pending` identity, link and signature.
@@ -43,7 +44,11 @@ local transports and closures may capture `Rc`; concrete native inputs may retai
 
 ## Reference behavior and intentional boundaries
 
-The pinned Dart revision is `0138bb956d2d81ccc0c56edc602401c0df2f2b46`.
+Credential handling now follows the [Dart v4 update](https://github.com/openbudgetfun/solana_kit/commit/62860564978d8efa37679a229c9edb1a90368b2a)
+and [Helius SDK v4 signup helper](https://github.com/helius-labs/helius-sdk/blob/022dbf028f9e3043297ce19af093aaf5854d998b/src/auth/signupHelpers.ts).
+This supersedes the automatic creation behavior in the original reference below.
+
+The original Dart revision was `0138bb956d2d81ccc0c56edc602401c0df2f2b46`.
 `lib/src/auth/plan_management.dart:93–147` discovers the first project, reuses or
 creates its first API key, and derives endpoints. Its `signupAndPay` entry at line
 151 returns existing-subscription and upgrade results before payment. Lines
@@ -67,13 +72,13 @@ Five new groups contain the original portable assertion bodies:
 
 - `signup-completion-existing`: all five non-pending outcomes bypass observation.
 - `signup-completion-provisioning`: delayed first-project discovery, first-key
-  reuse, empty-key creation, endpoints, exact wire and request counts.
+  reuse, projects without credentials, endpoints, exact wire and request counts.
 - `signup-completion-outcomes`: pending receipts, zero observation window, expired
   and failed status, and HTTP 410.
 - `signup-completion-failures`: finite project budgets, service/schema failures,
   policy validation, decreasing time, deadline overflow and caller timer failures.
-- `signup-completion-cancellation`: dropping suspended status, project, details,
-  key-creation and timer futures releases their actual owned work and preserves
+- `signup-completion-cancellation`: dropping suspended status, project, details
+  and timer futures releases their actual owned work and preserves
   the borrowed receipt.
 
 The maintained Helius registry includes these groups for native, browser, both

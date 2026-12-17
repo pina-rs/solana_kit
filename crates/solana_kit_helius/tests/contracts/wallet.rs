@@ -86,6 +86,7 @@ pub fn vectors() {
     let config = Config::new(SensitiveString::new("fixture")).expect("caller-owned key");
     assert_eq!(config.wallet_origin(), "https://api.helius.xyz");
     malformed_fields(&fixtures);
+    batch_identities(&fixtures[1]);
 }
 
 fn malformed_fields(fixtures: &[Fixture]) {
@@ -218,4 +219,39 @@ fn historical_point(point: BalanceAtPoint, echo: &str, key: &str, value: &str) {
     let display = format!("{request:?}");
     assert!(!display.contains("m&n"));
     assert!(!display.contains("a/b?c"));
+}
+
+fn batch_identities(fixture: &Fixture) {
+    let query: GetBatchIdentityRequest =
+        serde_json::from_str(fixture.params.get()).expect("batch request");
+    let response = fixture.result.get();
+    let entries = query.decode(response.as_bytes()).expect("mixed batch");
+    assert!(matches!(&entries[1], BatchIdentityResult::Resolved(entry)
+        if entry.identity.address == "b" && entry.input_domain.as_deref() == Some("known.sol")));
+    assert!(matches!(&entries[2], BatchIdentityResult::Unresolved(entry)
+        if entry.input_domain == "missing.sol"));
+    let implicit = response.replace(r#", "unresolved": false"#, "");
+    assert_ne!(implicit, response);
+    assert!(query.decode(implicit.as_bytes()).is_ok());
+    assert!(query.decode(b"[]").is_err());
+    for (original, replacement) in [
+        (r#""address": "a""#, r#""address": "b""#),
+        ("missing.sol", "other.sol"),
+        (r#""address": null,"#, ""),
+        (r#""address": null"#, r#""address": "c""#),
+        (r#""type": "unknown""#, r#""type": "wallet""#),
+        (r#""inputDomain": "missing.sol","#, ""),
+        (r#", "unresolved": true"#, ""),
+        (r#""unresolved": true"#, r#""unresolved": false"#),
+        (r#""unresolved": false"#, r#""unresolved": true"#),
+        (r#""unresolved": false"#, r#""unresolved": null"#),
+        (r#""inputDomain": "known.sol""#, r#""inputDomain": null"#),
+    ] {
+        let malformed = response.replace(original, replacement);
+        assert_ne!(malformed, response);
+        assert!(
+            query.decode(malformed.as_bytes()).is_err(),
+            "accepted {malformed}"
+        );
+    }
 }
