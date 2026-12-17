@@ -106,8 +106,9 @@ solana_kit_surfpool_native_verification BIN PROFILE NEW_RUNTIME GENESIS NONCE RP
 
 The status of this testing, plainly:
 
+- Two local macOS ARM64 runs of `verification/surfpool-native` (built from commit `efdc6d52`) passed against verified stock Surfpool 1.10.0 (`1b3ae1083396740be3803624a9701b22cf37e8466a56effa7f36baead2159220`) under loopback-only `sandbox-exec` with real home denied, an outer timeout process-group controller, fresh challenges, and `--body-cap` (genesis and startup readiness, funded payer and exact account readback, pause/time travel/processed epoch read/resume, HTTP 413 for an 8 MiB raw program with account absent, reaped shutdown, and private runtime removal), and all four `solana_kit_surfpool_native_verification` unit tests passed on macOS ARM64.
 - Local Linux x64 runs of `crates/solana_kit_native/tests/surfpool_cli.rs` pass against Surfpool 1.10.0 (readiness, account/clock cheatcodes, concurrent TPU QUIC isolation, and non-forced graceful exit); that test uses cleared environment and private temp storage without an OS network sandbox.
-- Historically, two local macOS runs of `verification/surfpool-native` against stock 1.7.0 passed the journey on Darwin arm64. A later strict replay of the oversized-request probe failed, and its cause has not been diagnosed. The macOS sandbox harness has not been re-run against 1.10.0 yet.
+- Historically, two local macOS runs of `verification/surfpool-native` against stock 1.7.0 passed the journey on Darwin arm64, while a later strict replay of the oversized-request probe on 1.7.0 failed with an undiagnosed cause.
 - No CI workflow runs the real server journey yet.
 - WebSocket delivery, signed System transfers, automatic ports and a public native lifecycle API remain next-phase work.
 

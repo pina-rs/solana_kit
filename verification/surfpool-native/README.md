@@ -96,14 +96,29 @@ These are source requirements and seams, not executed control results. WS,
 signed System transfers, automatic ports and public native lifecycle APIs remain
 next-phase work.
 
-Two local runs against stock 1.7.0 observed fresh genesis and readiness, funded
+Two local macOS ARM64 runs (built from commit `efdc6d52` with
+`mbx build --locked -p solana_kit_surfpool_native_verification`) against verified
+stock Surfpool **1.10.0** under loopback-only `sandbox-exec` with real home
+denied, an outer timeout process-group controller, fresh challenges, and
+`--body-cap` observed fresh genesis and startup readiness while the owned child
+lived, validated funded payer and exact account readback, pause/time
+travel/processed epoch read/resume, actual HTTP 413 for an 8 MiB raw program
+with the target account absent, reaped graceful shutdown, and removal of the
+private runtime. All four `solana_kit_surfpool_native_verification` unit tests
+also passed on macOS ARM64. The official `surfpool-darwin-arm64.tar.gz` archive
+matched SHA-256
+`609a1f0024ec3c65991e6d5432425237087317d61e13ec4c7994a8134965f38f`, and both the
+extracted binary and installed executable had verified SHA-256
+`1b3ae1083396740be3803624a9701b22cf37e8466a56effa7f36baead2159220`.
+
+Historically, two local runs against stock 1.7.0 observed fresh genesis and readiness, funded
 payer and exact account bytes, confirmed time travel and processed-bank readback,
 HTTP 413 with an absent account after an 8 MiB raw write, and successful exit
-followed by reaping. A later strict oversized-request replay failed after the
+followed by reaping. A later strict oversized-request replay against 1.7.0 failed after the
 startup, account and clock checks. Its typed cause remains undiagnosed; that
 replay is not accepted as a pass or evidence that the optional probe is reliable.
 Current-source CI remains a separate required check. The Darwin arm64 executable
-used in the two successful runs had verified SHA-256
+used in the two historical 1.7.0 runs had verified SHA-256
 `64c0e114e508cc9d61a106d2d0e80f1865e901f6bca2a4546b0363b6ffd79934`.
 
 `cargo test --locked -p solana_kit_surfpool_native_verification` exercises

@@ -45,12 +45,13 @@ published_at = "2026-12-09T21:32:33Z"
 release_url = "https://github.com/solana-foundation/surfpool/releases/tag/v1.10.0"
 http_request_body_cap_bytes = 15728640
 
-# Archive digests are release-advertised pins; Linux x64 was also verified locally.
+# Archive digests are release-advertised pins; Darwin arm64 and Linux x64 were also verified locally.
 [[surfpool.assets]]
 name = "surfpool-darwin-arm64.tar.gz"
 asset_id = 857350238
 sha256 = "609a1f0024ec3c65991e6d5432425237087317d61e13ec4c7994a8134965f38f"
 bytes = 33997841
+verified_binary_sha256 = "1b3ae1083396740be3803624a9701b22cf37e8466a56effa7f36baead2159220"
 
 [[surfpool.assets]]
 name = "surfpool-darwin-x64.tar.gz"
