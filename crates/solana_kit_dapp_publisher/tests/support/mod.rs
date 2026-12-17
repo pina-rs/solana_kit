@@ -210,58 +210,19 @@ impl RawTransaction {
         Ok(())
     }
 
-    /// Write instruction headers separately for v1, and inline for legacy and v0.
     pub fn message(&self) -> Result<Vec<u8>, &'static str> {
-        let header = [self.signers, self.readonly_signers, self.readonly];
-        let mut bytes = Vec::new();
+        let mut bytes = match self.version {
+            Version::Legacy => Vec::new(),
+            Version::V0 => vec![0x80],
+            Version::V1 => vec![0x81],
+        };
 
-        match self.version {
-            Version::Legacy => bytes.extend_from_slice(&header),
-            Version::V0 => {
-                bytes.push(0x80);
-                bytes.extend_from_slice(&header);
-            }
-            Version::V1 => {
-                bytes.push(0x81);
-                bytes.extend_from_slice(&header);
-                bytes.extend_from_slice(&[0; 4]);
-                bytes.extend_from_slice(BLOCKHASH.as_bytes());
-                bytes.push(short(self.calls.len())?);
-            }
-        }
-
-        bytes.push(short(self.accounts.len())?);
-
-        for address in &self.accounts {
-            bytes.extend_from_slice(address.as_bytes());
-        }
+        bytes.extend_from_slice(&[self.signers, self.readonly_signers, self.readonly]);
 
         if self.version == Version::V1 {
-            for call in &self.calls {
-                bytes.extend_from_slice(&[
-                    call.program,
-                    short(call.accounts.len())?,
-                    short(call.data.len())?,
-                    0,
-                ]);
-            }
+            self.v1_body(&mut bytes)?;
         } else {
-            bytes.extend_from_slice(BLOCKHASH.as_bytes());
-            bytes.push(short(self.calls.len())?);
-        }
-
-        for call in &self.calls {
-            if self.version != Version::V1 {
-                bytes.extend_from_slice(&[call.program, short(call.accounts.len())?]);
-            }
-
-            bytes.extend_from_slice(&call.accounts);
-
-            if self.version != Version::V1 {
-                bytes.push(short(call.data.len())?);
-            }
-
-            bytes.extend_from_slice(&call.data);
+            self.legacy_body(&mut bytes)?;
         }
 
         if self.version == Version::V0 {
@@ -269,6 +230,56 @@ impl RawTransaction {
         }
 
         Ok(bytes)
+    }
+
+    fn static_accounts(&self, bytes: &mut Vec<u8>) -> Outcome {
+        bytes.push(short(self.accounts.len())?);
+
+        for address in &self.accounts {
+            bytes.extend_from_slice(address.as_bytes());
+        }
+
+        Ok(())
+    }
+
+    /// Legacy and v0 place each instruction's lengths inline with its payload.
+    fn legacy_body(&self, bytes: &mut Vec<u8>) -> Outcome {
+        self.static_accounts(bytes)?;
+        bytes.extend_from_slice(BLOCKHASH.as_bytes());
+        bytes.push(short(self.calls.len())?);
+
+        for call in &self.calls {
+            bytes.extend_from_slice(&[call.program, short(call.accounts.len())?]);
+            bytes.extend_from_slice(&call.accounts);
+            bytes.push(short(call.data.len())?);
+            bytes.extend_from_slice(&call.data);
+        }
+
+        Ok(())
+    }
+
+    /// V1 groups all instruction headers before the account and data payloads.
+    fn v1_body(&self, bytes: &mut Vec<u8>) -> Outcome {
+        bytes.extend_from_slice(&[0; 4]);
+        bytes.extend_from_slice(BLOCKHASH.as_bytes());
+        bytes.push(short(self.calls.len())?);
+        self.static_accounts(bytes)?;
+
+        for call in &self.calls {
+            bytes.extend_from_slice(&[
+                call.program,
+                short(call.accounts.len())?,
+                short(call.data.len())?,
+                0,
+            ]);
+        }
+
+        for call in &self.calls {
+            bytes.extend_from_slice(&call.accounts);
+            bytes.extend_from_slice(&call.data);
+        }
+
+        Ok(())
     }
 
     fn lookups(&self, bytes: &mut Vec<u8>) {
