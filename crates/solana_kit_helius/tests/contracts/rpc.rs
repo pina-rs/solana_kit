@@ -4,6 +4,8 @@ use serde::{Serialize, de::DeserializeOwned};
 use solana_kit_client::methods::Method;
 use solana_kit_helius::{das::*, priority_fee::*, rpc_v2::*, zk::*};
 
+mod token_transfer;
+
 pub(super) fn vector<M: Method + DeserializeOwned>(name: &str, params: &str, response: &str)
 where
     M::Response: Serialize,
@@ -47,6 +49,7 @@ pub fn enhanced_rpc_vectors() {
 
     super::v2::account_pages();
     super::v2::transaction_history();
+    token_transfer::history();
     let request = GetTransfersByAddressRequest {
         address: "a".into(),
         config: None,

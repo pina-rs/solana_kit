@@ -6,6 +6,11 @@ pub use crate::enums::{
 };
 use std::collections::BTreeMap;
 
+mod token_transfer;
+pub use token_transfer::{
+    TokenTransferFilter, TokenTransferHistory, TransferComparisonFilter, TransferDirection,
+};
+
 address_request!(
     "Read address transaction history using [address, config?] parameters.",
     GetTransactionsForAddressRequest,
@@ -31,7 +36,8 @@ request!(
 
 request!(
     #[derive(Default)]
-    "History filters use nested ranges rather than legacy before/until parameters.",
+    #[serde(deny_unknown_fields)]
+    "History filters. Use TokenTransferHistory for requests containing tokenTransfer.",
     TransactionFilters {} optional {
         status: HistoryTransactionStatus => "status",
         token_accounts: TokenAccountMode => "tokenAccounts",

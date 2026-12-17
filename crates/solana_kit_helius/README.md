@@ -169,6 +169,61 @@ async fn load<T: ServiceTransport<Service>>(services: &ServiceClient<T>) -> Resu
 }
 ```
 
+## History and preconfirmation filters
+
+`GetTransactionsForAddressRequest::with_token_transfer` combines a transfer
+predicate with the existing history settings and filters. Amount bounds use
+raw integer units. Deserialize requests containing `filters.tokenTransfer`
+as `TokenTransferHistory`. The original `TransactionFilters` rejects unknown
+keys to prevent silently broadening a query.
+
+```rust
+use solana_kit_helius::rpc_v2::{
+    GetTransactionsForAddressRequest, TokenTransferFilter, TransferComparisonFilter,
+    TransferDirection,
+};
+
+let request = GetTransactionsForAddressRequest {
+    address: "9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM".into(),
+    config: None,
+};
+let incoming = request.with_token_transfer(TokenTransferFilter {
+    direction: Some(TransferDirection::In),
+    amount: Some(TransferComparisonFilter { gte: Some(1_000_000), ..Default::default() }),
+    ..Default::default()
+});
+```
+
+`preconf::Subscribe { max_frame_bytes }` keeps its transaction-only decoder.
+For server filtering or bank lifecycle events, use one dedicated socket per
+stream. Binary frames carry no subscription ID. Kit sends `[filter]` when
+provided and keeps its existing `[]` for unfiltered requests. Slot delivery
+is local and adds no wire parameter.
+
+```rust
+use solana_kit_client::subscriptions::Budget;
+use solana_kit_helius::preconf::{Filter, Options, Source, Subscribe};
+
+# fn main() -> Result<(), Box<dyn std::error::Error>> {
+let filter = Filter {
+    include_source: Some(vec![Source::Helius]),
+    failed: Some(false),
+    ..Default::default()
+};
+let options = Options { filter: Some(filter), slots: true };
+let mut stream = Subscribe { max_frame_bytes: 4096 }
+    .dedicated(options, 1, Budget::default(), 100)?;
+let subscribe_frame = stream.connection().outbound().expect("subscribe request");
+# Ok(())
+# }
+```
+
+Drive the connection with the socket's text and binary frames and monotonic
+ticks. Drain `stream.next_event()` for `Event::Transaction` and, when enabled,
+`Event::Slot`. Malformed or oversized frames fail the connection. A frozen bank
+can still be followed by transactions for that slot. These events provide
+early signals without a finality guarantee.
+
 This draft remains unpublished. Source coverage and the runtime evidence
 are recorded in `docs/parity/helius.md` in the repository. The pinned Dart API
 defines the porting scope; live provider compatibility needs separate evidence.
