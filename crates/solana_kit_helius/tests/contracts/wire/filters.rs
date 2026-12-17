@@ -2,7 +2,7 @@
 
 use serde_json::{Value, json};
 use solana_kit_client::subscriptions::{Budget, Failure};
-use solana_kit_helius::preconf::{Filter, Options, Subscribe};
+use solana_kit_helius::preconf::{Filter, InstructionFilter, Memcmp, Options, Subscribe};
 
 const MAX_ACCOUNTS: usize = 10_000;
 const MAX_DATA_SIZE: usize = 4096;
@@ -65,7 +65,13 @@ pub(super) fn vectors() {
 }
 
 fn invalid() {
+    assert!(serde_json::from_str::<InstructionFilter>(r#"["p"]"#).is_err());
+    assert!(serde_json::from_str::<Memcmp>(r#"[0,"1"]"#).is_err());
+
     for value in [
+        json!([]),
+        json!({"instructions":[["p"]]}),
+        json!({"instructions":[{"programId":"p","memcmp":[[0,"1"]]}]}),
         json!({"slots":true}),
         json!({"includeSource":["other"]}),
         json!({"failed":1}),

@@ -47,9 +47,9 @@ pub fn enhanced_rpc_vectors() {
         .expect("provider accepts its maximum slot lookback");
     assert_eq!(u8::from(maximum.lookback_slots.expect("lookback")), 150);
 
+    token_transfer::history();
     super::v2::account_pages();
     super::v2::transaction_history();
-    token_transfer::history();
     let request = GetTransfersByAddressRequest {
         address: "a".into(),
         config: None,

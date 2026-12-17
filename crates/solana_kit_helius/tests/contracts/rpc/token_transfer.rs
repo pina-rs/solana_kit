@@ -75,6 +75,8 @@ fn invalid() {
         Value::Null,
         json!([]),
         json!({"direction":"both"}),
+        json!({"amount":[]}),
+        json!({"amount":[1]}),
         json!({"amount":{"eq":1}}),
         json!({"amount":{"gt":-1}}),
         json!({"amount":{"lt":FRACTIONAL_AMOUNT}}),
@@ -85,4 +87,10 @@ fn invalid() {
         let params = json!(["a",{"filters":{"tokenTransfer":predicate}}]);
         assert!(serde_json::from_value::<TokenTransferHistory>(params).is_err());
     }
+
+    assert!(serde_json::from_str::<TokenTransferFilter>("[]").is_err());
+    assert!(serde_json::from_str::<TransferComparisonFilter>("[1]").is_err());
+
+    let unknown = r#"["a",{"filters":{"tokenTransfer":{"direction":"in"},"typo":true}}]"#;
+    assert!(serde_json::from_str::<TokenTransferHistory>(unknown).is_err());
 }

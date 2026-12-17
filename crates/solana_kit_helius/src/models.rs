@@ -57,6 +57,41 @@ macro_rules! request {
     };
 }
 
+// Filters require an object at every nesting level. A positional struct would turn
+// an array such as [1] into a predicate on whichever field happened to be first.
+macro_rules! filter_request {
+    ($(#[$attribute:meta])* $doc:literal, $name:ident {
+        $($field:ident: $ty:ty => $wire:literal),* $(,)? }
+        optional { $($optional:ident: $optional_ty:ty => $optional_wire:literal),* $(,)? }) => {
+        #[doc = $doc]
+        #[derive(Debug, Clone, PartialEq, serde::Serialize)]
+        $(#[$attribute])*
+        pub struct $name {
+            $(#[doc = concat!("The `", $wire, "` parameter.")]
+            #[serde(rename = $wire)]
+            pub $field: $ty,)*
+            $(#[doc = concat!("The optional `", $optional_wire, "` parameter; None omits it.")]
+            #[serde(rename = $optional_wire, skip_serializing_if = "Option::is_none")]
+            pub $optional: Option<$optional_ty>,)*
+        }
+
+        impl<'de> serde::Deserialize<'de> for $name {
+            fn deserialize<D: serde::Deserializer<'de>>(decoder: D) -> Result<Self, D::Error> {
+                request!(
+                    #[serde(deny_unknown_fields)]
+                    $doc, Fields { $($field: $ty => $wire,)* }
+                    optional { $($optional: $optional_ty => $optional_wire,)* }
+                );
+
+                crate::models::deserialize_object::<D, Fields>(decoder).map(|fields| Self {
+                    $($field: fields.$field,)*
+                    $($optional: fields.$optional,)*
+                })
+            }
+        }
+    };
+}
+
 /// Two positional arguments, where the trailing configuration may be absent.
 #[derive(serde::Deserialize)]
 #[serde(bound(deserialize = "T: serde::Deserialize<'de>"))]

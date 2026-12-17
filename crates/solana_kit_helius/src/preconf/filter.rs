@@ -26,23 +26,20 @@ pub enum MemcmpEncoding {
     Hex,
 }
 
-request!(
-    #[serde(deny_unknown_fields)]
+filter_request!(
     "Match 1–128 decoded bytes at the given offset in instruction data.",
     Memcmp { offset: u64 => "offset", bytes: String => "bytes" }
     optional { encoding: MemcmpEncoding => "encoding" }
 );
 
-request!(
-    #[serde(deny_unknown_fields)]
+filter_request!(
     "A top-level instruction must match the program and all supplied data constraints.",
     InstructionFilter { program_id: String => "programId" }
     optional { memcmp: Vec<Memcmp> => "memcmp", data_size: u64 => "dataSize" }
 );
 
-request!(
+filter_request!(
     #[derive(Default)]
-    #[serde(deny_unknown_fields)]
     "Server filters combine with AND. Use include_source or the deprecated include_bam exclusively.",
     Filter {} optional {
         include_source: Vec<Source> => "includeSource",

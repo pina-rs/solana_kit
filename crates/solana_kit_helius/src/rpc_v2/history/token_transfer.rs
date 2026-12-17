@@ -19,18 +19,16 @@ pub enum TransferDirection {
     Any,
 }
 
-request!(
+filter_request!(
     #[derive(Default)]
-    #[serde(deny_unknown_fields)]
     "Bounds on raw on-chain amounts. The provider accepts no equality operator here.",
     TransferComparisonFilter {} optional {
         gt: u64 => "gt", gte: u64 => "gte", lt: u64 => "lt", lte: u64 => "lte",
     }
 );
 
-request!(
+filter_request!(
     #[derive(Default)]
-    #[serde(deny_unknown_fields)]
     "All supplied constraints must match the same transfer.",
     TokenTransferFilter {} optional {
         with_address: String => "with",
@@ -50,11 +48,9 @@ pub struct TokenTransferHistory {
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
 struct Filters {
-    #[serde(
-        rename = "tokenTransfer",
-        deserialize_with = "crate::models::deserialize_object"
-    )]
+    #[serde(rename = "tokenTransfer")]
     token_transfer: TokenTransferFilter,
     #[serde(flatten)]
     other: TransactionFilters,
