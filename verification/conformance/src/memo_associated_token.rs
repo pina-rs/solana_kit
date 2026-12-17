@@ -8,6 +8,8 @@ use solana_kit_memo::{add_memo, parse_instruction};
 
 const MEMO_LIMITS: Limits = Limits::new(32, 32);
 const CREATE_LIMITS: Limits = Limits::new(1, 6);
+const RECOVER_WITH_PROGRAM_ACCOUNTS: usize = 8;
+const NESTED_PROGRAM_INDEX: usize = 7;
 
 /// Memo and ATA cases follow the preserved first 81 case groups.
 pub(crate) fn cases() -> [crate::CaseResult; 2] {
@@ -31,6 +33,59 @@ pub fn memo() -> Result<(), &'static str> {
 
     if parsed.memo != "A\0語" || parsed.signers != [signer] {
         return Err("memo payload or signer");
+    }
+
+    Ok(())
+}
+
+/// Executes mixed-program nested recovery and rejects a writable eighth account.
+pub fn recover_nested_with_program() -> Result<(), &'static str> {
+    use solana_kit_associated_token_account::{
+        RecoverNestedAccounts, RecoverNestedWithProgramAccounts, TOKEN_2022_PROGRAM,
+    };
+    use solana_kit_core::{AccountRole, codecs::Error};
+
+    let value = RecoverNestedWithProgramAccounts {
+        accounts: RecoverNestedAccounts {
+            nested_associated_token: Address::from_bytes([1; 32]),
+            nested_mint: Address::from_bytes([2; 32]),
+            destination_associated_token: Address::from_bytes([3; 32]),
+            owner_associated_token: Address::from_bytes([4; 32]),
+            owner_mint: Address::from_bytes([5; 32]),
+            wallet: Address::from_bytes([6; 32]),
+            token_program: TOKEN_PROGRAM,
+        },
+        nested_token_program: TOKEN_2022_PROGRAM,
+    };
+    let limits = Limits::new(1, RECOVER_WITH_PROGRAM_ACCOUNTS);
+    let instruction = AssociatedTokenInstruction::RecoverNestedWithProgram(value)
+        .instruction(limits)
+        .map_err(|_| "mixed ATA build")?;
+
+    if instruction.data != [2] || instruction.accounts.len() != RECOVER_WITH_PROGRAM_ACCOUNTS {
+        return Err("mixed ATA wire");
+    }
+
+    if instruction.accounts[NESTED_PROGRAM_INDEX].role != AccountRole::Readonly
+        || instruction.accounts[NESTED_PROGRAM_INDEX].address != TOKEN_2022_PROGRAM
+    {
+        return Err("mixed ATA eighth account");
+    }
+
+    let parsed = solana_kit_associated_token_account::parse_instruction(&instruction, limits)
+        .map_err(|_| "mixed ATA parse")?;
+
+    if parsed != AssociatedTokenInstruction::RecoverNestedWithProgram(value) {
+        return Err("mixed ATA parsed accounts");
+    }
+
+    let mut bad = instruction;
+    bad.accounts[NESTED_PROGRAM_INDEX].role = AccountRole::Writable;
+
+    if solana_kit_associated_token_account::parse_instruction(&bad, limits)
+        != Err(Error::InvalidValue)
+    {
+        return Err("mixed ATA writable eighth accepted");
     }
 
     Ok(())
