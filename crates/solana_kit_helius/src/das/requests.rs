@@ -12,7 +12,7 @@ request!(
 );
 request!(
     #[serde(deny_unknown_fields)]
-    "Fetch digital assets in input order.",
+    "Fetch assets in input order, retaining missing assets as None.",
     GetAssetBatchRequest {
         ids: Vec<String> => "ids",
     } optional { options: AssetOptions => "options" }

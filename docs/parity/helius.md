@@ -170,7 +170,8 @@ Base64, validates both key halves and erases temporary key buffers before I/O.
 It requires `crypto`; pre-authenticated signup does not.
 
 The first existing project controls the result. Matching subscriptions reuse
-the first key or create exactly one key when the successful key list is empty.
+the first key. An absent or empty key list or an empty first key ID returns
+`credentials: None`. Key creation requires an explicit caller request.
 Other plans return an explicit upgrade outcome. New subscriptions require contact
 data, freeze one configured price, preview it and initialize one hosted checkout.
 The result supplies unsigned payment terms; it never signs or submits funds.
@@ -192,7 +193,7 @@ HTTP URI and percent encoding dependencies are optional with `checkout`.
 `signup` composes it with parsing-only date dependencies. The original default and
 crypto graphs remain separate. CI checks all six combinations on every target, including
 injected-Tokio rejection. Submitted payments can now resume through checkout and
-project/key provisioning using the [completion helper](helius-signup-completion.md).
+project discovery using the [completion helper](helius-signup-completion.md).
 Approval and transaction submission remain application-owned. Completion runtime
 verification and full declaration-level coverage remain unfinished. No live
 provider call is exercised.

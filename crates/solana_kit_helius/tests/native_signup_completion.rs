@@ -73,6 +73,7 @@ async fn submitted_signup_completion_retains_send_and_the_borrowed_receipt() {
         },
         Budgets::default(),
     );
+
     let actual = tokio::spawn(async move {
         let receipt = receipt();
         let original = receipt.clone();
@@ -98,6 +99,12 @@ async fn submitted_signup_completion_retains_send_and_the_borrowed_receipt() {
     .await
     .expect("native completion task joined")
     .expect("signup completed");
+
+    assert_completed(actual);
+    assert_eq!(calls.load(Ordering::SeqCst), 3);
+}
+
+fn assert_completed(actual: SignupAndPayResult) {
     let SignupAndPayResult::Completed {
         project,
         tx_signature,
@@ -107,13 +114,14 @@ async fn submitted_signup_completion_retains_send_and_the_borrowed_receipt() {
     else {
         panic!("payment did not reach a provisioned result");
     };
+
     assert_eq!(project.project_id, "project");
-    assert_eq!(project.api_key.expose(), "native-key");
+    let credentials = project.credentials.expect("existing project key");
+    assert_eq!(credentials.api_key.expose(), "native-key");
     assert_eq!(
-        project.endpoints.mainnet.expose(),
+        credentials.endpoints.mainnet.expose(),
         "https://mainnet.helius-rpc.com/?api-key=native-key"
     );
     assert_eq!(tx_signature, SIGNATURE);
     assert_eq!(payment_intent_id, "intent");
-    assert_eq!(calls.load(Ordering::SeqCst), 3);
 }

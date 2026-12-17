@@ -14,15 +14,23 @@ pub use pagination::{
 };
 pub use transfers::*;
 
-method!(
-    GetProgramAccountsV2Request,
-    "getProgramAccountsV2",
-    GetProgramAccountsV2Response
-);
+impl solana_kit_client::methods::Method for GetProgramAccountsV2Request {
+    type Response = GetProgramAccountsV2Response;
+    const NAME: &'static str = "getProgramAccountsV2";
+
+    fn decode(&self, result: &str) -> Result<Self::Response, solana_kit_client::Error> {
+        AccountPage::decode(result, false).map_err(solana_kit_client::Error::Schema)
+    }
+}
 method!(
     GetTokenAccountsByOwnerV2Request,
     "getTokenAccountsByOwnerV2",
-    GetTokenAccountsByOwnerV2Response
+    GetTokenAccountsByOwnerV2Response,
+    |request, response| request
+        .config
+        .as_ref()
+        .and_then(|config| config.with_context)
+        .is_none_or(|expected| expected == matches!(response, AccountPage::WithContext(_)))
 );
 impl solana_kit_client::methods::Method for GetTransactionsForAddressRequest {
     type Response = GetTransactionsForAddressResponse;

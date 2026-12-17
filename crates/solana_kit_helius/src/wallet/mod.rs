@@ -1,12 +1,14 @@
 //! The seven Wallet v1 beta operations use their own approved service origin.
 
 mod balances;
+mod batch;
 mod history;
 mod models;
 mod point;
 mod queries;
 
 pub use balances::*;
+pub use batch::*;
 pub use history::*;
 pub use models::*;
 pub use point::*;
@@ -21,7 +23,7 @@ request!(
 );
 request!(
     #[serde(deny_unknown_fields)]
-    "Read known wallet identities in one exchange.",
+    "Look up wallet addresses and domains in input order.",
     GetBatchIdentityRequest { addresses: Vec<String> => "addresses" } optional {}
 );
 request!(
@@ -55,14 +57,6 @@ impl Operation for GetIdentityRequest {
     }
 }
 
-rest!(
-    GetBatchIdentityRequest,
-    Vec<Identity>,
-    Wallet,
-    Post,
-    Json,
-    |_request| vec!["v1".into(), "wallet".into(), "batch-identity".into()]
-);
 rest!(
     GetFundedByRequest,
     FundedByResult,

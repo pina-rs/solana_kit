@@ -111,7 +111,13 @@ fn service_failures() {
 fn project_failures() {
     let input = pending();
 
-    for details in [failed(), reply(r#"{"apiKeys":false}"#)] {
+    for details in [
+        failed(),
+        reply(r#"{"apiKeys":false}"#),
+        reply(r#"{"apiKeys":null}"#),
+        reply(r#"{"apiKeys":[{}]}"#),
+        reply(r#"{"apiKeys":[{"keyId":null}]}"#),
+    ] {
         let (actual, calls) = execute(
             &input,
             vec![reply(COMPLETE), reply(PROJECTS), details],
@@ -123,28 +129,6 @@ fn project_failures() {
         ));
         assert_eq!(calls.len(), 3, "details failure must not create an API key");
     }
-
-    let (actual, calls) = execute(
-        &input,
-        vec![
-            reply(COMPLETE),
-            reply(PROJECTS),
-            reply(EMPTY_KEYS),
-            failed(),
-        ],
-        policy(),
-    );
-    assert!(matches!(
-        actual,
-        Err(SignupCompletionError::Project(SignupError::Service(
-            Error::Http {
-                status: UNAVAILABLE,
-                ..
-            }
-        )))
-    ));
-    assert_eq!(calls.len(), 4, "API key creation must not retry");
-    assert_eq!(calls[3].method, Verb::Post);
 }
 
 fn policy_failures() {

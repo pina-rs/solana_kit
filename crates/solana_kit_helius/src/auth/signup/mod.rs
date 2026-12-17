@@ -11,9 +11,8 @@ pub use completion_error::SignupCompletionError;
 pub use error::{ContactField, SignupError};
 
 use super::{
-    AuthenticatedIdentity, BillingPeriod, DeveloperCreateApiKey, DeveloperGetProject,
-    DeveloperListProjects, DeveloperProjectSummary, Plan, ProvisionedProject, SignupRequest,
-    SignupResult, build_endpoints,
+    BillingPeriod, DeveloperGetProject, DeveloperListProjects, DeveloperProjectSummary, Plan,
+    ProjectCredentials, ProvisionedProject, SignupRequest, SignupResult, build_endpoints,
 };
 use crate::{
     SensitiveString,
@@ -29,7 +28,8 @@ const YEARLY_HOURS: core::ops::RangeInclusive<i64> = 8_400..=9_120;
 /// `timestamp` is caller-owned Unix milliseconds, used only for secret-key authentication.
 /// The session factory runs once with the actual developer JWT. It must bind that token
 /// only to the caller's approved Developer origin; a project API key never replaces it.
-/// No payment is signed or submitted. Dropping this future drops its active exchange.
+/// No key is created and no payment is signed or submitted. Dropping this future
+/// drops its active exchange.
 ///
 /// # Errors
 /// Returns typed input or service failures. Preview failures propagate without retry.
@@ -65,15 +65,14 @@ where
         });
     }
 
-    let project = provisioned(&client, &identity, project.id).await?;
+    let project = provisioned(&client, project.id).await?;
 
     Ok(SignupResult::AlreadySubscribed { identity, project })
 }
 
-/// Only an actual empty key list permits creation; service failures must not create keys.
+/// Signup only reads credentials. Creating a key requires an explicit caller request.
 async fn provisioned<T: ServiceTransport<Service>>(
     client: &ServiceClient<T>,
-    identity: &AuthenticatedIdentity,
     project_id: String,
 ) -> Result<ProvisionedProject, SignupError> {
     let details = client
@@ -82,24 +81,19 @@ async fn provisioned<T: ServiceTransport<Service>>(
         })
         .await?;
 
-    let api_key = match details.api_keys.into_iter().next() {
-        Some(key) => key,
-        None => {
-            client
-                .call(DeveloperCreateApiKey {
-                    project_id: project_id.clone(),
-                    wallet_address: identity.wallet_address.to_string(),
-                })
-                .await?
-        }
-    };
-
-    let endpoints = build_endpoints(&api_key.key_id);
+    let credentials = details
+        .api_keys
+        .into_iter()
+        .next()
+        .filter(|key| !key.key_id.expose().is_empty())
+        .map(|key| ProjectCredentials {
+            endpoints: build_endpoints(&key.key_id),
+            api_key: key.key_id,
+        });
 
     Ok(ProvisionedProject {
         project_id,
-        api_key: api_key.key_id,
-        endpoints,
+        credentials,
     })
 }
 

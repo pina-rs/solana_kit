@@ -22,7 +22,6 @@ const PROJECTS: &str = concat!(
 );
 const EXISTING_KEY: &str = r#"{"apiKeys":[{"keyId":"existing-key"},{"keyId":"unused-key"}]}"#;
 const EMPTY_KEYS: &str = r#"{"apiKeys":[]}"#;
-const NEW_KEY: &str = r#"{"keyId":"new-key"}"#;
 const SIGNATURE: Signature = Signature::from_bytes([7; 64]);
 const WINDOW: u64 = 10;
 const MAX_POLLS: usize = 4;
@@ -70,8 +69,10 @@ fn provisioned_project() -> ProvisionedProject {
     let api_key = SensitiveString::new("existing-key");
     ProvisionedProject {
         project_id: "project/opaque".into(),
-        endpoints: build_endpoints(&api_key),
-        api_key,
+        credentials: Some(ProjectCredentials {
+            endpoints: build_endpoints(&api_key),
+            api_key,
+        }),
     }
 }
 

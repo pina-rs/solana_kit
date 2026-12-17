@@ -58,6 +58,7 @@ pub fn vectors() {
 
     malformed_parameters();
     malformed_results();
+    asset_batches_and_interfaces();
     required::fields();
 }
 
@@ -124,4 +125,41 @@ fn malformed_results() {
 
     super::rpc::vector::<GetNftEditionsRequest>("getNftEditions", r#"{"mint":"m"}"#, "{}");
     super::rpc::vector::<GetTokenAccountsRequest>("getTokenAccounts", "{}", "{}");
+}
+
+fn asset_batches_and_interfaces() {
+    use solana_kit_helius::enums::HeliusAssetInterface;
+    let request: GetAssetBatchRequest =
+        serde_json::from_str(r#"{"ids":["a","b"]}"#).expect("batch request");
+    let result = request
+        .decode(r#"[null,{"id":"b"}]"#)
+        .expect("missing first asset");
+    assert!(result[0].is_none());
+    assert_eq!(result[1].as_ref().expect("second asset").id, "b");
+    for malformed in [
+        "[null]",
+        "[null,{}]",
+        "[null,1]",
+        r#"[null,{"id":"a"}]"#,
+        r#"[{"id":"b"},{"id":"a"}]"#,
+    ] {
+        assert!(request.decode(malformed).is_err(), "accepted {malformed}");
+    }
+    for (variant, wire) in [
+        (HeliusAssetInterface::LegacyNft, "LEGACY_NFT"),
+        (HeliusAssetInterface::MplCoreGroup, "MplCoreGroup"),
+        (HeliusAssetInterface::MplBubblegumV2, "MplBubblegumV2"),
+    ] {
+        assert_eq!(variant.as_str(), wire);
+        assert_eq!(serde_json::to_value(variant).expect("interface"), wire);
+        assert_eq!(
+            serde_json::from_value::<HeliusAssetInterface>(wire.into()).expect("interface"),
+            variant
+        );
+    }
+    assert_eq!(
+        serde_json::from_str::<HeliusAssetInterface>(r#""Legacy_NFT""#).expect("legacy spelling"),
+        HeliusAssetInterface::LegacyNft
+    );
+    assert!(serde_json::from_str::<HeliusAssetInterface>(r#""legacy_nft""#).is_err());
 }
