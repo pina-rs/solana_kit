@@ -141,6 +141,16 @@ Checkout adds HTTP URI and percent encoding dependencies without a date parser.
 REST adapters implement the shared `solana_kit_client::rest::Transport<Service>`
 contract, reexported as `ServiceTransport<Service>`.
 
+The beta RPC V2 historical reads require mainnet and a Business plan or higher.
+Helius serves history from slot 444959999 onward. Use `HistoricalAccountQuery`
+to select the latest indexed state, the end of a slot or the state just after
+a transaction. The response's `context.slot` is the latest indexed slot.
+`GetHistoricalAccountInfoRequest` returns `value: None` for an absent account.
+`GetHistoricalTokenAccountsByOwnerRequest` reads one page, optionally filtered
+by mint or token program. Pin the query slot and pass back `pagination_key`
+until it is `None`. A scan of up to 25,000 accounts can yield an empty page
+with a cursor. Parsed reads may return Base64 data for individual accounts.
+
 Wallet v1 beta operations use the independently approved `Service::Wallet`
 origin. Legacy Enhanced Transactions operations continue to use `Service::Api`.
 Wallet display amounts preserve exact JSON decimals; historical queries require
