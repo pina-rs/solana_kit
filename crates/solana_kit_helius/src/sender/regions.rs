@@ -24,22 +24,16 @@ pub const TIP_ACCOUNTS: [&str; 10] = [
 ];
 
 impl SenderRegion {
-    /// Returns Helius's auto-routed HTTPS origin for every region key.
+    /// Returns the same mainnet gateway for every legacy region key.
     ///
-    /// The provider documents regional hosts only over plaintext HTTP. Region
-    /// keys remain available for source compatibility, but cannot select those
-    /// hosts: signed transactions and caller credentials require confidentiality.
+    /// Sender v5 has no regional selection or ping route. For cluster-aware
+    /// discovery use [`crate::Config::sender_origin`].
     pub const fn origin(self) -> &'static str {
-        "https://sender.helius-rpc.com"
+        super::MAINNET_ORIGIN
     }
 
-    /// Returns the auto-routed HTTPS fast path without opening a connection.
+    /// Returns the mainnet fast URL without credentials or routing flags.
     pub fn fast_url(self) -> String {
         format!("{}/fast", self.origin())
-    }
-
-    /// Returns the auto-routed HTTPS ping path without opening a connection.
-    pub fn ping_url(self) -> String {
-        format!("{}/ping", self.origin())
     }
 }

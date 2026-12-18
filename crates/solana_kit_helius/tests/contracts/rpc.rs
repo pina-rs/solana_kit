@@ -50,6 +50,7 @@ pub fn enhanced_rpc_vectors() {
     token_transfer::history();
     super::v2::account_pages();
     super::v2::transaction_history();
+    super::v2::transfer_filters();
     let request = GetTransfersByAddressRequest {
         address: "a".into(),
         config: None,

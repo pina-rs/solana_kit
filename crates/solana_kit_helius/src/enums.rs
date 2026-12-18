@@ -192,7 +192,7 @@ string_enum!(
 );
 string_enum!(
     #[derive(Default)]
-    "The pinned Sender region key; endpoint policy remains caller-owned.",
+    "Legacy Sender region key retained for serialization. The mainnet gateway ignores regions.",
     SenderRegion {
         #[default]
         Default => "Default",

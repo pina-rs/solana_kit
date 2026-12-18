@@ -11,12 +11,14 @@ address_request!(
 );
 
 request!(
-    "Transfer query constraints from the pinned schema.",
+    #[derive(Default)]
+    "Set `top_level_instruction` to true to exclude transfers from inner instructions.",
     GetTransfersByAddressConfig {} optional {
         with_address: String => "with",
         direction: String => "direction",
         mint: String => "mint",
         sol_mode: String => "solMode",
+        top_level_instruction: bool => "topLevelInstruction",
         filters: BTreeMap<String,
         serde_json::Value> => "filters",
         limit: u64 => "limit",

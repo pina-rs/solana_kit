@@ -5,38 +5,42 @@ use base64::{Engine, engine::general_purpose::STANDARD};
 use solana_kit_client::{Error as RpcError, methods::submission::SignedWire};
 use solana_kit_core::Signature;
 use solana_kit_helius::{
+    Config, SensitiveString,
+    enums::HeliusCluster,
     sender::{Route, Submission},
     service::{Error, Operation, Service, Verb},
 };
 
-/// One submission frame preserves caller bytes and fixes node retries at zero.
+/// Sender discovery and submission keep gateway credentials with the adapter.
 pub fn submission_frames() {
+    assert!(Config::new(SensitiveString::new("  ")).is_err());
+    let mut config = Config::new(SensitiveString::new("fixture&key")).expect("project key");
+    assert_eq!(
+        config.sender_origin(),
+        Some("https://mainnet.helius-rpc.com")
+    );
+    config.cluster = HeliusCluster::Devnet;
+    assert_eq!(config.sender_origin(), None);
+    assert_eq!(config.rpc_origin(), "https://devnet.helius-rpc.com");
+
+    let swqos = ("swqos_only".to_owned(), "true".to_owned());
+    let mev = ("mev-protect".to_owned(), "true".to_owned());
+    fast_frame(Route::Fast { swqos_only: false }, &[]);
+    fast_frame(
+        Route::Fast { swqos_only: true },
+        std::slice::from_ref(&swqos),
+    );
+    fast_frame(
+        Route::FastWithMevProtection { swqos_only: false },
+        std::slice::from_ref(&mev),
+    );
+    fast_frame(
+        Route::FastWithMevProtection { swqos_only: true },
+        &[swqos, mev],
+    );
+
     let bytes = wire();
     let signature = Signature::from_bytes([7; 64]);
-    let submission = Submission {
-        wire: SignedWire::new(&bytes).expect("signed fixture"),
-        id: 9,
-        skip_preflight: false,
-        route: Route::Fast { swqos_only: true },
-    };
-    let request = exchange(
-        submission,
-        format!(r#"{{"jsonrpc":"2.0","id":9,"result":"{signature}"}}"#).as_bytes(),
-    );
-    assert_eq!(request.service, Service::Sender);
-    assert_eq!(request.method, Verb::Post);
-    assert_eq!(request.path_segments, ["fast"]);
-    assert_eq!(
-        request.query,
-        [("swqos_only".to_owned(), "true".to_owned())]
-    );
-    let body: serde_json::Value =
-        serde_json::from_slice(request.body.as_deref().expect("submission body")).expect("JSON");
-    assert_eq!(
-        body,
-        serde_json::json!({"jsonrpc":"2.0","id":9,"method":"sendTransaction",
-        "params":[STANDARD.encode(&bytes),{"encoding":"base64","skipPreflight":false,"maxRetries":0}]})
-    );
     let submission = Submission {
         wire: SignedWire::new(&bytes).expect("signed fixture"),
         id: 1,
@@ -45,8 +49,41 @@ pub fn submission_frames() {
     };
     let request = exchange(submission, format!(r#""{signature}""#).as_bytes());
     assert!(request.path_segments.is_empty());
-
     assert!(request.query.is_empty());
+}
+
+/// Each flag combination preserves caller bytes and fixes node retries at zero.
+fn fast_frame(route: Route, query: &[(String, String)]) {
+    let bytes = wire();
+    let signature = Signature::from_bytes([7; 64]);
+    let submission = Submission {
+        wire: SignedWire::new(&bytes).expect("signed fixture"),
+        id: 9,
+        skip_preflight: false,
+        route,
+    };
+    let request = exchange(
+        submission,
+        format!(r#"{{"jsonrpc":"2.0","id":9,"result":"{signature}"}}"#).as_bytes(),
+    );
+    assert_eq!(request.service, Service::Sender);
+    assert_eq!(request.method, Verb::Post);
+    assert_eq!(request.path_segments, ["fast"]);
+    assert_eq!(request.query, query);
+    let body: serde_json::Value =
+        serde_json::from_slice(request.body.as_deref().expect("submission body")).expect("JSON");
+    assert_eq!(
+        body,
+        serde_json::json!({
+            "jsonrpc": "2.0",
+            "id": 9,
+            "method": "sendTransaction",
+            "params": [
+                STANDARD.encode(&bytes),
+                {"encoding": "base64", "skipPreflight": false, "maxRetries": 0}
+            ]
+        })
+    );
 }
 
 /// Malformed known fields and protocol errors cannot become a successful signature.

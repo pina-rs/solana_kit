@@ -180,3 +180,27 @@ fn token_pages() {
         assert!(query.decode(malformed).is_err(), "accepted {malformed}");
     }
 }
+
+/// The transfer filter belongs in the positional config alongside ordinary filters.
+pub fn transfer_filters() {
+    for (params, expected) in [
+        (r#"["a",{}]"#, None),
+        (r#"["a",{"topLevelInstruction":false}]"#, Some(false)),
+        (
+            r#"["a",{"topLevelInstruction":true,"filters":{"slot":{"gte":1}}}]"#,
+            Some(true),
+        ),
+    ] {
+        let query = request::<GetTransfersByAddressRequest>(params);
+        assert_eq!(
+            query.config.expect("config").top_level_instruction,
+            expected
+        );
+    }
+    assert!(
+        serde_json::from_str::<GetTransfersByAddressRequest>(
+            r#"["a",{"topLevelInstruction":"true"}]"#
+        )
+        .is_err()
+    );
+}

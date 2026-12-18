@@ -1,4 +1,8 @@
 //! Sender submission preserves explicit routing and exactly one exchange.
+//!
+//! Bind [`Service::Sender`](crate::service::Service::Sender) to [`MAINNET_ORIGIN`](crate::sender::MAINNET_ORIGIN) with an adapter-supplied
+//! project API key, or to a trusted HTTPS proxy that supplies it. The adapter
+//! owns the final URL and must reject Sender on devnet before sending.
 
 use crate::{
     Field,
@@ -17,14 +21,23 @@ pub use regions::{
     LAMPORTS_PER_SOL, MIN_TIP_LAMPORTS_MAX, MIN_TIP_LAMPORTS_SWQOS, SenderRegion, TIP_ACCOUNTS,
 };
 
+/// Helius v5 Sender gateway without a path or credentials. Use [`Route::Fast`]
+/// or [`Route::FastWithMevProtection`] to append `/fast` once.
+pub const MAINNET_ORIGIN: &str = "https://mainnet.helius-rpc.com";
+
 /// Explicit path policy on the application's configured Sender service slot.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Route {
-    /// POST the configured origin's root, as in broadcastTransaction.
+    /// POST to the configured root without adding a path or query parameters.
     Root,
     /// POST /fast with optional SWQOS-only query policy.
     Fast {
         /// Include swqos_only=true only when explicitly selected.
+        swqos_only: bool,
+    },
+    /// POST /fast with `mev-protect=true` for either Sender tier.
+    FastWithMevProtection {
+        /// Include `swqos_only=true` only when explicitly selected.
         swqos_only: bool,
     },
 }
@@ -38,7 +51,7 @@ pub struct Submission<'a> {
     pub id: u32,
     /// Caller-controlled preflight option. The reference default is true.
     pub skip_preflight: bool,
-    /// Explicit root or fast route. The adapter owns any regional origin policy.
+    /// Explicit root or fast route. The adapter owns the destination and credentials.
     pub route: Route,
 }
 
@@ -109,15 +122,27 @@ impl Operation for Submission<'_> {
     fn path(&self) -> Vec<String> {
         match self.route {
             Route::Root => Vec::new(),
-            Route::Fast { .. } => vec!["fast".into()],
+            Route::Fast { .. } | Route::FastWithMevProtection { .. } => vec!["fast".into()],
         }
     }
 
     fn query(&self) -> Vec<(String, String)> {
-        match self.route {
-            Route::Fast { swqos_only: true } => vec![("swqos_only".into(), "true".into())],
-            _ => Vec::new(),
+        let (swqos_only, mev_protect) = match self.route {
+            Route::Root => return Vec::new(),
+            Route::Fast { swqos_only } => (swqos_only, false),
+            Route::FastWithMevProtection { swqos_only } => (swqos_only, true),
+        };
+        let mut query = Vec::new();
+
+        if swqos_only {
+            query.push(("swqos_only".into(), "true".into()));
         }
+
+        if mev_protect {
+            query.push(("mev-protect".into(), "true".into()));
+        }
+
+        query
     }
 
     fn decode(&self, bytes: &[u8]) -> Result<Self::Response, Error> {
