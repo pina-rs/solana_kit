@@ -5,6 +5,23 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## solana_kit_dapp_publisher [0.2.0](https://github.com/pina-rs/solana_kit/releases/tag/solana_kit_dapp_publisher/v0.2.0) (2026-12-18)
+
+### Breaking changes
+
+#### Validate publication transaction intent before signing
+
+_Owner:_ [@ifiokjr](https://github.com/ifiokjr) · _Review:_ [PR #228](https://github.com/pina-rs/solana_kit/pull/228)
+
+Supply the original preparation request's `name` and `metadata_uri` when
+constructing `PublicationPolicy::ReleaseMint`. Both `PublicationPolicy<'a>` and
+`ValidatedPreparedTransaction<'a>` borrow those strings.
+
+The CLI and library accept only the complete release and collection verification
+templates in legacy or v0 messages without lookups. They reject extra calls,
+unexpected accounts or privileges, altered metadata and priority fees above
+100,000 lamports. The CLI also checks the local keypair before signing.
+
 ## solana_kit_dapp_publisher [0.1.5](https://github.com/pina-rs/solana_kit/releases/tag/solana_kit_dapp_publisher/v0.1.5) (2026-12-11)
 
 ### Changed
