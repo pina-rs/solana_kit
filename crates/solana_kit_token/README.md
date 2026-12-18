@@ -44,3 +44,29 @@ match. Batch constructors retain the source's empty account-list contract;
 arbitrary batch account assembly remains pending.
 
 Use Pina or official Solana program libraries for on-chain programs.
+
+## Check a transfer destination
+
+Enable `plans` and call `assert_valid_token_transfer_destination` explicitly
+before building a transfer. Pass the intended mint, wallet and destination
+independently of two fresh `solana_kit_core::accounts::MaybeEncodedAccount`
+snapshots. Supply full account data for `Present` and use `Missing(address)`
+only for confirmed absence. A failed fetch does not establish absence.
+
+```rust
+let input = TokenTransferDestination { mint, recipient, destination };
+assert_valid_token_transfer_destination(
+    input,
+    &recipient_snapshot,
+    &destination_snapshot,
+    TokenTransferDestinationConfig::default(),
+)?;
+```
+
+The defaults require an existing System-owned recipient and its SPL Token ATA.
+Off-curve recipients are allowed. A missing ATA is allowed so the transfer
+plan can create it. For Token-2022, set `token_program` to
+`solana_kit_core::address_constants::TOKEN2022_PROGRAM` in the validation
+config and select the same program in the plan. If you explicitly allow an
+existing non-ATA, use `TransferChecked` directly. The ATA plan always includes
+associated account creation. No plan calls the validator automatically.

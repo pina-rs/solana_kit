@@ -26,3 +26,8 @@ plans = [
 name = "plans"
 path = "tests/plans.rs"
 required-features = ["plans"]
+
+[[test]]
+name = "destination"
+path = "tests/destination.rs"
+required-features = ["plans"]
