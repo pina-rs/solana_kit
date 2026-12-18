@@ -46,11 +46,58 @@ pub(super) fn transactions() -> Outcome {
         assert_final(&result)?;
     }
 
+    supplied_signers()?;
     payer_and_lookup_ownership()?;
     caps_and_override()
 }
 
-fn assert_requests(requests: &[Value], keys: &[Address]) -> Outcome {
+fn supplied_signers() -> Outcome {
+    let lifetime = simulation_lifetime();
+    let payer = address(4);
+    let unused = address(7);
+    let signers = [address(3), address(1), payer, address(3), unused];
+    let tables = [LookupTable {
+        address: address(10),
+        addresses: vec![address(1), address(3)],
+    }];
+    let mut input = input(&lifetime, &signers)?;
+    input.fee_payer = Some(payer);
+    input.lookup_tables = &tables;
+    let (rpc, requests) = client(replies());
+    let result = block_on(create_smart_transaction(&rpc, input, options()))
+        .map_err(|_| "multi-signer preparation rejected")?;
+    requests.valid()?;
+
+    let keys = [payer, address(3), address(2), address(1)];
+    require(result.account_keys == keys, "signers changed fee keys")?;
+    let draft = assert_requests(&requests.frames.borrow(), &keys)?;
+    for transaction in [&draft, &result.transaction] {
+        let message = transaction.message();
+        require(
+            message.signers() == [payer, address(3), address(1), address(2)],
+            "expected payer, writable signer, promoted and existing readonly signers",
+        )?;
+        require(
+            message.header().readonly_signers == 2,
+            "signer promotion changed write privileges",
+        )?;
+        require(
+            message.lookups().is_empty(),
+            "signer loaded from lookup table",
+        )?;
+        require(
+            !message.static_accounts().contains(&unused),
+            "unused signer added",
+        )?;
+        require(
+            transaction.signatures() == [None; 4],
+            "expected four empty slots",
+        )?;
+    }
+    Ok(())
+}
+
+fn assert_requests(requests: &[Value], keys: &[Address]) -> Result<Transaction, &'static str> {
     assert_methods(
         requests,
         &[
@@ -59,7 +106,7 @@ fn assert_requests(requests: &[Value], keys: &[Address]) -> Outcome {
             "getLatestBlockhash",
         ],
     )?;
-    assert_draft(requests.first().ok_or("simulation request missing")?)?;
+    let draft = assert_draft(requests.first().ok_or("simulation request missing")?)?;
     let keys: Vec<_> = keys.iter().map(ToString::to_string).collect();
     require(
         requests.get(1).ok_or("fee request missing")?["params"]
@@ -70,7 +117,8 @@ fn assert_requests(requests: &[Value], keys: &[Address]) -> Outcome {
         requests.get(2).ok_or("blockhash request missing")?["params"]
             == json!([{"commitment":"confirmed","minContextSlot":MINIMUM_SLOT}]),
         "final blockhash read policy changed",
-    )
+    )?;
+    Ok(draft)
 }
 
 fn assert_methods(requests: &[Value], expected: &[&str]) -> Outcome {
@@ -113,7 +161,7 @@ fn methods(requests: &[Value]) -> Result<Vec<&str>, &'static str> {
         .collect()
 }
 
-fn assert_draft(request: &Value) -> Outcome {
+fn assert_draft(request: &Value) -> Result<Transaction, &'static str> {
     require(
         request["params"][1]
             == json!({"encoding":"base64","commitment":"confirmed",
@@ -175,7 +223,8 @@ fn assert_draft(request: &Value) -> Outcome {
     require(
         programs == [address(8), address(9)],
         "simulation user program order changed",
-    )
+    )?;
+    Ok(transaction)
 }
 
 fn assert_final(result: &PreparedSmartTransaction) -> Outcome {

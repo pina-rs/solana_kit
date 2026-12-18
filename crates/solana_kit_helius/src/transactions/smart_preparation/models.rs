@@ -18,7 +18,10 @@ pub struct SmartTransactionInput<'a> {
     pub instructions: Vec<Instruction>,
     /// Explicit payer, taking precedence over the first signer address.
     pub fee_payer: Option<Address>,
-    /// Caller-supplied signer identities; no signing capability or key is inferred.
+    /// The payer and these addresses require signatures wherever user instructions
+    /// reference them. Promotion preserves write privileges and existing signers.
+    /// Duplicate addresses share a signature slot. Unreferenced non-payers are ignored.
+    /// Preparation leaves every slot unsigned.
     pub signers: &'a [Address],
     /// Known blockhash and real expiry used only to compile the simulation draft.
     pub simulation_lifetime: &'a BlockhashValue,
