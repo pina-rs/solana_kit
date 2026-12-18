@@ -68,9 +68,10 @@ validator program builds; its version labels are not IDL pins. The ledger's raw
 schema versions intentionally expose disagreements, such as Account Compression's
 IDL 0.2.0 against artifact 0.3.3, and Bubblegum's IDL 0.12.0 at its selected tag.
 
-Licenses are retained beside cached source archives. Attestation has no root
-license notice among the inspected conventional paths; its Rust client manifest
-declares MIT, but notice/distribution clearance remains unresolved. Metaplex
+Licenses are retained beside cached source archives. The historical Dart
+Attestation input lacks a conventional root license notice. The independent
+[Attestation verification input](remaining-program-clients.md#attestation-primary-verification)
+has an MIT root license at `ts-client-v2.1.0`. Metaplex
 licenses must be reviewed before redistributing generated sources. The private
 fixture notices do not grant additional rights.
 

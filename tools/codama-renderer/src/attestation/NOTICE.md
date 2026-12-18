@@ -6,7 +6,8 @@ MIT Dart Attestation Service package at
 `crates/solana_kit_attestation_service/DART-LICENSE`. Original Rust code is
 Unlicense; the public derived client declares both notices.
 
-The primary IDL remains a private independent oracle with unresolved distribution
-licensing. The model neither embeds nor fetches primary bytes. The read-only
-oracle command requires a separate caller-supplied exact pinned file and grants
-no distribution permission or runtime acceptance.
+The read-only `attestation-primary-audit` command checks a caller-supplied
+Codama IDL from Solana Attestation Service `ts-client-v2.1.0`. The upstream
+root license is MIT. The [client notices](../../../../crates/solana_kit_attestation_service/THIRD_PARTY_NOTICES.md)
+record the revision and checksums. The model neither embeds nor fetches this
+independent verification input.
