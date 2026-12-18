@@ -1,5 +1,6 @@
 //! A private immutable seal binds the caller's policy to one received transaction.
 
+mod budget;
 mod collection;
 mod validate;
 
@@ -19,14 +20,18 @@ pub struct ExpectedTransaction {
 
 /// Canonical publication checks. Neither variant permits caller-expanded program allowlists.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum PublicationPolicy {
+pub enum PublicationPolicy<'a> {
     /// Mint a release NFT into the expected app collection with a pre-signed mint.
     ReleaseMint {
         /// Common signed-message expectations.
         expected: ExpectedTransaction,
         /// Required release mint and existing-signature identity.
         mint: Address,
-        /// Expected collection key in the first Token Metadata Create V1 payload.
+        /// Exact release name passed to transaction preparation.
+        name: &'a str,
+        /// Exact metadata URI passed to transaction preparation.
+        metadata_uri: &'a str,
+        /// App collection for the new, initially unverified NFT.
         collection: Address,
     },
     /// Verify a release NFT against the expected app collection and authority.
@@ -42,7 +47,7 @@ pub enum PublicationPolicy {
     },
 }
 
-impl PublicationPolicy {
+impl PublicationPolicy<'_> {
     /// Returns the common expectations bound into the seal.
     #[must_use]
     pub const fn expected(self) -> ExpectedTransaction {
@@ -68,15 +73,15 @@ pub struct SigningRequest<'a> {
 /// This is not proof of intended economic effects, blockhash freshness, account
 /// authenticity, or validator acceptance. Only the documented source policy is sealed.
 #[derive(Debug)]
-pub struct ValidatedPreparedTransaction {
+pub struct ValidatedPreparedTransaction<'a> {
     transaction: Transaction,
-    policy: PublicationPolicy,
+    policy: PublicationPolicy<'a>,
 }
 
-impl ValidatedPreparedTransaction {
+impl<'a> ValidatedPreparedTransaction<'a> {
     /// Public policy facts used to validate these exact immutable bytes.
     #[must_use]
-    pub const fn policy(&self) -> PublicationPolicy {
+    pub const fn policy(&self) -> PublicationPolicy<'a> {
         self.policy
     }
 
@@ -99,9 +104,8 @@ impl ValidatedPreparedTransaction {
     ///
     /// A different signature for any occupied slot of the expected signer is
     /// rejected before cryptographic admission. Identical supplied bytes are
-    /// verified again and may fill empty slots for the same identity. Existing
-    /// signatures and message bytes remain unchanged. The returned Kit transaction
-    /// can be explicitly encoded with `encode(true)` by its caller.
+    /// verified again. Existing signatures and message bytes remain unchanged.
+    /// Encode the returned Kit transaction with `encode(true)`.
     pub fn attach_signature(self, signature: Signature) -> Result<Transaction, Error> {
         let request = self.signing_request();
         validate::occupied_signature(&self.transaction, request.signer, signature)?;
@@ -122,13 +126,13 @@ impl ValidatedPreparedTransaction {
 /// `max_bytes` bounds the input before core parsing. `max_items` conservatively
 /// reserves three elements per input byte for core's copied message, parsed tree
 /// and temporary headers; only the remainder is available to metadata decoding.
-/// Core's independent 1232/4096-byte protocol caps also apply. Lookup descriptors
-/// are rejected because this slice accepts no authenticated address snapshots.
-pub fn validate_prepared_transaction(
+/// Only legacy and v0 messages without lookups are eligible. The seal borrows
+/// the release name and URI from the original preparation request.
+pub fn validate_prepared_transaction<'a>(
     bytes: &[u8],
-    policy: PublicationPolicy,
+    policy: PublicationPolicy<'a>,
     limits: Limits,
-) -> Result<ValidatedPreparedTransaction, Error> {
+) -> Result<ValidatedPreparedTransaction<'a>, Error> {
     let reserved = bytes.len().checked_mul(3).ok_or(Error::LimitExceeded)?;
     let items = limits
         .max_items

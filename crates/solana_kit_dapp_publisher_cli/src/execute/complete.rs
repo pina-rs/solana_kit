@@ -211,9 +211,9 @@ fn submit_release_mint(
     let signed = sign_release_mint(
         &prepared,
         keypair,
-        authorities.payer,
-        authorities.publisher,
-        authorities.app_mint,
+        authorities,
+        &details.name,
+        hydrated.metadata_uri(),
     )?;
 
     block_on(workflow.submit_signed_transaction(
@@ -359,9 +359,9 @@ fn wait_for(
 fn sign_release_mint(
     prepared: &PreparedReleaseTransaction,
     keypair: &Keypair,
-    payer: Address,
-    publisher: Address,
-    collection: Address,
+    authorities: &Authorities,
+    name: &str,
+    metadata_uri: &str,
 ) -> Result<String, String> {
     let blockhash = prepared
         .blockhash
@@ -376,11 +376,13 @@ fn sign_release_mint(
         PublicationPolicy::ReleaseMint {
             expected: ExpectedTransaction {
                 blockhash,
-                payer,
-                signer: publisher,
+                payer: authorities.payer,
+                signer: authorities.publisher,
             },
             mint,
-            collection,
+            collection: authorities.app_mint,
+            name,
+            metadata_uri,
         },
         keypair,
     )
@@ -417,9 +419,13 @@ fn sign_verification(
 
 fn sign_prepared(
     prepared: &str,
-    policy: PublicationPolicy,
+    policy: PublicationPolicy<'_>,
     keypair: &Keypair,
 ) -> Result<String, String> {
+    if keypair.address() != policy.expected().signer {
+        return Err("publication keypair does not match the expected signer".into());
+    }
+
     let bytes = STANDARD
         .decode(prepared)
         .map_err(|_| "prepared transaction is not valid base64")?;
@@ -472,4 +478,30 @@ fn create_attestation(
         payload: payload.payload().to_owned(),
         request_unique_id: request_id,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rejects_an_unexpected_local_keypair_before_processing_portal_bytes() {
+        let keypair = Keypair::from_seed(&[1; 32]);
+        let publisher = Keypair::from_seed(&[2; 32]).address();
+        let policy = PublicationPolicy::VerifyCollection {
+            expected: ExpectedTransaction {
+                blockhash: Hash::from_bytes([3; 32]),
+                payer: publisher,
+                signer: publisher,
+            },
+            nft_mint: Address::from_bytes([4; 32]),
+            collection: Address::from_bytes([5; 32]),
+            authority: publisher,
+        };
+
+        assert_eq!(
+            sign_prepared("invalid base64", policy, &keypair).unwrap_err(),
+            "publication keypair does not match the expected signer"
+        );
+    }
 }

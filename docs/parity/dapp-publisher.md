@@ -19,24 +19,23 @@ exactly 32 ASCII request-id digits. It does not preserve the Dart override's
 arbitrary strings, fractional slots or acceptance of a longer unrelated signed
 message. Attestation signatures must authenticate the returned exact JSON.
 
-Prepared policy preserves canonical program IDs, exact signer address sets,
-verification of every present signature, the first Create's collection and required verification
-accounts. Strict full Create consumption is preserved from generated
-`create.dart:61–67`, which already rejects trailing bytes. Rust adds explicit
-caller budgets, unresolved-lookup rejection and complete signatures after caller
-attachment. A conflicting supplied signature cannot replace any occupied caller
-slot, including duplicate signer identities; equal bytes are verified again.
-The seal authenticates the documented policy, not complete instruction intent,
-PDA account state, validator acceptance, freshness or economic safety.
+The prepared transaction policy follows the later
+[upstream intent validation change](https://github.com/openbudgetfun/solana_kit/commit/4459480176305b1d1f7cd4366f6e4f4d7f146add).
+Only legacy and v0 messages without lookups qualify. Release validation binds
+the preparation name and URI, the complete Create V1 and Mint V1 payloads,
+the pre-signed mint and the publisher's associated token account. Verification
+binds Verify(Collection V1) and its authority and collection PDAs. Both paths
+check all account positions, effective privileges and signatures, reject
+duplicate static keys and limit the optional compute budget prefix to a
+100,000 lamport priority fee. The seal cannot establish on-chain account state,
+validator acceptance, freshness or economic effects.
 
-Authored tests use independent ordered JSON, Borsh payload and all three envelope
-layouts without the Kit message compiler or Metadata encoder. They cover each
-policy invariant, malformed/trailing payloads, stale signatures, byte/item limits
-and immutable signing/attachment. Additional occupied-slot controls cover
-conflicting bytes, identical complete wire preservation and filling an empty
-duplicate identity slot. Cryptographic fixtures use deterministic test
-keys and existing Kit Ed25519. A separately executed Dart signature oracle has
-not yet been produced for these new messages.
+Tests use independent ordered JSON, Borsh payloads and all three envelope
+layouts without the Kit message compiler or Metadata encoder. They cover v1
+rejection, malformed and trailing payloads, stale signatures, occupied slots,
+account substitutions and fee boundaries. Deterministic test keys sign
+mutations after editing. No separately executed Dart signature oracle has
+been produced for these messages.
 
 Root verification unit 840 executed the frozen `cff45f7` producer: all 22 native
 test bodies, one Rustdoc example, strict Clippy and documentation checks passed.
@@ -45,17 +44,17 @@ That historical result does not qualify the subsequent shared-source refactor.
 ## Shared conformance
 
 The native test entry points include private assertion source modules, retaining
-the same 22 bodies and assertions. `verification/conformance/src/publisher.rs`
+the same 27 bodies and assertions. `verification/conformance/src/publisher.rs`
 includes those exact modules with an unconditional `crypto` dependency and calls
 every body in five groups appended after the verified parent's 427-case prefix:
 
-| Group                                                    | Complete bodies | Contracts                                                                                 |
-| -------------------------------------------------------- | --------------: | ----------------------------------------------------------------------------------------- |
-| `publisher-attestation-exact-json-and-verified-base64`   |               4 | Ordered JSON, request IDs, signature prefix and signature rejection                       |
-| `publisher-prepared-three-envelope-bytes-and-signatures` |               3 | Legacy/v0/v1 bytes, existing signatures, completeness, unsigned slots                     |
-| `publisher-prepared-policy-invariants-and-rejections`    |               9 | Common expectations, allowlist, collections, account presence, malformed data and lookups |
-| `publisher-occupied-signature-preservation`              |               3 | Conflicting occupied bytes, identical complete wire and duplicate empty slots             |
-| `publisher-shared-caller-budgets`                        |               3 | Wire/tree reservation, nested metadata claims and signed attestation output               |
+| Group                                                    | Complete bodies | Contracts                                                                          |
+| -------------------------------------------------------- | --------------: | ---------------------------------------------------------------------------------- |
+| `publisher-attestation-exact-json-and-verified-base64`   |               4 | Ordered JSON, request IDs, signature prefix and signature rejection                |
+| `publisher-prepared-three-envelope-bytes-and-signatures` |               3 | Legacy/v0 bytes, existing signatures, completeness, unsigned slots                 |
+| `publisher-prepared-policy-invariants-and-rejections`    |              12 | Common expectations, exact templates, privileges, v1 and lookup rejection          |
+| `publisher-occupied-signature-preservation`              |               3 | Conflicting occupied bytes, identical complete wire and duplicate signer rejection |
+| `publisher-shared-caller-budgets`                        |               5 | Wire, metadata, attestation and priority fee limits, static key reordering         |
 
 Only native test shims select optional crypto; the shared cryptographic bodies
 cannot silently disappear through conformance feature mismatches. These bodies

@@ -6,15 +6,15 @@ use solana_kit_core::address_constants::COMPUTE_BUDGET_PROGRAM;
 
 #[cfg_attr(test, test)]
 pub fn only_canonical_outer_programs_are_allowed_and_metadata_is_required() -> Outcome {
-    let mut fixture = RawTransaction::release();
-    fixture.accounts[2] = Address::from_bytes([9; 32]);
+    let mut fixture = RawTransaction::release()?;
+    fixture.accounts[5] = Address::from_bytes([9; 32]);
     assert_rejected(
         &fixture.signed_mint()?,
         release_policy(),
         LIMITS,
-        Error::ProgramNotAllowed(fixture.accounts[2]),
+        Error::ProgramNotAllowed(fixture.accounts[5]),
     )?;
-    fixture.accounts[2] = COMPUTE_BUDGET_PROGRAM;
+    fixture.accounts[5] = COMPUTE_BUDGET_PROGRAM;
     require(
         matches!(
             validate_prepared_transaction(&fixture.signed_mint()?, release_policy(), LIMITS),
@@ -26,10 +26,12 @@ pub fn only_canonical_outer_programs_are_allowed_and_metadata_is_required() -> O
 
 #[cfg_attr(test, test)]
 pub fn mint_identity_and_collection_must_match_independent_caller_expectations() -> Outcome {
-    let fixture = RawTransaction::release();
+    let fixture = RawTransaction::release()?;
     let wire = fixture.signed_mint()?;
     let wrong_mint = PublicationPolicy::ReleaseMint {
         expected: expected(),
+        name: NAME,
+        metadata_uri: URI,
         mint: Address::from_bytes([4; 32]),
         collection: COLLECTION,
     };
@@ -42,6 +44,8 @@ pub fn mint_identity_and_collection_must_match_independent_caller_expectations()
     )?;
     let wrong_collection = PublicationPolicy::ReleaseMint {
         expected: expected(),
+        name: NAME,
+        metadata_uri: URI,
         mint: mint().address(),
         collection: Address::from_bytes([4; 32]),
     };
@@ -57,7 +61,13 @@ pub fn mint_identity_and_collection_must_match_independent_caller_expectations()
 #[cfg_attr(test, test)]
 pub fn missing_truncated_unknown_and_trailing_create_data_reject_before_signing() -> Outcome {
     let cases = [
-        (vec![18], Error::CollectionMismatch),
+        (
+            vec![18],
+            Error::Codec(solana_kit_core::codecs::Error::InvalidConstant {
+                offset: 0,
+                length: 1,
+            }),
+        ),
         (
             vec![42],
             Error::Codec(solana_kit_core::codecs::Error::Truncated),
@@ -69,13 +79,13 @@ pub fn missing_truncated_unknown_and_trailing_create_data_reject_before_signing(
     ];
 
     for (data, error) in cases {
-        let mut fixture = RawTransaction::release();
-        fixture.data = data;
+        let mut fixture = RawTransaction::release()?;
+        fixture.calls[0].data = data;
         assert_rejected(&fixture.signed_mint()?, release_policy(), LIMITS, error)?;
     }
 
-    let mut fixture = RawTransaction::release();
-    fixture.data.push(0);
+    let mut fixture = RawTransaction::release()?;
+    fixture.calls[0].data.push(0);
     require(
         matches!(
             validate_prepared_transaction(&fixture.signed_mint()?, release_policy(), LIMITS),
@@ -87,10 +97,12 @@ pub fn missing_truncated_unknown_and_trailing_create_data_reject_before_signing(
 
 #[cfg_attr(test, test)]
 pub fn a_missing_optional_collection_cannot_match_the_expected_collection() -> Outcome {
-    const COLLECTION_OPTION: usize = 20;
-    const COLLECTION_END: usize = 54;
-    let mut fixture = RawTransaction::release();
-    fixture.data.splice(COLLECTION_OPTION..COLLECTION_END, [0]);
+    const COLLECTION_OPTION: usize = 71;
+    const COLLECTION_END: usize = 105;
+    let mut fixture = RawTransaction::release()?;
+    fixture.calls[0]
+        .data
+        .splice(COLLECTION_OPTION..COLLECTION_END, [0]);
     assert_rejected(
         &fixture.signed_mint()?,
         release_policy(),
@@ -111,9 +123,10 @@ pub fn collection_verification_requires_each_derived_and_explicit_account() -> O
         "valid collection caller signature rejected",
     )?;
 
-    for index in 2..fixture.accounts.len() {
+    for index in [1, 2, 4, 5, 6, 7] {
         let mut missing = RawTransaction::verification()?;
-        let address = missing.accounts.remove(index);
+        let address = missing.accounts[index];
+        missing.accounts[index] = Address::from_bytes([9; 32]);
         assert_rejected(
             &missing.wire(&[])?,
             policy,

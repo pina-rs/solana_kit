@@ -161,7 +161,12 @@ let message = AttestationMessage::new(100, Hash::from_bytes([0; 32]), request_id
 ```
 <!-- {/publisherAttestationExample} -->
 
-`validate_prepared_transaction` takes the complete wire bytes and a `ReleaseMint` or `VerifyCollection` policy. It checks that only the Compute Budget and Token Metadata programs are invoked, that the signer set is exactly what you expect, and that every signature already present is valid. It then returns a sealed transaction for you to sign. The seal confirms only that documented policy. It does not prove instruction intent, account authenticity, economic effects or blockhash freshness. The library performs no network requests, file reads or signing.
+`validate_prepared_transaction` checks complete legacy or v0 wire bytes without lookup tables. It verifies the expected blockhash, payer, signer set, existing signatures, instruction order, account addresses and privileges. Both templates permit an optional compute limit followed by an optional price. The limit must be between 1 and 1,400,000 units. The priority fee cap is 100,000 lamports, calculated with 1,400,000 units when no limit is present.
+
+- For `PublicationPolicy::ReleaseMint`, pass the original preparation request's `name` and `metadata_uri`. The seal borrows both. The publisher pays for Create V1 and Mint V1, the mint must have signed, and the publisher's associated token account must receive exactly one NFT in the expected app collection.
+- For `PublicationPolicy::VerifyCollection`, supply the release mint, app collection and authority. The only metadata instruction allowed is Verify(Collection V1) with the expected metadata and master edition addresses.
+
+The CLI also matches the keypair to the expected signer before signing. Library callers receive the sealed original message and supply their own detached signature. Account state, economic effects and blockhash freshness still require independent review.
 
 ## Release workflow
 
