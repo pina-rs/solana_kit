@@ -4,12 +4,12 @@ use crate::transactions::{ComputeUnitBufferError, ComputeUnitsError, PriorityFee
 use core::fmt;
 use solana_kit_client::methods::Context;
 
-/// RPC stage following the simulation observation.
+/// RPC operation for a fee or blockhash failure.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SmartTransactionStage {
     /// Recommended fee sampled by account keys.
     FeeEstimate,
-    /// Fresh blockhash and real expiry requested after fee resolution.
+    /// Fresh blockhash and real expiry.
     Blockhash,
 }
 

@@ -262,8 +262,14 @@ async fn compute_estimation_retains_send_on_native_executor() {
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn unsigned_smart_preparation_retains_send_on_native_executor() {
+    check_smart_preparation(false).await;
+    check_smart_preparation(true).await;
+}
+
+async fn check_smart_preparation(concurrent: bool) {
     use solana_kit_helius::transactions::{
         SmartTransactionInput, SmartTransactionOptions, create_smart_transaction,
+        create_smart_transaction_concurrent,
     };
 
     let exchanges = Arc::new(AtomicUsize::new(0));
@@ -278,19 +284,21 @@ async fn unsigned_smart_preparation_retains_send_on_native_executor() {
             blockhash: solana_kit_core::Hash::from_bytes([7; 32]),
             last_valid_block_height: 77,
         };
-        create_smart_transaction(
-            &client,
-            SmartTransactionInput {
-                instructions: Vec::new(),
-                fee_payer: Some(solana_kit_core::Address::from_bytes([1; 32])),
-                signers: &[],
-                simulation_lifetime: &lifetime,
-                lookup_tables: &[],
-                compute_unit_limit: None,
-            },
-            SmartTransactionOptions::default(),
-        )
-        .await
+        let input = SmartTransactionInput {
+            instructions: Vec::new(),
+            fee_payer: Some(solana_kit_core::Address::from_bytes([1; 32])),
+            signers: &[],
+            simulation_lifetime: &lifetime,
+            lookup_tables: &[],
+            compute_unit_limit: None,
+        };
+        let options = SmartTransactionOptions::default();
+
+        if concurrent {
+            create_smart_transaction_concurrent(&client, input, options).await
+        } else {
+            create_smart_transaction(&client, input, options).await
+        }
     })
     .await
     .expect("native task joined")

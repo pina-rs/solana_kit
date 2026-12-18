@@ -1,6 +1,7 @@
 //! Unsigned smart preparation exercises actual RPC requests and compiled transactions.
 
 mod cancellation;
+mod concurrent;
 mod failures;
 mod success;
 
@@ -232,7 +233,8 @@ fn replies() -> Vec<Step> {
 pub fn preparation() -> Outcome {
     success::transactions()?;
     failures::boundaries()?;
-    cancellation::owned_exchanges()
+    cancellation::owned_exchanges()?;
+    concurrent::reads()
 }
 
 /// Changes only the independent expected call-order oracle for capture failure testing.

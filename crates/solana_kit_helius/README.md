@@ -56,9 +56,12 @@ preflights the draft/final layout, then observes simulation, recommended account
 pricing and a fresh blockhash in that order. Final price and limit precede ordered
 user instructions; all signature slots remain empty. No signer, submitter, lookup
 discovery, retry or nonce workflow is added. Typed errors retain their stage and
-redact ordinary formatting. This reconciled source and its portable/native Send
-witnesses remain unexecuted locally. See the smart-preparation parity record for
-count proposals, fallible predicates and native golden-capture commands.
+redact ordinary formatting.
+
+Use `transactions::create_smart_transaction_concurrent` to overlap those three
+reads after the same preflight. The blockhash can arrive before simulation
+finishes, and even a failed simulation can cost all three calls. Dropping the
+future cancels outstanding exchanges. The sequential API stops at each failure.
 
 DAS wire records follow the provider's partial-response contract. Applications
 that require complete records can convert `NftEdition`, `TokenAccount` and
