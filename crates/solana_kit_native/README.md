@@ -146,20 +146,21 @@ offline `SurfnetConfig`, explicit child environment and native RPC limits. All
 fallible path/configuration/client preparation precedes spawn. The child handle is
 retained immediately afterward. No key, port, executable or project is discovered.
 
-`surfpool::cli::locate` resolves the devenv Surfpool 1.8.0 CLI from
+`surfpool::cli::locate` resolves the devenv Surfpool 1.10.0 CLI from
 `SOLANA_KIT_SURFPOOL` or `PATH` and returns an absolute executable. It does not
 spawn Surfpool and does not link `surfpool-sdk`. Pass that path to `Command::new`
-before `OwnedSurfpool::spawn`. The owner appends `--tpu-quic-port 0` because
-Surfpool 1.8 otherwise binds UDP 8004. Surfpool 1.7 does not accept that flag.
-`devenv shell` from the repository root installs the pinned CLI. Tests that start
-it skip with a message when the binary is absent.
+before `OwnedSurfpool::spawn`. `SurfnetConfig::start_args` emits
+`--tpu-quic-port 0` because Surfpool 1.10 otherwise binds UDP 8004. Surfpool 1.7
+does not accept that flag. `devenv shell` from the repository root installs the
+pinned CLI. Tests that start it skip with a message when the binary is absent.
 
-**Caller-established OS containment is required.** Stock Surfpool 1.7 attempts a
-cloud version request even with `--offline` and `NO_DNA`. Environment clearing is
-not a sandbox. The caller must deny external network and real-home access for the
-actual executable and descendants. The owner neither establishes nor certifies
-that boundary. A launcher must preserve foreground child ownership or supervise
-its contained descendants correctly; this owner controls only its direct child.
+**Caller-established OS containment is required.** Stock Surfpool 1.10 release
+binaries (`version_check`) still attempt a cloud version request even with
+`--offline` and `NO_DNA`. Environment clearing is not a sandbox. The caller must
+deny external network and real-home access for the actual executable and
+descendants. The owner neither establishes nor certifies that boundary. A
+launcher must preserve foreground child ownership or supervise its contained
+descendants correctly; this owner controls only its direct child.
 
 The owner clears inherited/command environment, applies explicit values, then fixes
 `HOME`, `SNAP_REAL_HOME`, `USERPROFILE`, config and temp paths under the runtime.
@@ -202,8 +203,8 @@ Keep the owner and await close before treating directory cleanup as safe.
 The new process fixture and contract bodies are source-only and unexecuted. They
 re-enter the Rust integration test executable through an explicit child-mode flag,
 use fixed caller ports and loopback RPC, and need no shell, helper build or CI-only
-environment path. These synthetic fixtures do not establish stock 1.7 interoperability
-or OS containment on any platform; those remain separate admitted checks.
+environment path. These synthetic fixtures do not establish OS containment on
+any platform; those remain separate admitted checks.
 
 `NativeWebSocket::connect(endpoint, WsConfig::default()).await` opens one
 caller-owned text socket. The endpoint explicitly selects `ws://` or `wss://`.

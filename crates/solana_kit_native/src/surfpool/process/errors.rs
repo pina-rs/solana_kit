@@ -51,7 +51,7 @@ pub enum SpawnError {
     },
 }
 
-/// Conservative validation of the stock 1.7 startup projection.
+/// Conservative validation of the stock 1.10 startup projection.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum StartupError {
     /// Missing/malformed data, duplicate tasks or unknown phases/kinds/states.

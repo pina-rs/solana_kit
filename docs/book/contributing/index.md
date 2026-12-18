@@ -25,7 +25,7 @@ Some verification crates are excluded from the main workspace (listed under `exc
 
 `rust-toolchain.toml` pins Rust **1.99.1** with `clippy`, `rustfmt` and three Wasm targets: `wasm32-unknown-unknown`, `wasm32-wasip1` and `wasm32-wasip2`. The workspace uses edition 2024 and declares an MSRV of **1.89** (`rust-version`). CI checks the MSRV for the core and selected crates with `cargo +1.89.0`.
 
-`devenv shell` installs the Surfpool CLI used by local validator tests. Rust stays on rustup; devenv does not replace the Rust toolchain. The package comes from `ifiokjr/nixpkgs` because NixOS nixpkgs has no `surfpool` attribute. `devenv.yaml` pins commit `4b275a28f5f33944734cfd322a8eee54d45390ed`, which publishes Surfpool 1.8.0 (TPU QUIC for Agave 4.5). That package builds on `x86_64-linux` and `aarch64-darwin`. It throws on `aarch64-linux`, and `x86_64-darwin` is not a flake output even though the tarball hash exists. Enter the shell from the repository root, then run Cargo as usual. `SOLANA_KIT_SURFPOOL` overrides the executable. Tests that need the CLI skip when it is absent.
+`devenv shell` installs the Surfpool CLI used by local validator tests. Rust stays on rustup; devenv does not replace the Rust toolchain. The package comes from `ifiokjr/nixpkgs` because NixOS nixpkgs has no `surfpool` attribute. `devenv.yaml` pins commit `9f72df62aa05078267c9646e344ff364555e2b7f`, which publishes Surfpool 1.10.0 (TPU QUIC for Agave 4.5). That package builds on `x86_64-linux` and `aarch64-darwin`. It throws on `aarch64-linux`, and `x86_64-darwin` is not a flake output even though the tarball hash exists. Enter the shell from the repository root, then run Cargo as usual. `SOLANA_KIT_SURFPOOL` overrides the executable. Tests that need the CLI skip when it is absent.
 
 The shell also provides Monochange 0.26.0 and MDT 0.9.10 from the `ifiokjr-release-tooling` input, pinned independently at `9f72df62aa05078267c9646e344ff364555e2b7f`.
 
@@ -40,7 +40,7 @@ Other runtime journeys need external executables, which you point at with enviro
 | monochange              | 0.26.0 via `devenv shell`    | Release validation and preview (`monochange check`, `monochange preview`)                                   |
 | mdt                     | 0.9.10 via `devenv shell`    | Reusable documentation in `.templates/` (`mdt update`, `mdt check`)                                         |
 | dprint                  | 0.64.1                       | Markdown and TOML formatting, including mdt output                                                          |
-| `surfpool`              | 1.8.0 via `devenv shell`     | Local Surfpool CLI tests. `SOLANA_KIT_SURFPOOL` overrides the path. Tests skip when the binary is absent    |
+| `surfpool`              | 1.10.0 via `devenv shell`    | Local Surfpool CLI tests. `SOLANA_KIT_SURFPOOL` overrides the path. Tests skip when the binary is absent    |
 
 ## Build and test
 

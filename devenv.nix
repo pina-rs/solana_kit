@@ -19,7 +19,7 @@ in
   packages =
     if surfpool == null then
       throw ''
-        Surfpool 1.8.0 is not exported for ${system}.
+        Surfpool 1.10.0 is not exported for ${system}.
         ifiokjr/nixpkgs builds it for x86_64-linux and aarch64-darwin.
         aarch64-linux is rejected by that package, and x86_64-darwin is not a flake output.
       ''

@@ -19,6 +19,7 @@ use solana_kit_surfpool::{
 const RPC_PORT: u16 = 10001;
 const WS_PORT: u16 = 10002;
 const STUDIO_PORT: u16 = 10003;
+const TPU_QUIC_PORT: u16 = 10004;
 
 struct Sequential {
     requests: Rc<RefCell<Vec<Value>>>,
@@ -53,6 +54,20 @@ impl Transport for Sequential {
 pub fn run() -> Result<(), &'static str> {
     let address = Address::from_bytes([0; 32]);
     let mut config = SurfnetConfig::default();
+    let ports = ports()?;
+
+    default_startup(&config, ports, address)?;
+    tpu_quic_ports(&config, ports, address)?;
+    forked_and_pinned(&mut config, ports, address)?;
+    deployment(address)?;
+    deployment_failure(address)
+}
+
+fn default_startup(
+    config: &SurfnetConfig,
+    ports: Ports,
+    address: Address,
+) -> Result<(), &'static str> {
     require(
         config.offline
             && config.airdrop_lamports() == 10_000_000_000
@@ -60,17 +75,25 @@ pub fn run() -> Result<(), &'static str> {
             && config.block_production_mode == BlockProductionMode::Transaction,
         "Surfpool startup defaults changed",
     )?;
-    let ports = ports()?;
     let args = config
         .start_args(ports, address)
         .map_err(|_| "valid startup ports rejected")?;
+
     require(
         args.contains(&"--offline".into())
             && args
                 .windows(2)
-                .any(|pair| pair == ["--studio-port", "10003"]),
-        "startup omitted offline or Studio port",
-    )?;
+                .any(|pair| pair == ["--studio-port", "10003"])
+            && args.windows(2).any(|pair| pair == ["--tpu-quic-port", "0"]),
+        "startup omitted offline, Studio, or TPU QUIC port",
+    )
+}
+
+fn forked_and_pinned(
+    config: &mut SurfnetConfig,
+    ports: Ports,
+    address: Address,
+) -> Result<(), &'static str> {
     config.remote_rpc_url = Some("https://rpc.invalid/?token=private".into());
     require(
         !format!("{config:?}").contains("private"),
@@ -91,10 +114,7 @@ pub fn run() -> Result<(), &'static str> {
     require(
         config.start_args(ports, address) == Err(ConfigError::PinnedPortChanged),
         "caller-pinned port changed silently",
-    )?;
-
-    deployment(address)?;
-    deployment_failure(address)
+    )
 }
 
 fn ports() -> Result<Ports, &'static str> {
@@ -106,6 +126,32 @@ fn ports() -> Result<Ports, &'static str> {
         "port collision accepted",
     )?;
     Ports::new(rpc, websocket, studio).map_err(|_| "distinct ports rejected")
+}
+
+fn tpu_quic_ports(
+    config: &SurfnetConfig,
+    ports: Ports,
+    address: Address,
+) -> Result<(), &'static str> {
+    let tpu_quic = NonZeroU16::new(TPU_QUIC_PORT).ok_or("invalid TPU QUIC fixture port")?;
+    let args = config
+        .start_args_with_tpu_quic_port(ports, Some(tpu_quic), address)
+        .map_err(|_| "explicit TPU QUIC port rejected")?;
+    require(
+        args.windows(2)
+            .any(|pair| pair == ["--tpu-quic-port", "10004"]),
+        "startup omitted explicit TPU QUIC port",
+    )?;
+
+    for colliding in [ports.rpc, ports.websocket, ports.studio] {
+        require(
+            config.start_args_with_tpu_quic_port(ports, Some(colliding), address)
+                == Err(ConfigError::PortCollision),
+            "colliding TPU QUIC port accepted",
+        )?;
+    }
+
+    Ok(())
 }
 
 fn deployment(address: Address) -> Result<(), &'static str> {

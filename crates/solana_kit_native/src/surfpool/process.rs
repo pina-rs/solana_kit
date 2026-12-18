@@ -33,15 +33,16 @@ enum ChildState {
 /// One direct child, its configured RPC client, and cached terminal status.
 ///
 /// Caller-established OS containment must deny external network and real-home
-/// access for the actual executable and descendants. Stock Surfpool 1.7 performs
-/// a cloud version request even with `--offline` and `NO_DNA`. This owner neither
-/// establishes nor certifies containment. A launcher must preserve foreground
-/// child ownership or supervise its contained descendants correctly.
+/// access for the actual executable and descendants. Stock Surfpool 1.10 release
+/// binaries (`version_check`) still perform a cloud version request even with
+/// `--offline` and `NO_DNA`. This owner neither establishes nor certifies
+/// containment. A launcher must preserve foreground child ownership or supervise
+/// its contained descendants correctly.
 ///
-/// Appended arguments target the Surfpool 1.8 CLI, including `--tpu-quic-port 0`
-/// so the default UDP 8004 does not collide across local instances. Surfpool 1.7
-/// rejects that flag. [`super::cli`] resolves the devenv binary and does not
-/// spawn it.
+/// Prepared arguments target the Surfpool 1.10 CLI: `SurfnetConfig::start_args`
+/// includes `--tpu-quic-port 0` so the default UDP 8004 does not collide across
+/// local instances. Surfpool 1.7 rejects that flag. [`super::cli`] resolves the
+/// devenv binary and does not spawn it.
 ///
 /// Only the direct retained child is killed/reaped here. Runtime directory
 /// creation and cleanup remain caller-owned. Drop cannot guarantee reaping;

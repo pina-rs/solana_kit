@@ -2,7 +2,7 @@
 
 `solana_kit_surfpool` gives you typed requests for [Surfpool](https://github.com/solana-foundation/surfpool)'s `surfnet_*` cheatcodes. Use them to set up local account state, control the test clock, query confidential balances, profile transactions and upload program bytes. The requests run through the shared `solana_kit_client::Client`, so you can use any transport: native, browser, WASI or interpreted Wasm. The crate starts no executor and never retries.
 
-The research target is Surfpool `v1.7.0` (commit `9be726da6456b58a3b39c099885c6c5904da4543`), pinned in [`docs/planning/references.toml`](https://github.com/pina-rs/solana_kit/blob/main/docs/planning/references.toml). That version is independent of this crate's own version.
+The research target is Surfpool `v1.10.0` (commit `49dac22bc93f7a52cb855a3d795ab458d73906e5`), pinned in [`docs/planning/references.toml`](https://github.com/pina-rs/solana_kit/blob/main/docs/planning/references.toml). That version is independent of this crate's own version. (`v1.11.0` was tagged upstream without published release archives after its binary-build job was cancelled.)
 
 ## Add the crate
 
@@ -81,32 +81,34 @@ async fn jump<T: Transport>(surfnet: &Surfnet<T>, slot: u64) -> Result<(), Surfp
 
 ## Deploy program bytes
 
-`Surfnet::deploy(DeployOptions::new(program_id, &bytes))` writes the program in order, one chunk per request, and then registers the IDL if you set one. The default chunk is 3 KiB of raw bytes. That fits the client's default 8 KiB wire budget, and also Surfpool 1.7.0's 15 MiB request-body cap, because hex encoding doubles the bytes. If you choose a larger `chunk_bytes`, it must fit both limits. A failed deployment leaves earlier writes in place and never replays them.
+`Surfnet::deploy(DeployOptions::new(program_id, &bytes))` writes the program in order, one chunk per request, and then registers the IDL if you set one. The default chunk is 3 KiB of raw bytes. That fits the client's default 8 KiB wire budget, and also Surfpool 1.10.0's 15 MiB request-body cap, because hex encoding doubles the bytes. If you choose a larger `chunk_bytes`, it must fit both limits. A failed deployment leaves earlier writes in place and never replays them.
 
 On native hosts, `solana_kit_native`'s `surfpool` feature adds file-based deployment (`surfpool::deploy`), artifact discovery and `OwnedSurfpool` process ownership on top of this crate. See [Native](../runtimes/native.md).
 
 ## Prepare CLI arguments
 
-`SurfnetConfig` keeps the upstream defaults. `SurfnetConfig::start_args(ports, payer)` produces the exact `surfpool start` arguments for three distinct, caller-chosen ports (`config::Ports::new(rpc, websocket, studio)`). It never creates a process or reads the environment.
+`SurfnetConfig` keeps the upstream defaults. `SurfnetConfig::start_args(ports, payer)` produces the exact `surfpool start` arguments for three distinct, caller-chosen ports (`config::Ports::new(rpc, websocket, studio)`) plus `--tpu-quic-port 0` so Surfpool 1.10.0 lets the OS assign a free UDP port instead of colliding on default UDP 8004 across local instances. Use `SurfnetConfig::start_args_with_tpu_quic_port(ports, Some(port), payer)` when a caller wants an explicit non-colliding TPU QUIC UDP port. It never creates a process or reads the environment.
 
 ## Testing against a real Surfpool
 
 The portable crate has no CLI launcher, port probe, random keypair generation, log capture or process shutdown. A separate host layer has to provide those.
 
-`solana_kit_native` tests that need a process locate the CLI with `surfpool::cli::locate` and skip when it is absent. `devenv shell` installs Surfpool 1.8.0 for that path. The cheatcode research pin on this page stays Surfpool 1.7.0 until `verification/surfpool-native` is re-run against 1.8.
+`solana_kit_native` tests that need a process locate the CLI with `surfpool::cli::locate` and skip when it is absent. `devenv shell` installs Surfpool 1.10.0 for that path. Local Linux x64 smoke runs of `solana_kit_native --features surfpool --test surfpool_cli` exercise startup readiness, payer funding, `SetAccount` readback, pause/time travel/processed epoch read/resume, concurrent TPU QUIC port isolation, and graceful shutdown against Surfpool 1.10.0.
 
-The repository's private `verification/surfpool-native` binary runs stock Surfpool 1.7.0 through `NativeHttp`, `Client` and `Surfnet`. It needs a verified executable, a fresh private runtime directory, a fresh genesis hash, three ports and a macOS sandbox profile that blocks outbound network. Its journey checks startup funding, exact account bytes after `SetAccount`, and pause, time travel, processed read and resume. An optional `--body-cap` probe expects HTTP 413 for an oversized `WriteProgram`.
+The repository's private `verification/surfpool-native` binary exercises stock Surfpool through `NativeHttp`, `Client` and `Surfnet` inside a macOS sandbox profile. It needs a verified executable, a fresh private runtime directory, a fresh genesis hash, three ports and a macOS sandbox profile that blocks outbound network. Its journey checks startup funding, exact account bytes after `SetAccount`, and pause, time travel, processed read and resume. An optional `--body-cap` probe expects HTTP 413 for an oversized `WriteProgram`. Because it shares `SurfnetConfig::start_args`, its launch arguments now include `--tpu-quic-port 0` (Surfpool 1.8+/1.10.0).
 
 ```text
 solana_kit_surfpool_native_verification BIN PROFILE NEW_RUNTIME GENESIS NONCE RPC WS STUDIO [--body-cap]
 ```
 
 > [!WARNING]
-> Surfpool 1.7.0 makes a cloud version request even with `--offline` and `NO_DNA`. Clearing the environment is not a sandbox. If you run Surfpool in tests, contain it at the OS level.
+> Stock Surfpool 1.10.0 release binaries (`--features version_check`) still make a cloud version request even with `--offline` and `NO_DNA`. Clearing the environment is not a sandbox. If you run Surfpool in tests, contain it at the OS level.
 
 The status of this testing, plainly:
 
-- Two local runs against stock 1.7.0 passed the journey on Darwin arm64. A later strict replay of the oversized-request probe failed, and its cause has not been diagnosed.
+- Two local macOS ARM64 runs of `verification/surfpool-native` (built from commit `efdc6d52`) passed against verified stock Surfpool 1.10.0 (`1b3ae1083396740be3803624a9701b22cf37e8466a56effa7f36baead2159220`) under loopback-only `sandbox-exec` with real home denied, an outer timeout process-group controller, fresh challenges, and `--body-cap` (genesis and startup readiness, funded payer and exact account readback, pause/time travel/processed epoch read/resume, HTTP 413 for an 8 MiB raw program with account absent, reaped shutdown, and private runtime removal), and all four `solana_kit_surfpool_native_verification` unit tests passed on macOS ARM64.
+- Local Linux x64 runs of `crates/solana_kit_native/tests/surfpool_cli.rs` pass against Surfpool 1.10.0 (readiness, account/clock cheatcodes, concurrent TPU QUIC isolation, and non-forced graceful exit); that test uses cleared environment and private temp storage without an OS network sandbox.
+- Historically, two local macOS runs of `verification/surfpool-native` against stock 1.7.0 passed the journey on Darwin arm64, while a later strict replay of the oversized-request probe on 1.7.0 failed with an undiagnosed cause.
 - No CI workflow runs the real server journey yet.
 - WebSocket delivery, signed System transfers, automatic ports and a public native lifecycle API remain next-phase work.
 

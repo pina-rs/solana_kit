@@ -1,10 +1,13 @@
 # Native Surfpool interop verification
 
-This private workspace binary exercises stock Surfpool **1.7.0** through the
-current `NativeHttp`, `Client` and typed `Surfnet`. It adds no public SDK API and
-does not install, download or select a binary implicitly. It is separate from
-the devenv Surfpool 1.8.0 CLI used by `solana_kit_native` process tests, and it
-still expects the caller to supply a verified 1.7.0 executable.
+This private workspace binary exercises stock Surfpool through the current
+`NativeHttp`, `Client` and typed `Surfnet`. It adds no public SDK API and does
+not install, download or select a binary implicitly. Because it calls the
+shared `SurfnetConfig::start_args` builder, its launch arguments now include
+`--tpu-quic-port 0` for Surfpool **1.10.0** (1.8+; Surfpool 1.7.0 rejects that
+flag). It is separate from the devenv Surfpool 1.10.0 CLI used by
+`solana_kit_native` process tests, and expects the caller to supply a verified
+executable on macOS.
 
 Root must independently verify the executable, provide a fresh private runtime
 path, a fresh base58 genesis hash, a fresh 16–64 character alphanumeric nonce,
@@ -21,7 +24,7 @@ the private runtime. The Surfpool child executable is
 wrapped in `/usr/bin/sandbox-exec -f PROFILE`. The environment is cleared, `HOME`
 is omitted, and only system `PATH`, private `TMPDIR`, `XDG_CONFIG_HOME` and the
 explicit telemetry opt-out are supplied. `NO_DNA` and `--offline` **do not** stop
-1.7.0's unconditional cloud version request; privacy depends on the supplied
+stock release builds' unconditional cloud version request (`version_check`); privacy depends on the supplied
 boundary. Do not relax that boundary to make startup pass.
 
 Startup uses the portable argument builder plus verified `--no-deploy`, in-memory
@@ -93,14 +96,29 @@ These are source requirements and seams, not executed control results. WS,
 signed System transfers, automatic ports and public native lifecycle APIs remain
 next-phase work.
 
-Two local runs against stock 1.7.0 observed fresh genesis and readiness, funded
+Two local macOS ARM64 runs (built from commit `efdc6d52` with
+`mbx build --locked -p solana_kit_surfpool_native_verification`) against verified
+stock Surfpool **1.10.0** under loopback-only `sandbox-exec` with real home
+denied, an outer timeout process-group controller, fresh challenges, and
+`--body-cap` observed fresh genesis and startup readiness while the owned child
+lived, validated funded payer and exact account readback, pause/time
+travel/processed epoch read/resume, actual HTTP 413 for an 8 MiB raw program
+with the target account absent, reaped graceful shutdown, and removal of the
+private runtime. All four `solana_kit_surfpool_native_verification` unit tests
+also passed on macOS ARM64. The official `surfpool-darwin-arm64.tar.gz` archive
+matched SHA-256
+`609a1f0024ec3c65991e6d5432425237087317d61e13ec4c7994a8134965f38f`, and both the
+extracted binary and installed executable had verified SHA-256
+`1b3ae1083396740be3803624a9701b22cf37e8466a56effa7f36baead2159220`.
+
+Historically, two local runs against stock 1.7.0 observed fresh genesis and readiness, funded
 payer and exact account bytes, confirmed time travel and processed-bank readback,
 HTTP 413 with an absent account after an 8 MiB raw write, and successful exit
-followed by reaping. A later strict oversized-request replay failed after the
+followed by reaping. A later strict oversized-request replay against 1.7.0 failed after the
 startup, account and clock checks. Its typed cause remains undiagnosed; that
 replay is not accepted as a pass or evidence that the optional probe is reliable.
 Current-source CI remains a separate required check. The Darwin arm64 executable
-used in the two successful runs had verified SHA-256
+used in the two historical 1.7.0 runs had verified SHA-256
 `64c0e114e508cc9d61a106d2d0e80f1865e901f6bca2a4546b0363b6ffd79934`.
 
 `cargo test --locked -p solana_kit_surfpool_native_verification` exercises
