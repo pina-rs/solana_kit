@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## solana_kit_wallet [0.3.4](https://github.com/pina-rs/solana_kit/releases/tag/solana_kit_wallet/v0.3.4) (2026-12-18)
+
+### Fixes
+
+#### Preserve trailing whitespace in SIWS challenges
+
+_Owner:_ [@ifiokjr](https://github.com/ifiokjr) · _Review:_ [PR #229](https://github.com/pina-rs/solana_kit/pull/229)
+
+`SignInPayload::message` keeps trailing whitespace in the final field or resource.
+`SignInResult::verify` now rejects a signature for a challenge that differs only
+in that whitespace.
+
 ## solana_kit_wallet [0.3.3](https://github.com/pina-rs/solana_kit/releases/tag/solana_kit_wallet/v0.3.3) (2026-12-11)
 
 ### Features

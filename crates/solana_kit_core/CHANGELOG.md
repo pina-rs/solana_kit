@@ -9,6 +9,25 @@
 Solana Kit supports off-chain application clients. On-chain programs should use
 Pina or official Solana program libraries.
 
+## [0.2.4](https://github.com/pina-rs/solana_kit/releases/tag/v0.2.4) (2026-12-18)
+
+Grouped release for `sdk`.
+
+### Fixes
+
+#### Qualify Surfpool 1.10 and TPU QUIC port isolation
+
+_Packages:_ 🟢 _solana_kit_native_
+
+_Owner:_ [@ifiokjr](https://github.com/ifiokjr) · _Review:_ [PR #224](https://github.com/pina-rs/solana_kit/pull/224)
+
+Update the Surfpool CLI pin to `v1.10.0` (commit `49dac22bc93f`) across the
+portable crate, native CLI locator, and `devenv` shell. `SurfnetConfig::start_args`
+now emits `--tpu-quic-port 0` so concurrent local instances do not collide on
+UDP 8004, and `SurfnetConfig::start_args_with_tpu_quic_port` accepts an explicit
+non-colliding TPU QUIC port. `OwnedSurfpool` delegates `--tpu-quic-port` to
+`SurfnetConfig::start_args` so the flag is never duplicated.
+
 ## [0.2.3](https://github.com/pina-rs/solana_kit/releases/tag/v0.2.3) (2026-12-11)
 
 Grouped release for `sdk`.

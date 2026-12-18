@@ -5,6 +5,99 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## solana_kit_helius [0.2.0](https://github.com/pina-rs/solana_kit/releases/tag/solana_kit_helius/v0.2.0) (2026-12-18)
+
+### Breaking changes
+
+#### Use the Helius v5 mainnet Sender gateway
+
+_Owner:_ [@ifiokjr](https://github.com/ifiokjr) · _Review:_ [PR #227](https://github.com/pina-rs/solana_kit/pull/227)
+
+Configure the Sender adapter to add a project API key at
+`https://mainnet.helius-rpc.com/fast` or use a trusted HTTPS proxy.
+`Config::sender_origin()` now returns an optional origin and yields
+`None` on devnet. Legacy regions share the gateway. Remove calls to
+`ping_url()` because the gateway has no ping route.
+
+Handle `Route::FastWithMevProtection` in exhaustive matches to support
+MEV protection with either Sender tier. Add `top_level_instruction: None`
+to existing transfer query configs or set it to `Some(true)` to exclude
+inner transfers.
+
+#### Handle keyless Helius projects and partial batch results
+
+_Owner:_ [@ifiokjr](https://github.com/ifiokjr) · _Review:_ [PR #226](https://github.com/pina-rs/solana_kit/pull/226)
+
+Signup and payment completion never create API keys. Replace direct access to
+`ProvisionedProject.api_key` and `.endpoints` with a match on `.credentials`.
+`Some(ProjectCredentials)` carries both values. When it is `None`, use
+`DeveloperCreateApiKey` only if your application chooses to create a key.
+
+`GetAssetBatchRequest` now returns `Vec<Option<HeliusAsset>>`. Wallet batch
+lookups return `Vec<BatchIdentityResult>`. Match `Resolved` or `Unresolved` at
+each input position. A resolved entry exposes the original `Identity` through
+`.identity`. Both batch operations reject missing or mismatched positions.
+
+Add `with_context: None` to exhaustive `GetTokenAccountsByOwnerV2Config`
+literals to preserve the default request. Direct value arrays and flat account
+lists both decode as `AccountPage::Plain`. Explicit context requests require a
+contextual page.
+
+Handle `MplCoreGroup` and `MplBubblegumV2` in exhaustive matches on
+`HeliusAssetInterface`. `LegacyNft` emits `LEGACY_NFT` and still reads `Legacy_NFT`.
+
+### Features
+
+#### Overlap smart transaction reads
+
+_Owner:_ [@ifiokjr](https://github.com/ifiokjr) · _Review:_ [PR #236](https://github.com/pina-rs/solana_kit/pull/236)
+
+Use `transactions::create_smart_transaction_concurrent` to simulate, estimate
+priority fees and fetch a fresh blockhash concurrently. The existing
+`create_smart_transaction` still runs each step in order and stops on failure.
+
+#### Read historical Helius accounts
+
+_Owner:_ [@ifiokjr](https://github.com/ifiokjr) · _Review:_ [PR #237](https://github.com/pina-rs/solana_kit/pull/237)
+
+Read an account or one page of an owner's token accounts at a slot or just
+after a transaction. An absent account returns `None`. Follow the page cursor
+even on an empty page. These beta methods require a Business plan or higher
+on mainnet and cover slots starting at 444959999.
+
+#### Filter address history and preconfirmation streams
+
+_Owner:_ [@ifiokjr](https://github.com/ifiokjr) · _Review:_ [PR #235](https://github.com/pina-rs/solana_kit/pull/235)
+
+Call `with_token_transfer` to narrow transaction history by counterparty,
+direction, mint and raw amount. Deserialize filtered requests as
+`TokenTransferHistory`. The original history filter now rejects unknown keys
+so it cannot silently drop a transfer constraint.
+
+Use `Subscribe::dedicated` to send server filters on a separate connection
+and opt into slot creation and freeze events locally. Existing unfiltered
+subscriptions keep their transaction response type and byte limit.
+
+#### Bound automatic Helius Sender tips
+
+_Owner:_ [@ifiokjr](https://github.com/ifiokjr) · _Review:_ [PR #234](https://github.com/pina-rs/solana_kit/pull/234)
+
+Use `sender::tip::determine_tip_lamports` with a caller-provided Jito floor.
+It applies the Sender Max or SWQOS-only minimum and a default ceiling of
+10,000,000 lamports. A lower ceiling than the tier minimum fails before
+feed access. An unavailable or invalid floor falls back to the minimum.
+
+### Fixes
+
+#### Reserve signature slots for smart transaction signers
+
+_Owner:_ [@ifiokjr](https://github.com/ifiokjr) · _Review:_ [PR #230](https://github.com/pina-rs/solana_kit/pull/230)
+
+`create_smart_transaction` now requires a signature for each supplied signer
+referenced by a user instruction. Simulation and the final unsigned transaction
+use the same signer accounts. Duplicate addresses share a slot, and unused
+signers add no accounts.
+
 ## solana_kit_helius [0.1.5](https://github.com/pina-rs/solana_kit/releases/tag/solana_kit_helius/v0.1.5) (2026-12-11)
 
 ### Changed

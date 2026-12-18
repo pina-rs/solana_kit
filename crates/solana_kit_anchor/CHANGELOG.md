@@ -5,6 +5,19 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## solana_kit_anchor [0.2.4](https://github.com/pina-rs/solana_kit/releases/tag/solana_kit_anchor/v0.2.4) (2026-12-18)
+
+### Fixes
+
+#### Reject empty Anchor IDL discriminators
+
+_Owner:_ [@ifiokjr](https://github.com/ifiokjr) · _Review:_ [PR #223](https://github.com/pina-rs/solana_kit/pull/223)
+
+Instructions, accounts and events now require a nonempty array of integer bytes.
+Custom lengths and all-zero prefixes remain valid. Empty prefixes in manually
+built IDLs can no longer match arbitrary payloads or produce untagged instructions
+and accounts.
+
 ## solana_kit_anchor [0.2.3](https://github.com/pina-rs/solana_kit/releases/tag/solana_kit_anchor/v0.2.3) (2026-12-11)
 
 ### Changed
