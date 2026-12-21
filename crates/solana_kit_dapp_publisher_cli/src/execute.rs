@@ -2,6 +2,7 @@
 
 mod complete;
 mod funding;
+mod strict;
 
 use crate::adapters::{
     FileSource, FileStorage, HttpUploader, PortalTransport, SystemClock, utc_now,
@@ -27,6 +28,7 @@ use std::{
     pin::pin,
     task::{Context, Poll, Waker},
 };
+use strict::Strict;
 
 const SNAPSHOT_KEY: &str = "solana-kit-publisher";
 const TOKEN_BYTES: usize = 16;
@@ -81,14 +83,28 @@ pub fn new_publication(
 ) -> Result<Summary, String> {
     let keypair = load_keypair(options.keypair.as_deref())?;
 
-    funding_preflight(&keypair, options)?;
+    let mut storage = storage();
+    let _lock = storage
+        .lock()
+        .map_err(|_| "cannot lock publication checkpoint")?;
+    let strict = Strict::load(
+        &storage,
+        options.expect_release.as_deref(),
+        keypair.address(),
+        None,
+    )?;
+    funding_preflight(
+        &keypair.address().to_string(),
+        options.local_dev,
+        options.rpc_url.as_deref(),
+        strict.is_some(),
+    )?;
 
     let client = portal_client(targets, api_key)?;
     let uploader = HttpUploader::new();
     let source_reader = FileSource;
     let clock = SystemClock::new();
     let limits = limits()?;
-    let mut storage = storage();
     let runtime = Runtime {
         client: &client,
         uploader: &uploader,
@@ -110,6 +126,7 @@ pub fn new_publication(
         &client,
         &keypair,
         options.whats_new.as_deref(),
+        strict,
     )
 }
 
@@ -125,12 +142,29 @@ pub fn resume_publication(
     let clock = SystemClock::new();
     let limits = limits()?;
     let mut storage = storage();
-    let mut workflow = workflow(&client, &uploader, &mut storage, &clock, limits)?;
+    let _lock = storage
+        .lock()
+        .map_err(|_| "cannot lock publication checkpoint")?;
     let target = resume_target(options)?;
+    let strict = Strict::load(
+        &storage,
+        options.expect_release.as_deref(),
+        keypair.address(),
+        Some(&target),
+    )?;
+    let mut workflow = workflow(&client, &uploader, &mut storage, &clock, limits)?;
     let hydrated = block_on(workflow.resume(target))
         .map_err(|error| format!("publication resume failed: {error:?}"))?;
 
-    complete(&mut workflow, hydrated, &client, &keypair, None)
+    if strict.is_some() && rank(hydrated.stage()) < rank(Stage::VerificationSubmitted) {
+        funding_preflight(
+            &keypair.address().to_string(),
+            options.local_dev,
+            options.rpc_url.as_deref(),
+            true,
+        )?;
+    }
+    complete(&mut workflow, hydrated, &client, &keypair, None, strict)
 }
 
 fn portal_client(

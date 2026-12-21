@@ -8,9 +8,10 @@ use solana_kit_client::{
 use solana_kit_dapp_publisher::portal::{PortalService, UploadRequest, Uploader};
 use solana_kit_dapp_publisher::workflow::{SourceReader, Storage};
 use std::{
+    fs::{File, OpenOptions},
     future::{Future, Ready},
-    io,
-    path::PathBuf,
+    io::{self, Write},
+    path::{Path, PathBuf},
     pin::Pin,
     task::{Context, Poll},
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
@@ -19,6 +20,7 @@ use std::{
 const MAX_TARGET_BYTES: usize = 16_384;
 const PORTAL_TIMEOUT_SECONDS: u64 = 30;
 const UPLOAD_TIMEOUT_SECONDS: u64 = 60;
+const CHECKPOINT_ATTEMPTS: u8 = 16;
 
 /// Blocking native portal transport with caller-owned origin and API key.
 pub struct PortalTransport {
@@ -239,6 +241,53 @@ impl FileStorage {
     pub fn new(path: PathBuf) -> Self {
         Self { path }
     }
+
+    pub fn strict_checkpoint(&self) -> Self {
+        Self::new(self.path.with_file_name("strict.json"))
+    }
+
+    /// Keep a stable lock across atomic replacements of both checkpoint files.
+    pub fn lock(&self) -> io::Result<File> {
+        let directory = self.directory();
+        let mut builder = std::fs::DirBuilder::new();
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::DirBuilderExt;
+            builder.mode(0o700);
+        }
+        builder.recursive(true).create(directory)?;
+        #[cfg(unix)]
+        File::open(
+            directory
+                .parent()
+                .filter(|p| !p.as_os_str().is_empty())
+                .unwrap_or(Path::new(".")),
+        )?
+        .sync_all()?;
+        let lock = private_file()
+            .create(true)
+            .open(directory.join("publisher.lock"))?;
+        lock.try_lock()?;
+        Ok(lock)
+    }
+
+    fn directory(&self) -> &Path {
+        self.path
+            .parent()
+            .filter(|p| !p.as_os_str().is_empty())
+            .unwrap_or(Path::new("."))
+    }
+}
+
+fn private_file() -> OpenOptions {
+    let mut options = OpenOptions::new();
+    options.write(true);
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::OpenOptionsExt;
+        options.mode(0o600);
+    }
+    options
 }
 
 impl Storage for FileStorage {
@@ -256,7 +305,7 @@ impl Storage for FileStorage {
 
 impl FileStorage {
     /// Reads at most one checkpoint; an absent file is `Ok(None)`, not an error.
-    fn read_checkpoint(&self, maximum: usize) -> Result<Option<Vec<u8>>, TransportError> {
+    pub fn read_checkpoint(&self, maximum: usize) -> Result<Option<Vec<u8>>, TransportError> {
         let Some(metadata) = self.checkpoint_metadata()? else {
             return Ok(None);
         };
@@ -278,22 +327,62 @@ impl FileStorage {
         }
     }
 
-    fn write_checkpoint(&self, bytes: &[u8], maximum: usize) -> Result<(), TransportError> {
+    pub fn write_checkpoint(&self, bytes: &[u8], maximum: usize) -> Result<(), TransportError> {
         if bytes.len() > maximum {
             return Err(TransportError::new(TransportFailureKind::BodyLimit));
         }
 
-        if let Some(parent) = self.path.parent() {
-            std::fs::create_dir_all(parent)
-                .map_err(|error| TransportError::with_source(TransportFailureKind::Io, error))?;
+        self.replace(bytes)
+            .map_err(|error| TransportError::with_source(TransportFailureKind::Io, error))
+    }
+
+    fn replace(&self, bytes: &[u8]) -> io::Result<()> {
+        let mut nonce = [0; 16];
+        getrandom::fill(&mut nonce).map_err(|error| io::Error::other(error.to_string()))?;
+        self.replace_with_nonce(bytes, u128::from_ne_bytes(nonce))
+    }
+
+    fn replace_with_nonce(&self, bytes: &[u8], nonce: u128) -> io::Result<()> {
+        let (temporary, mut file) = self.create_temporary(nonce)?;
+        let result = (|| {
+            file.write_all(bytes)?;
+            file.sync_all()?;
+            drop(file);
+            std::fs::rename(&temporary, &self.path)
+        })();
+
+        if let Err(error) = result {
+            let _ = std::fs::remove_file(temporary);
+
+            return Err(error);
         }
 
-        let temporary = self.path.with_extension("tmp");
-        std::fs::write(&temporary, bytes)
-            .map_err(|error| TransportError::with_source(TransportFailureKind::Io, error))?;
+        // After rename the temporary name is no longer ours to remove.
+        #[cfg(unix)]
+        File::open(self.directory())?.sync_all()?;
+        Ok(())
+    }
 
-        std::fs::rename(&temporary, &self.path)
-            .map_err(|error| TransportError::with_source(TransportFailureKind::Io, error))
+    fn create_temporary(&self, nonce: u128) -> io::Result<(PathBuf, File)> {
+        for attempt in 0..CHECKPOINT_ATTEMPTS {
+            let path = self.temporary_path(nonce, attempt);
+
+            let error = match private_file().create_new(true).open(&path) {
+                Ok(file) => return Ok((path, file)),
+                Err(error) => error,
+            };
+
+            if error.kind() != io::ErrorKind::AlreadyExists {
+                return Err(error);
+            }
+        }
+
+        Err(io::ErrorKind::AlreadyExists.into())
+    }
+
+    fn temporary_path(&self, nonce: u128, attempt: u8) -> PathBuf {
+        self.path
+            .with_extension(format!("{nonce:032x}.{attempt}.tmp"))
     }
 }
 
@@ -396,4 +485,117 @@ pub fn utc_now() -> Result<String, String> {
     datetime
         .format(&time::format_description::well_known::Rfc3339)
         .map_err(|_| "failed to format system time".into())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn checkpoint_in_new_dir() -> FileStorage {
+        let name = format!("publisher-checkpoint-{:016x}", getrandom::u64().unwrap());
+        let dir = std::env::temp_dir().join(name);
+        std::fs::create_dir(&dir).unwrap();
+        FileStorage::new(dir.join("checkpoint.json"))
+    }
+
+    #[test]
+    fn checkpoint_recovers_without_removing_abandoned_pid_file() {
+        let storage = checkpoint_in_new_dir();
+        let stale = storage
+            .path
+            .with_extension(format!("{}.tmp", std::process::id()));
+        std::fs::write(&storage.path, b"old").unwrap();
+        std::fs::write(&stale, b"interrupted").unwrap();
+
+        let replacement = b"new";
+        storage
+            .write_checkpoint(replacement, replacement.len())
+            .unwrap();
+
+        assert_eq!(std::fs::read(&storage.path).unwrap(), replacement);
+        assert_eq!(std::fs::read(stale).unwrap(), b"interrupted");
+        std::fs::remove_dir_all(storage.directory()).unwrap();
+    }
+
+    #[test]
+    fn checkpoint_retries_collisions_without_touching_stale_entries() {
+        let storage = checkpoint_in_new_dir();
+        let stale = storage.temporary_path(0, 0);
+        std::fs::write(&stale, b"abandoned").unwrap();
+        #[cfg(unix)]
+        let link = storage.temporary_path(0, 1);
+        #[cfg(unix)]
+        std::os::unix::fs::symlink(&stale, &link).unwrap();
+
+        storage.replace_with_nonce(b"saved", 0).unwrap();
+
+        assert_eq!(std::fs::read(&storage.path).unwrap(), b"saved");
+        #[cfg(unix)]
+        assert_eq!(std::fs::read_link(link).unwrap(), stale);
+        assert_eq!(std::fs::read(stale).unwrap(), b"abandoned");
+        std::fs::remove_dir_all(storage.directory()).unwrap();
+    }
+
+    #[test]
+    fn checkpoint_collision_limit_preserves_previous_contents() {
+        let storage = checkpoint_in_new_dir();
+        std::fs::write(&storage.path, b"saved").unwrap();
+
+        for attempt in 0..CHECKPOINT_ATTEMPTS {
+            let path = storage.temporary_path(0, attempt);
+            std::fs::write(path, [attempt]).unwrap();
+        }
+
+        let error = storage.replace_with_nonce(b"new", 0).unwrap_err();
+        assert_eq!(error.kind(), io::ErrorKind::AlreadyExists);
+        assert_eq!(std::fs::read(&storage.path).unwrap(), b"saved");
+
+        for attempt in 0..CHECKPOINT_ATTEMPTS {
+            let path = storage.temporary_path(0, attempt);
+            assert_eq!(std::fs::read(path).unwrap(), [attempt]);
+        }
+
+        std::fs::remove_dir_all(storage.directory()).unwrap();
+    }
+
+    #[test]
+    fn failed_checkpoint_rename_removes_only_the_new_temporary() {
+        let storage = checkpoint_in_new_dir();
+        std::fs::create_dir(&storage.path).unwrap();
+        let stale = storage.temporary_path(0, 0);
+        std::fs::write(&stale, b"abandoned").unwrap();
+
+        assert!(storage.replace_with_nonce(b"new", 0).is_err());
+        assert!(storage.path.is_dir());
+        assert_eq!(std::fs::read(stale).unwrap(), b"abandoned");
+        assert_eq!(std::fs::read_dir(storage.directory()).unwrap().count(), 2);
+        std::fs::remove_dir_all(storage.directory()).unwrap();
+    }
+
+    #[test]
+    fn checkpoints_serialize_writers_and_replace_private_files() {
+        let dir = std::env::temp_dir().join(format!("publisher-storage-{}", std::process::id()));
+        std::fs::create_dir(&dir).unwrap();
+        let checkpoint_dir = dir.join("publisher");
+        let path = checkpoint_dir.join("checkpoint.json");
+        let storage = FileStorage::new(path.clone());
+        let lock = storage.lock().unwrap();
+        assert!(storage.lock().is_err());
+        storage.write_checkpoint(b"pending", 8).unwrap();
+        assert!(storage.write_checkpoint(b"overflow!", 8).is_err());
+        assert_eq!(storage.read_checkpoint(8).unwrap().unwrap(), b"pending");
+        storage.write_checkpoint(b"saved", 8).unwrap();
+        assert_eq!(storage.read_checkpoint(8).unwrap().unwrap(), b"saved");
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            assert_eq!(path.metadata().unwrap().permissions().mode() & 0o777, 0o600);
+            assert_eq!(
+                checkpoint_dir.metadata().unwrap().permissions().mode() & 0o777,
+                0o700
+            );
+        }
+        drop(lock);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
 }
