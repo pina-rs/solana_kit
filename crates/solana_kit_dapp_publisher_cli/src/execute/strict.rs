@@ -5,13 +5,16 @@ use serde_json::{Value, json};
 use solana_kit_client::rest::Budgets;
 use solana_kit_core::{Address, Signature};
 use solana_kit_dapp_publisher::{
-    portal::{BackendPublicationBundle, BackendPublicationSession},
+    portal::{
+        BackendPublicationBundle, BackendPublicationSession, BackendRelease, BackendSignerAuthority,
+    },
     workflow::{ResumeTarget, Snapshot},
 };
 use std::{fs::File, io::Read};
 
 const FILE_LIMIT: usize = 16 * 1024;
 const SHA256_HEX_DIGITS: usize = 64;
+const CHECKPOINT_FIELDS: usize = 7;
 const INVALID: &str = "invalid --expect-release JSON";
 const UNCERTAIN: &str =
     "publication outcome is uncertain; reconcile the strict checkpoint before retrying";
@@ -63,6 +66,7 @@ impl Strict {
             .and_then(|file| file.take(FILE_LIMIT as u64 + 1).read_to_end(&mut bytes))
             .map_err(|_| "cannot read --expect-release file")?;
         let expected = parse(&bytes, signer)?;
+
         let checkpoint = match target {
             Some(target) => Some(resume_checkpoint(
                 workflow,
@@ -153,6 +157,7 @@ fn resume_checkpoint(
     let snapshot = Snapshot::decode(&data, budgets).map_err(|_| UNCERTAIN)?;
     let release = snapshot.release_id().ok_or(UNCERTAIN)?;
     let publication = snapshot.publication_session_id().ok_or(UNCERTAIN)?;
+
     let matches = match target {
         ResumeTarget::Release(id) => id == release,
         ResumeTarget::Session(id) => id == publication,
@@ -192,7 +197,9 @@ fn validate_floor(prior: &Value) -> Result<Stage, &'static str> {
     let mint = prior.get("mint").ok_or(UNCERTAIN)?;
     let signature = prior.get("signature").ok_or(UNCERTAIN)?;
 
-    if prior.as_object().is_none_or(|object| object.len() != 7)
+    if prior
+        .as_object()
+        .is_none_or(|object| object.len() != CHECKPOINT_FIELDS)
         || (submitted && minimum != Stage::Submitted)
     {
         return Err(UNCERTAIN);
@@ -235,6 +242,7 @@ fn parse(bytes: &[u8], signer: Address) -> Result<Value, String> {
     {
         return Err(INVALID.into());
     }
+
     for key in [
         "package",
         "version_name",
@@ -245,15 +253,7 @@ fn parse(bytes: &[u8], signer: Address) -> Result<Value, String> {
     ] {
         let value = expected[key].as_str().ok_or(INVALID)?;
 
-        let valid = match key {
-            "apk_sha256" | "certificate_sha256" => {
-                value.len() == SHA256_HEX_DIGITS && value.bytes().all(|b| b.is_ascii_hexdigit())
-            }
-            "app_mint" | "publisher" => value.parse::<Address>().is_ok(),
-            _ => !value.trim().is_empty() && value.trim() == value,
-        };
-
-        if !valid {
+        if !valid_release_field(key, value) {
             return Err(format!("invalid --expect-release field {key}"));
         }
     }
@@ -265,6 +265,17 @@ fn parse(bytes: &[u8], signer: Address) -> Result<Value, String> {
     Ok(expected)
 }
 
+fn valid_release_field(key: &str, value: &str) -> bool {
+    match key {
+        "apk_sha256" | "certificate_sha256" => {
+            value.len() == SHA256_HEX_DIGITS && value.bytes().all(|b| b.is_ascii_hexdigit())
+        }
+        "app_mint" | "publisher" => value.parse::<Address>().is_ok(),
+        "package" | "version_name" => !value.is_empty() && value.trim() == value,
+        _ => false,
+    }
+}
+
 /// Require the primary evidence and reject contradictions in any secondary source.
 /// Both installFile.sha256 and release.releaseFileHash can supply the APK digest.
 fn validate_bundle(expected: &Value, bundle: &BackendPublicationBundle) -> Result<(), String> {
@@ -272,17 +283,41 @@ fn validate_bundle(expected: &Value, bundle: &BackendPublicationBundle) -> Resul
     let authority = option(&bundle.signer_authority).ok_or("missing signer evidence")?;
     let dapp = option(&bundle.dapp);
     let install_hash = option(&bundle.install_file).and_then(|file| option(&file.sha256));
-    let release_hash = option(&release.release_file_hash);
+    let hash = option(&release.release_file_hash).or(install_hash);
+    require_evidence(expected, release, authority, hash)?;
 
+    for (key, value) in [
+        ("apk_sha256", install_hash),
+        ("package", dapp.and_then(|d| option(&d.android_package))),
+        ("app_mint", dapp.and_then(|d| option(&d.nft_mint_address))),
+        ("publisher", dapp.and_then(|d| option(&d.wallet_address))),
+        ("publisher", option(&authority.dapp_wallet_address)),
+        ("publisher", option(&authority.mint_signer)),
+    ] {
+        if value.is_some_and(|actual| expected[key] != actual.as_str()) {
+            return Err(format!("conflicting release evidence for {key}"));
+        }
+    }
+
+    Ok(())
+}
+
+fn require_evidence(
+    expected: &Value,
+    release: &BackendRelease,
+    authority: &BackendSignerAuthority,
+    hash: Option<&String>,
+) -> Result<(), String> {
     if option(&release.version_code).and_then(serde_json::Number::as_u64)
         != expected["version_code"].as_u64()
     {
         return Err("missing or mismatched version_code".into());
     }
+
     for (key, value) in [
         ("package", option(&release.android_package)),
         ("version_name", option(&release.version_name)),
-        ("apk_sha256", release_hash.or(install_hash)),
+        ("apk_sha256", hash),
         (
             "certificate_sha256",
             option(&release.certificate_fingerprint),
@@ -296,18 +331,7 @@ fn validate_bundle(expected: &Value, bundle: &BackendPublicationBundle) -> Resul
             return Err(format!("missing or mismatched release evidence for {key}"));
         }
     }
-    for (key, value) in [
-        ("apk_sha256", install_hash),
-        ("package", dapp.and_then(|d| option(&d.android_package))),
-        ("app_mint", dapp.and_then(|d| option(&d.nft_mint_address))),
-        ("publisher", dapp.and_then(|d| option(&d.wallet_address))),
-        ("publisher", option(&authority.dapp_wallet_address)),
-        ("publisher", option(&authority.mint_signer)),
-    ] {
-        if value.is_some_and(|actual| expected[key] != actual.as_str()) {
-            return Err(format!("conflicting release evidence for {key}"));
-        }
-    }
+
     Ok(())
 }
 
@@ -317,22 +341,13 @@ fn validate_session(
     stage: Stage,
     bundle: &BackendPublicationBundle,
 ) -> Result<(), String> {
-    let mint = text(&session.expected_mint_address);
-    let release_mint = option(&bundle.release).and_then(|release| text(&release.nft_mint_address));
-
     if stage == Stage::Failed || text(&session.stage) != stage_name(stage) {
         return Err(UNCERTAIN.into());
     }
 
-    if mint.zip(release_mint).is_some_and(|(a, b)| a != b)
-        || (stage == Stage::PreparedForMint && release_mint.is_some())
-        || (stage != Stage::PreparedForMint
-            && mint
-                .or(release_mint)
-                .is_none_or(|m| m.parse::<Address>().is_err()))
-    {
-        return Err(UNCERTAIN.into());
-    }
+    let mint = text(&session.expected_mint_address);
+    let release_mint = option(&bundle.release).and_then(|release| text(&release.nft_mint_address));
+    validate_release_mint(stage, mint, release_mint)?;
 
     for (minimum, field) in [
         (Stage::MintSubmitted, &session.mint_transaction_signature),
@@ -346,6 +361,24 @@ fn validate_session(
         if rank(stage) < rank(minimum) && option(field).is_some() {
             return Err(UNCERTAIN.into());
         }
+    }
+
+    Ok(())
+}
+
+fn validate_release_mint(
+    stage: Stage,
+    mint: Option<&str>,
+    release_mint: Option<&str>,
+) -> Result<(), String> {
+    if mint.zip(release_mint).is_some_and(|(a, b)| a != b)
+        || (stage == Stage::PreparedForMint && release_mint.is_some())
+        || (stage != Stage::PreparedForMint
+            && mint
+                .or(release_mint)
+                .is_none_or(|address| address.parse::<Address>().is_err()))
+    {
+        return Err(UNCERTAIN.into());
     }
 
     Ok(())

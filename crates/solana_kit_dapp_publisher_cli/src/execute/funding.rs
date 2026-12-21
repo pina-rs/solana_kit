@@ -1,4 +1,4 @@
-//! Caller-visible SOL funding preflight warnings for the CLI boundary.
+//! SOL funding preflight for strict and ordinary publication.
 
 use solana_kit_dapp_publisher::{
     FundingCheck, check_signer_balance, format_sol_amount, resolve_funding_rpc_url,
@@ -25,25 +25,34 @@ pub(super) fn funding_preflight(
 
 fn check_balance(address: &str, result: Result<u64, String>, strict: bool) -> Result<(), String> {
     match result {
-        Ok(balance) => match check_signer_balance(address, balance) {
-            Ok(FundingCheck::Sufficient { .. }) => Ok(()),
-            Ok(FundingCheck::Insufficient { balance, required }) => Err(format!(
-                "signer {address} has {} SOL, but publishing needs at least {} SOL before it starts",
-                format_sol_amount(balance),
-                format_sol_amount(required)
-            )),
+        Ok(balance) => validate_balance(address, balance, strict),
 
-            Err(_) if strict => Err("invalid signer for strict funding preflight".into()),
-            Err(_) => {
-                warn_address();
-
-                Ok(())
-            }
-        },
-
-        Err(error) if strict => Err(format!("strict funding preflight failed: {error}")),
+        Err(_) if strict => Err("strict funding preflight could not confirm the balance".into()),
         Err(_) => {
             warn_balance();
+
+            Ok(())
+        }
+    }
+}
+
+fn validate_balance(address: &str, balance: u64, strict: bool) -> Result<(), String> {
+    match check_signer_balance(address, balance) {
+        Ok(FundingCheck::Sufficient { .. }) => Ok(()),
+
+        Ok(FundingCheck::Insufficient { .. }) if strict => {
+            Err("insufficient SOL for strict funding preflight".into())
+        }
+
+        Ok(FundingCheck::Insufficient { balance, required }) => Err(format!(
+            "signer {address} has {} SOL, but publishing needs at least {} SOL before it starts",
+            format_sol_amount(balance),
+            format_sol_amount(required)
+        )),
+
+        Err(_) if strict => Err("invalid signer for strict funding preflight".into()),
+        Err(_) => {
+            warn_address();
 
             Ok(())
         }
@@ -127,10 +136,15 @@ mod tests {
         let signer = "11111111111111111111111111111111";
         assert!(funding_preflight(signer, true, None, true).is_err());
         assert!(funding_preflight(signer, true, None, false).is_ok());
-        assert!(check_balance(signer, Err("offline".into()), true).is_err());
+        let failure = check_balance(signer, Err("private RPC detail".into()), true).unwrap_err();
+        assert!(!failure.contains("private RPC detail"));
         assert!(check_balance(signer, Err("offline".into()), false).is_ok());
         assert!(check_balance("invalid", Ok(MINIMUM), true).is_err());
-        assert!(check_balance(signer, Ok(MINIMUM - 1), true).is_err());
+        assert!(check_balance("invalid", Ok(MINIMUM), false).is_ok());
+
+        let insufficient = check_balance(signer, Ok(MINIMUM - 1), true).unwrap_err();
+        assert!(!insufficient.contains(signer));
+        assert!(check_balance(signer, Ok(MINIMUM - 1), false).is_err());
         assert!(check_balance(signer, Ok(MINIMUM), true).is_ok());
     }
 

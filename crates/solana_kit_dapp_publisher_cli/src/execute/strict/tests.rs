@@ -14,15 +14,20 @@ fn expected() -> Value {
 }
 
 fn bundle() -> Value {
-    let e = expected();
+    let release = expected();
     json!({
         "release": {
-            "androidPackage": e["package"], "versionName": e["version_name"], "versionCode": e["version_code"],
-            "releaseFileHash": e["apk_sha256"], "certificateFingerprint": e["certificate_sha256"]
+            "androidPackage": release["package"],
+            "versionName": release["version_name"],
+            "versionCode": release["version_code"],
+            "releaseFileHash": release["apk_sha256"],
+            "certificateFingerprint": release["certificate_sha256"]
         },
         "signerAuthority": {
-            "requiredSigner": e["publisher"], "feePayer": e["publisher"], "appMintAddress": e["app_mint"],
-            "collectionAuthority": e["publisher"]
+            "requiredSigner": release["publisher"],
+            "feePayer": release["publisher"],
+            "appMintAddress": release["app_mint"],
+            "collectionAuthority": release["publisher"]
         }
     })
 }
@@ -38,14 +43,15 @@ fn strict_json_requires_exact_fields_types_and_loaded_publisher() {
     assert!(parse(bytes.as_bytes(), Address::from_bytes([9; 32])).is_err());
     let duplicate = bytes.replacen('{', r#"{"package":"test.fixture","#, 1);
     assert!(parse(duplicate.as_bytes(), signer()).is_err());
+
     for (field, value) in [
         ("version_code", json!(0)),
         ("version_code", json!(1.1)),
         ("version_code", json!("1")),
         ("package", json!("  ")),
         ("version_name", Value::Null),
-        ("apk_sha256", json!("f".repeat(63))),
-        ("certificate_sha256", json!("z".repeat(64))),
+        ("apk_sha256", json!("f".repeat(SHA256_HEX_DIGITS - 1))),
+        ("certificate_sha256", json!("z".repeat(SHA256_HEX_DIGITS))),
         ("app_mint", json!("?")),
         ("other", json!("ignored")),
     ] {
@@ -56,6 +62,7 @@ fn strict_json_requires_exact_fields_types_and_loaded_publisher() {
             "{field}"
         );
     }
+
     let mut incomplete = expected();
     incomplete.as_object_mut().unwrap().remove("package");
     assert!(parse(incomplete.to_string().as_bytes(), signer()).is_err());
@@ -93,6 +100,12 @@ fn strict_bundle_rejects_missing_or_changed_evidence_on_refetch() {
             "{field}"
         );
     }
+}
+
+#[test]
+fn strict_bundle_rejects_contradictory_secondary_evidence() {
+    let expected = expected();
+
     for (record, field) in [
         ("dapp", "walletAddress"),
         ("dapp", "nftMintAddress"),
@@ -204,6 +217,7 @@ impl solana_kit_client::rest::Transport<solana_kit_dapp_publisher::portal::Porta
             Some("publication.getPublicationBundle") => bundle(),
             _ => panic!("unexpected portal operation"),
         };
+
         std::future::ready(Ok(solana_kit_client::Reply {
             status: 200,
             body: json!({"result":{"data":payload}}).to_string().into_bytes(),
@@ -226,13 +240,18 @@ fn hydrate(storage: &mut FileStorage, stage: Stage) -> HydratedPublication {
     block_on(workflow.resume(ResumeTarget::Release("rel".into()))).unwrap()
 }
 
-#[test]
-fn strict_store_intent_blocks_stale_resume_across_checkpoint_reload() {
-    let dir = std::env::temp_dir().join(format!("publisher-strict-{}", std::process::id()));
+fn checkpoint_fixture(name: &str) -> (std::path::PathBuf, std::path::PathBuf, FileStorage) {
+    let dir = std::env::temp_dir().join(format!("publisher-{name}-{}", std::process::id()));
     std::fs::create_dir(&dir).unwrap();
     let manifest = dir.join("release.json");
     std::fs::write(&manifest, expected().to_string()).unwrap();
-    let mut storage = FileStorage::new(dir.join("checkpoint.json"));
+    let storage = FileStorage::new(dir.join("checkpoint.json"));
+    (dir, manifest, storage)
+}
+
+#[test]
+fn strict_store_intent_blocks_stale_resume_across_checkpoint_reload() {
+    let (dir, manifest, mut storage) = checkpoint_fixture("strict");
     let lock = storage.lock().unwrap();
     let target = ResumeTarget::Release("rel".into());
     let load = |storage: &FileStorage| {
@@ -240,6 +259,7 @@ fn strict_store_intent_blocks_stale_resume_across_checkpoint_reload() {
             .unwrap()
             .unwrap()
     };
+
     let mut guard = Strict::load(&storage, manifest.to_str(), signer(), None)
         .unwrap()
         .unwrap();
@@ -263,6 +283,7 @@ fn strict_store_intent_blocks_stale_resume_across_checkpoint_reload() {
     std::fs::write(&manifest, changed.to_string()).unwrap();
     assert!(Strict::load(&storage, manifest.to_str(), signer(), Some(&target)).is_err());
     std::fs::write(&manifest, expected().to_string()).unwrap();
+
     let mut resumed = load(&storage);
     assert!(
         resumed
@@ -274,19 +295,16 @@ fn strict_store_intent_blocks_stale_resume_across_checkpoint_reload() {
         .observe(&hydrate(&mut storage, Stage::Submitted))
         .unwrap();
     assert_eq!(load(&storage).checkpoint.unwrap()["submitted"], true);
+
     drop(lock);
     std::fs::remove_dir_all(dir).unwrap();
 }
 
 #[test]
 fn strict_resume_requires_both_local_records_and_the_selected_identity() {
-    let dir = std::env::temp_dir().join(format!("publisher-pair-{}", std::process::id()));
-    std::fs::create_dir(&dir).unwrap();
-    let manifest = dir.join("release.json");
+    let (dir, manifest, mut storage) = checkpoint_fixture("pair");
     let workflow = dir.join("checkpoint.json");
     let strict = dir.join("strict.json");
-    std::fs::write(&manifest, expected().to_string()).unwrap();
-    let mut storage = FileStorage::new(workflow.clone());
     let lock = storage.lock().unwrap();
 
     let target = ResumeTarget::Session("pub".into());
