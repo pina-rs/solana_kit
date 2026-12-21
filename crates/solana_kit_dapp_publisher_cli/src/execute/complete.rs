@@ -1,7 +1,7 @@
 //! Caller-driven mint, verification, attestation and store completion stages.
 
 use super::{
-    FileStorage, HttpUploader, PortalTransport, SystemClock, block_on, mint_of, option,
+    FileStorage, HttpUploader, PortalTransport, Strict, SystemClock, block_on, mint_of, option,
     random_digits, rank, text,
 };
 use base64::{Engine as _, engine::general_purpose::STANDARD};
@@ -51,10 +51,22 @@ pub(super) fn complete(
     client: &Client<PortalTransport>,
     keypair: &Keypair,
     whats_new: Option<&str>,
+    mut strict: Option<Strict>,
 ) -> Result<super::Summary, String> {
+    if let Some(guard) = &mut strict {
+        guard.observe(&hydrated)?;
+    }
+
     let authorities = authorities(&hydrated)?;
     let details = release_details(&hydrated)?;
-    let release_mint = advance_release(workflow, &mut hydrated, &details, &authorities, keypair)?;
+    let release_mint = advance_release(
+        workflow,
+        &mut hydrated,
+        &details,
+        &authorities,
+        keypair,
+        &mut strict,
+    )?;
     let ticket = advance_store(
         workflow,
         &hydrated,
@@ -62,6 +74,7 @@ pub(super) fn complete(
         keypair,
         whats_new,
         details.notes.as_deref(),
+        &mut strict,
     )?;
 
     Ok(super::Summary {
@@ -77,37 +90,42 @@ fn advance_release(
     details: &ReleaseDetails,
     authorities: &Authorities,
     keypair: &Keypair,
+    strict: &mut Option<Strict>,
 ) -> Result<Option<String>, String> {
     let mut release_mint = mint_of(hydrated);
 
     if rank(hydrated.stage()) < rank(Stage::MintSubmitted) {
-        let (next, mint) = submit_release_mint(workflow, hydrated, details, authorities, keypair)?;
-        *hydrated = next;
+        let mint = submit_release_mint(workflow, hydrated, details, authorities, keypair, strict)?;
+        *hydrated = wait_for(workflow, Stage::MintSubmitted, strict)?;
         release_mint = Some(mint);
     }
 
     if rank(hydrated.stage()) < rank(Stage::MintSaved) {
-        *hydrated = save_release_data(
+        save_release_data(
             workflow,
             hydrated,
             details,
             authorities,
             release_mint.as_deref(),
         )?;
+        *hydrated = wait_for(workflow, Stage::MintSaved, strict)?;
     }
 
     if rank(hydrated.stage()) < rank(Stage::VerificationSubmitted) {
-        *hydrated = verify_collection(
+        verify_collection(
             workflow,
             hydrated,
             authorities,
             keypair,
             release_mint.as_deref(),
+            strict,
         )?;
+        *hydrated = wait_for(workflow, Stage::VerificationSubmitted, strict)?;
     }
 
     if rank(hydrated.stage()) < rank(Stage::Verified) {
-        *hydrated = mark_verified(workflow, hydrated)?;
+        mark_verified(workflow, hydrated)?;
+        *hydrated = wait_for(workflow, Stage::Verified, strict)?;
     }
 
     Ok(release_mint)
@@ -120,19 +138,36 @@ fn advance_store(
     keypair: &Keypair,
     whats_new: Option<&str>,
     release_notes: Option<&str>,
+    strict: &mut Option<Strict>,
 ) -> Result<Option<String>, String> {
     if rank(hydrated.stage()) >= rank(Stage::Submitted) {
-        return Ok(None);
+        return Ok(strict
+            .as_ref()
+            .and_then(|_| text(&hydrated.backend_session().hubspot_ticket_id))
+            .map(str::to_owned));
     }
 
-    submit_store(
-        workflow,
-        hydrated,
-        client,
-        keypair,
-        whats_new,
-        release_notes,
-    )
+    let attestation = create_attestation(client, keypair)?;
+
+    if let Some(guard) = strict {
+        guard.record(
+            hydrated,
+            Stage::Submitted,
+            mint_of(hydrated).as_deref(),
+            None,
+        )?;
+    }
+
+    let ticket = submit_store(workflow, hydrated, attestation, whats_new, release_notes)?;
+
+    if strict.is_some() {
+        let submitted = wait_for(workflow, Stage::Submitted, strict)?;
+        return Ok(text(&submitted.backend_session().hubspot_ticket_id)
+            .map(str::to_owned)
+            .or(ticket));
+    }
+
+    Ok(ticket)
 }
 
 fn authorities(hydrated: &HydratedPublication) -> Result<Authorities, String> {
@@ -196,7 +231,8 @@ fn submit_release_mint(
     details: &ReleaseDetails,
     authorities: &Authorities,
     keypair: &Keypair,
-) -> Result<(HydratedPublication, String), String> {
+    strict: &mut Option<Strict>,
+) -> Result<String, String> {
     let prepared = block_on(workflow.prepare_release_mint(
         hydrated,
         MintPreparation {
@@ -208,6 +244,11 @@ fn submit_release_mint(
     ))
     .map_err(|error| format!("release mint preparation failed: {error:?}"))?;
     let mint = prepared.mint_address.clone();
+
+    if strict.is_some() && mint_of(hydrated).is_some_and(|expected| expected != mint) {
+        return Err("prepared mint differs from the publication session".into());
+    }
+
     let signed = sign_release_mint(
         &prepared,
         keypair,
@@ -216,14 +257,15 @@ fn submit_release_mint(
         hydrated.metadata_uri(),
     )?;
 
-    block_on(workflow.submit_signed_transaction(
+    submit_transaction(
+        workflow,
         hydrated,
         TransactionPurpose::ReleaseMint,
-        &signed,
-    ))
-    .map_err(|error| format!("release mint submission failed: {error:?}"))?;
-
-    Ok((wait_for(workflow, Stage::MintSubmitted)?, mint))
+        &mint,
+        signed,
+        strict,
+    )?;
+    Ok(mint)
 }
 
 fn save_release_data(
@@ -232,7 +274,7 @@ fn save_release_data(
     details: &ReleaseDetails,
     authorities: &Authorities,
     release_mint: Option<&str>,
-) -> Result<HydratedPublication, String> {
+) -> Result<(), String> {
     let mint = required_mint(release_mint)?;
     let signature = text(&hydrated.backend_session().mint_transaction_signature)
         .ok_or("publication session lacks the mint signature")?;
@@ -251,7 +293,7 @@ fn save_release_data(
     ))
     .map_err(|error| format!("release data save failed: {error:?}"))?;
 
-    wait_for(workflow, Stage::MintSaved)
+    Ok(())
 }
 
 fn verify_collection(
@@ -260,7 +302,8 @@ fn verify_collection(
     authorities: &Authorities,
     keypair: &Keypair,
     release_mint: Option<&str>,
-) -> Result<HydratedPublication, String> {
+    strict: &mut Option<Strict>,
+) -> Result<(), String> {
     let prepared =
         block_on(workflow.prepare_collection_verification(hydrated, &authorities.payer_text))
             .map_err(|error| format!("collection verification preparation failed: {error:?}"))?;
@@ -283,35 +326,64 @@ fn verify_collection(
         authority,
     )?;
 
-    block_on(workflow.submit_signed_transaction(
+    submit_transaction(
+        workflow,
         hydrated,
         TransactionPurpose::CollectionVerification,
-        &signed,
-    ))
-    .map_err(|error| format!("collection verification submission failed: {error:?}"))?;
+        &mint.to_string(),
+        signed,
+        strict,
+    )
+}
 
-    wait_for(workflow, Stage::VerificationSubmitted)
+fn submit_transaction(
+    workflow: &mut Workflow<'_, PortalTransport, HttpUploader, FileStorage, SystemClock>,
+    hydrated: &HydratedPublication,
+    purpose: TransactionPurpose,
+    mint: &str,
+    signed: SignedTransaction,
+    strict: &mut Option<Strict>,
+) -> Result<(), String> {
+    let (minimum, label) = match purpose {
+        TransactionPurpose::ReleaseMint => (Stage::MintSubmitted, "release mint"),
+        TransactionPurpose::CollectionVerification => {
+            (Stage::VerificationSubmitted, "collection verification")
+        }
+    };
+
+    if let Some(guard) = strict {
+        guard.record(hydrated, minimum, Some(mint), Some(&signed.signature))?;
+    }
+
+    let result = block_on(workflow.submit_signed_transaction(hydrated, purpose, &signed.wire))
+        .map_err(|error| format!("{label} submission failed: {error:?}"))?;
+
+    if strict.is_some() && result.transaction_signature != signed.signature {
+        return Err(format!(
+            "{label} signature mismatch; reconcile before retrying"
+        ));
+    }
+
+    Ok(())
 }
 
 fn mark_verified(
     workflow: &mut Workflow<'_, PortalTransport, HttpUploader, FileStorage, SystemClock>,
     hydrated: &HydratedPublication,
-) -> Result<HydratedPublication, String> {
+) -> Result<(), String> {
     block_on(workflow.mark_collection_verified(hydrated))
         .map_err(|error| format!("collection verification acknowledgement failed: {error:?}"))?;
 
-    wait_for(workflow, Stage::Verified)
+    Ok(())
 }
 
 fn submit_store(
     workflow: &mut Workflow<'_, PortalTransport, HttpUploader, FileStorage, SystemClock>,
     hydrated: &HydratedPublication,
-    client: &Client<PortalTransport>,
-    keypair: &Keypair,
+    attestation: StoreAttestation,
     whats_new: Option<&str>,
     release_notes: Option<&str>,
 ) -> Result<Option<String>, String> {
-    let attestation = create_attestation(client, keypair)?;
     let result = block_on(workflow.submit_to_store(
         hydrated,
         StoreSubmission {
@@ -334,9 +406,12 @@ fn required_mint(release_mint: Option<&str>) -> Result<&str, String> {
     release_mint.ok_or_else(|| "publication did not resolve a release mint".into())
 }
 
+/// Check each poll for changes. Only a sufficiently advanced stage can satisfy
+/// a persisted submission intent and permit the next signature.
 fn wait_for(
     workflow: &mut Workflow<'_, PortalTransport, HttpUploader, FileStorage, SystemClock>,
     minimum: Stage,
+    strict: &mut Option<Strict>,
 ) -> Result<HydratedPublication, String> {
     for _ in 0..STAGE_ATTEMPTS {
         let hydrated = block_on(workflow.resume(ResumeTarget::Snapshot))
@@ -347,7 +422,15 @@ fn wait_for(
         }
 
         if rank(hydrated.stage()) >= rank(minimum) {
+            if let Some(guard) = strict {
+                guard.observe(&hydrated)?;
+            }
+
             return Ok(hydrated);
+        }
+
+        if let Some(guard) = strict {
+            guard.validate(&hydrated)?;
         }
 
         std::thread::sleep(Duration::from_secs(STAGE_POLL_SECONDS));
@@ -356,13 +439,19 @@ fn wait_for(
     Err("publication did not advance to the next stage".into())
 }
 
+#[derive(Debug)]
+struct SignedTransaction {
+    wire: String,
+    signature: String,
+}
+
 fn sign_release_mint(
     prepared: &PreparedReleaseTransaction,
     keypair: &Keypair,
     authorities: &Authorities,
     name: &str,
     metadata_uri: &str,
-) -> Result<String, String> {
+) -> Result<SignedTransaction, String> {
     let blockhash = prepared
         .blockhash
         .parse::<Hash>()
@@ -396,7 +485,7 @@ fn sign_verification(
     nft_mint: Address,
     collection: Address,
     authority: Address,
-) -> Result<String, String> {
+) -> Result<SignedTransaction, String> {
     let blockhash = prepared
         .blockhash
         .parse::<Hash>()
@@ -421,7 +510,7 @@ fn sign_prepared(
     prepared: &str,
     policy: PublicationPolicy<'_>,
     keypair: &Keypair,
-) -> Result<String, String> {
+) -> Result<SignedTransaction, String> {
     if keypair.address() != policy.expected().signer {
         return Err("publication keypair does not match the expected signer".into());
     }
@@ -446,7 +535,10 @@ fn sign_prepared(
         .encode(true)
         .map_err(|error| format!("signed transaction encoding failed: {error:?}"))?;
 
-    Ok(STANDARD.encode(wire))
+    Ok(SignedTransaction {
+        wire: STANDARD.encode(wire),
+        signature: signature.to_string(),
+    })
 }
 
 fn create_attestation(

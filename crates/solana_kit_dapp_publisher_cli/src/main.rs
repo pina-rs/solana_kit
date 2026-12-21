@@ -206,6 +206,7 @@ OPTIONS:
     --api-key-env <NAME>      Environment variable containing the portal API key
     --api-key-stdin           Read the portal API key from piped stdin
     --keypair <PATH>          Solana CLI keypair JSON
+    --expect-release <FILE>   Require matching release JSON and funding on publish or resume
     --rpc-url <URL>           Funding preflight RPC URL
     --local-dev               Allow localhost portal endpoints
     --skip-self-update        Only valid with --local-dev

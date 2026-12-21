@@ -41,6 +41,8 @@ pub struct CliError(String);
 /// Parsed options for a new publication.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct NewVersionOptions {
+    /// Nonsecret release expectations checked before signing.
+    pub expect_release: Option<String>,
     /// Local APK path.
     pub apk_file: Option<String>,
     /// Remote HTTPS APK URL.
@@ -70,6 +72,8 @@ pub struct NewVersionOptions {
 /// Parsed options for resuming a publication.
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct ResumeOptions {
+    /// Nonsecret release expectations checked before signing.
+    pub expect_release: Option<String>,
     /// Release selector.
     pub release_id: Option<String>,
     /// Session selector.
@@ -140,6 +144,7 @@ impl fmt::Display for CliError {
 impl std::error::Error for CliError {}
 
 const VALUED: &[&str] = &[
+    "expect-release",
     "apk-file",
     "apk-url",
     "whats-new",
@@ -170,6 +175,15 @@ pub fn parse_flags(arguments: &[String]) -> Result<Flags, CliError> {
         }
 
         let value = parse_flag(arguments, &mut index, name, inline)?;
+
+        if name == "expect-release"
+            && (values.contains_key(name)
+                || value
+                    .as_deref()
+                    .is_none_or(|path| path.trim().is_empty() || path.starts_with("--")))
+        {
+            return Err(CliError("Provide one file for --expect-release.".into()));
+        }
 
         values.insert(name.to_owned(), value);
         index += 1;
@@ -218,6 +232,10 @@ fn parse_value(
             "Missing value for --{name}. Provide it as --{name} <value>."
         ))
     })?;
+
+    if next == "--expect-release" || next.starts_with("--expect-release=") {
+        return Err(CliError(format!("Missing value for --{name}.")));
+    }
     *index += 1;
 
     Ok(next.clone())
@@ -236,6 +254,7 @@ fn reject_boolean_value(name: &str, inline: Option<&str>) -> Result<(), CliError
 /// Builds new-version options from parsed flags.
 pub fn new_version_options(flags: &Flags) -> NewVersionOptions {
     NewVersionOptions {
+        expect_release: value(flags, "expect-release"),
         apk_file: value(flags, "apk-file"),
         apk_url: value(flags, "apk-url"),
         whats_new: value(flags, "whats-new"),
@@ -254,6 +273,7 @@ pub fn new_version_options(flags: &Flags) -> NewVersionOptions {
 /// Builds resume options from parsed flags.
 pub fn resume_options(flags: &Flags) -> ResumeOptions {
     ResumeOptions {
+        expect_release: value(flags, "expect-release"),
         release_id: value(flags, "release-id"),
         session_id: value(flags, "session-id"),
         resume_release: value(flags, "resume-release"),
@@ -582,6 +602,27 @@ mod tests {
                 .collect::<Vec<_>>(),
         )
         .unwrap()
+    }
+
+    #[test]
+    fn expect_release_is_explicit_and_unambiguous_for_both_commands() {
+        for parsed in [
+            flags(&["--expect-release", "app.json"]),
+            flags(&["--expect-release=app.json"]),
+        ] {
+            assert_eq!(
+                new_version_options(&parsed).expect_release.as_deref(),
+                Some("app.json")
+            );
+            assert_eq!(
+                resume_options(&parsed).expect_release.as_deref(),
+                Some("app.json")
+            );
+        }
+        assert!(parse_flags(&["--expect-release=".into()]).is_err());
+        assert!(parse_flags(&["--whats-new".into(), "--expect-release=a".into()]).is_err());
+        assert!(parse_flags(&["--expect-release".into(), "--verbose".into()]).is_err());
+        assert!(parse_flags(&["--expect-release=a".into(), "--expect-release=b".into()]).is_err());
     }
 
     #[test]

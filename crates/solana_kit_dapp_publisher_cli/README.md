@@ -53,6 +53,49 @@ The API key defaults to `DAPP_STORE_API_KEY`; use `--api-key-env` to select a
 different variable or `--api-key-stdin` to pipe it. `--local-dev` restricts the
 portal to localhost. See `solana-kit-publisher --help` for every flag.
 
+## Strict release checks
+
+Add `--expect-release release.json` to a new publication or `resume`. Provide
+all seven fields from a trusted build and publisher configuration. Replace
+the example values with your own public data.
+
+```json
+{
+  "package": "example.app",
+  "version_name": "2.0",
+  "version_code": 42,
+  "apk_sha256": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "certificate_sha256": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "app_mint": "11111111111111111111111111111111",
+  "publisher": "11111111111111111111111111111111"
+}
+```
+
+Use a positive integer version code, 64 hex digits per digest, and base58
+addresses. Text comparisons are case-sensitive. Duplicate and unknown fields
+are rejected. The CLI compares the portal's reported digest and certificate
+fingerprint against your file on every refresh. It does not inspect the APK
+certificate or verify the contents of hosted files independently.
+
+The required signer, collection authority, fee payer, loaded signer and any
+reported wallet or mint signer must match the publisher. The balance check
+must succeed before starting and when resuming with paid work remaining.
+With `--local-dev`, supply `--rpc-url` for those checks.
+
+Keep the same working directory and expectations when resuming. Alongside
+`checkpoint.json`, `.solana-kit-publisher/strict.json` records the expected
+release, session and release IDs, mint, signature, and minimum stage. A minimum
+stage of `Submitted` can indicate a pending request. Only `submitted: true`
+means the CLI observed the portal's explicit `Submitted` stage. A ticket ID
+is optional. If progress is uncertain, reconcile with the portal and check
+the recorded signature before attempting recovery. Keep both files intact.
+
+Strict resume requires both checkpoints from the same directory. Their release
+and publication session IDs must agree, and the selected ID must match. If the
+first run stops before writing `strict.json`, or either file is missing or
+damaged, reconcile the publication manually with the portal. The CLI cannot
+recover the last attempted submission from portal state alone.
+
 ## Behavior
 
 The CLI starts or resumes the caller-owned workflow, uploads a local APK through

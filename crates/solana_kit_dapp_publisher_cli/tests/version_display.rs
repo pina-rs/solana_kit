@@ -23,6 +23,7 @@ fn help_heading_reports_the_binary_package_version() {
     let heading = help.lines().next().expect("help must have a heading");
 
     assert_eq!(heading, format!("solana-kit-publisher {version}"));
+    assert!(help.contains("--expect-release <FILE>"));
 }
 
 fn output(arguments: &[&str]) -> String {
