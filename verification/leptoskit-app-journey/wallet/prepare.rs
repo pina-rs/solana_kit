@@ -219,8 +219,47 @@ fn guest(sdk: &Path, app: &Path) -> Result<Vec<(PathBuf, String)>> {
         contents = dependency_entry(&contents, dependency, "dependencies")?;
     }
 
+    contents = framework_pins(contents)?;
     edits.push((manifest, contents));
     Ok(edits)
+}
+
+/// Pin every framework crate the generated template reaches transitively to
+/// the reviewed release. `cfg(any())` contributes the version requirements to
+/// Cargo's resolver without compiling these crates on any target.
+fn framework_pins(contents: String) -> Result<String> {
+    let section = "target.'cfg(any())'.dependencies";
+    let marker = format!("[{section}]\n");
+    let entries: Vec<String> = framework::TRANSITIVE_PINS
+        .iter()
+        .map(|package| format!("{package} = {{ version = {:?} }}", framework::VERSION))
+        .collect();
+
+    if contents.contains(&marker) {
+        let mut contents = contents;
+
+        for entry in &entries {
+            contents = dependency_entry(&contents, &format!("{entry}\n"), section)?;
+        }
+
+        return Ok(contents);
+    }
+
+    let mut contents = contents;
+
+    if !contents.ends_with('\n') {
+        contents.push('\n');
+    }
+
+    contents.push('\n');
+    contents.push_str(&marker);
+
+    for entry in entries {
+        contents.push_str(&entry);
+        contents.push('\n');
+    }
+
+    Ok(contents)
 }
 
 fn guest_entry(original: &str) -> Result<String> {

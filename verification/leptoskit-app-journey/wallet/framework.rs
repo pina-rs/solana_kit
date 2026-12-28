@@ -4,6 +4,37 @@ use super::Result;
 /// The framework release used by the generated app.
 pub(super) const VERSION: &str = "=0.5.1";
 const ADAPTER_VERSION: &str = "=0.5.1";
+/// Framework crates the generated app reaches only transitively. Published
+/// patch releases after 0.5.1 move parts of this graph together, so pin these
+/// explicitly to [`VERSION`] and keep the generated app on one framework release.
+pub(super) const TRANSITIVE_PINS: [&str; 26] = [
+    "leptoskit_animation",
+    "leptoskit_apm",
+    "leptoskit_axum",
+    "leptoskit_canvas",
+    "leptoskit_codepush",
+    "leptoskit_config",
+    "leptoskit_db",
+    "leptoskit_db_macros",
+    "leptoskit_db_schema",
+    "leptoskit_devtools_protocol",
+    "leptoskit_email",
+    "leptoskit_gpu",
+    "leptoskit_l10n",
+    "leptoskit_log",
+    "leptoskit_macros",
+    "leptoskit_mcp_macros",
+    "leptoskit_plugin",
+    "leptoskit_reactive",
+    "leptoskit_rive",
+    "leptoskit_rive_runtime",
+    "leptoskit_router_macros",
+    "leptoskit_rpc_codegen",
+    "leptoskit_rpc_macros",
+    "leptoskit_trace",
+    "leptoskit_wire",
+    "leptoskit_yoga",
+];
 const SOURCE_KEYS: [&str; 8] = [
     "git",
     "path",
