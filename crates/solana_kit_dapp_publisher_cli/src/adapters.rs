@@ -10,7 +10,7 @@ use solana_kit_dapp_publisher::workflow::{SourceReader, Storage};
 use std::{
     fs::{File, OpenOptions},
     future::{Future, Ready},
-    io::{self, Write},
+    io::{self, Read, Write},
     path::{Path, PathBuf},
     pin::Pin,
     task::{Context, Poll},
@@ -402,15 +402,23 @@ impl SourceReader for FileSource {
 
     fn read<'a>(&'a self, token: &'a str, maximum: usize) -> Self::Read<'a> {
         let result = (|| {
-            let metadata = std::fs::metadata(token)
-                .map_err(|error| TransportError::with_source(TransportFailureKind::Io, error))?;
+            let io_error = |error| TransportError::with_source(TransportFailureKind::Io, error);
+            let mut file = File::open(token).map_err(io_error)?;
+            let length = file.metadata().map_err(io_error)?.len();
 
-            if metadata.len() > maximum as u64 {
+            if length > maximum as u64 {
                 return Err(TransportError::new(TransportFailureKind::BodyLimit));
             }
 
-            std::fs::read(token)
-                .map_err(|error| TransportError::with_source(TransportFailureKind::Io, error))
+            // Read from the same handle and probe for growth without enlarging the APK buffer.
+            let mut bytes = vec![0; length as usize];
+            file.read_exact(&mut bytes).map_err(io_error)?;
+
+            if file.read(&mut [0]).map_err(io_error)? != 0 {
+                return Err(TransportError::new(TransportFailureKind::BodyLimit));
+            }
+
+            Ok(bytes)
         })();
 
         std::future::ready(result)
@@ -496,6 +504,18 @@ mod tests {
         let dir = std::env::temp_dir().join(name);
         std::fs::create_dir(&dir).unwrap();
         FileStorage::new(dir.join("checkpoint.json"))
+    }
+
+    #[test]
+    fn local_apk_read_accepts_the_limit_and_rejects_one_more_byte() {
+        let path =
+            std::env::temp_dir().join(format!("publisher-{:016x}.apk", getrandom::u64().unwrap()));
+        let token = path.to_str().unwrap();
+        std::fs::write(&path, b"apk").unwrap();
+        assert_eq!(FileSource.read(token, 3).into_inner().unwrap(), b"apk");
+        let error = FileSource.read(token, 2).into_inner().unwrap_err();
+        assert_eq!(error.kind, TransportFailureKind::BodyLimit);
+        std::fs::remove_file(path).unwrap();
     }
 
     #[test]

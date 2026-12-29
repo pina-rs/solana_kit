@@ -121,6 +121,10 @@ must be query-free HTTPS and differ from presigned PUT capabilities. The feature
 preserves metadata schema 0.4.0, immutable APK hashing, six image header formats
 and exact public R2 reuse. It adds only portable URI parsing, with no HTTP client.
 
+Set `Limits::source_bytes` to a nonzero local APK budget up to 256 MiB
+(`Limits::MAX_APK_BYTES`). The same budget covers the read and the binary PUT.
+The separate `Limits::media_bytes` budget allows up to 64 MiB per decoded file.
+
 The 41 retained workflow bodies now return fallible outcomes in five shared
 groups appended after the unchanged 443-case prefix. The current v55/448
 identity includes the completion group and is checked in.

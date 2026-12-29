@@ -43,6 +43,10 @@ solana-kit-publisher \
   --keypair ~/.config/solana/id.json
 ```
 
+`--apk-file` accepts a nonempty APK up to 256 MiB (268,435,456 bytes). The CLI
+keeps one copy in memory for SHA-256 and the presigned PUT. Each decoded
+media file still has a 16 MiB limit.
+
 Resume an interrupted publication:
 
 ```sh
