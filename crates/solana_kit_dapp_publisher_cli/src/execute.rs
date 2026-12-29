@@ -37,7 +37,6 @@ const REQUEST_ID_DIGITS: usize = 32;
 const WORKFLOW_DEADLINE_MS: u64 = 120_000;
 const MAX_POLLS: usize = 60;
 const POLL_INTERVAL_MS: u64 = 2_000;
-const SOURCE_BYTES: usize = 64 * 1024 * 1024;
 const MEDIA_BYTES: usize = 16 * 1024 * 1024;
 const MEDIA_ITEMS: usize = 32;
 
@@ -280,7 +279,7 @@ fn limits() -> Result<Limits, String> {
         deadline: WORKFLOW_DEADLINE_MS,
         max_polls: MAX_POLLS,
         poll_interval_ms: POLL_INTERVAL_MS,
-        source_bytes: SOURCE_BYTES,
+        source_bytes: Limits::MAX_APK_BYTES,
         media_bytes: MEDIA_BYTES,
         media_items: MEDIA_ITEMS,
         snapshot: budgets,
@@ -385,6 +384,15 @@ pub fn path_exists(path: &str) -> bool {
 mod tests {
     use super::*;
     use solana_kit_core::crypto::ExportableKeypair;
+
+    #[test]
+    fn local_apk_budget_is_independent_of_media_and_json() {
+        let limits = limits().unwrap();
+        assert_eq!(limits.source_bytes, 256 * 1024 * 1024);
+        assert_eq!(limits.media_bytes, 16 * 1024 * 1024);
+        assert_eq!(limits.metadata.bytes, Budgets::default().bytes);
+        assert_eq!(limits.snapshot.bytes, Budgets::default().bytes);
+    }
 
     #[test]
     fn loads_a_solana_cli_keypair_json() {

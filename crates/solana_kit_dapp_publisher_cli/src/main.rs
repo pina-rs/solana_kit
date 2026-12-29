@@ -202,6 +202,7 @@ USAGE:
     solana-kit-publisher resume --session-id <ID> --keypair <PATH> [options]
 
 OPTIONS:
+    --apk-file <PATH>         Local APK up to 256 MiB
     --portal-url <URL>        Portal base URL (default: production or local-dev)
     --api-key-env <NAME>      Environment variable containing the portal API key
     --api-key-stdin           Read the portal API key from piped stdin
