@@ -159,6 +159,20 @@ fn assert_prepared(sandbox: &Sandbox, name: &str, runtime: NativeRuntime) {
                 .contains(&format!("version = {:?}", super::framework::VERSION))
         );
     }
+
+    let app_manifest = sandbox.read(&format!("{name}_app/Cargo.toml"));
+    assert!(
+        app_manifest.contains("[target.'cfg(any())'.dependencies]\n"),
+        "expected framework pin table"
+    );
+
+    for package in super::framework::TRANSITIVE_PINS {
+        let pin = format!(
+            "{package} = {{ version = {:?} }}",
+            super::framework::VERSION
+        );
+        assert!(app_manifest.contains(&pin), "missing pin for {package}");
+    }
 }
 
 fn prepare_twice(sandbox: &Sandbox, runtime: NativeRuntime) {
