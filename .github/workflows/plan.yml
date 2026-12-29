@@ -224,23 +224,23 @@ jobs:
         shell: bash
 
         run: |
-          monochange_dir="$RUNNER_TEMP/monochange-0.26.0"
+          monochange_dir="$RUNNER_TEMP/monochange-0.27.1"
 
           mkdir "$monochange_dir"
 
           curl --fail --location --silent --show-error \
-            https://github.com/monochange/monochange/releases/download/v0.26.0/\
-          monochange-x86_64-unknown-linux-gnu-v0.26.0.tar.gz \
+            https://github.com/monochange/monochange/releases/download/v0.27.1/\
+          monochange-x86_64-unknown-linux-gnu-v0.27.1.tar.gz \
             --output "$monochange_dir/monochange.tar.gz"
 
-          printf '%s  %s\n' ed0b6a5b524a2bb91648c8ad528dce39ea1bc7307e69284e63bd8c404b2174e0 \
+          printf '%s  %s\n' 000cc1024223c35a9bc6ff6afd5e49d0625926d45d96319de960d1f083fec4bb \
             "$monochange_dir/monochange.tar.gz" | sha256sum --check --strict
 
           tar -xzf "$monochange_dir/monochange.tar.gz" -C "$monochange_dir"
 
           export PATH="$monochange_dir:$PATH"
 
-          test "$(monochange --version)" = 'monochange 0.26.0'
+          test "$(monochange --version)" = 'monochange 0.27.1'
 
           monochange check
 

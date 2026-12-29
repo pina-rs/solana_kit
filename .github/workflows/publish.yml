@@ -46,7 +46,7 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
-  MONOCHANGE_VERSION: "0.26.0"
+  MONOCHANGE_VERSION: "0.27.1"
   CARGO_HTTP_USER_AGENT: solana-kit-publishing
   GIT_HTTP_USER_AGENT: solana-kit-publishing
 
@@ -102,7 +102,7 @@ jobs:
             "${base}/${release}/${archive}" \
             --output "$directory/monochange.tar.gz"
 
-          printf '%s  %s\n' ed0b6a5b524a2bb91648c8ad528dce39ea1bc7307e69284e63bd8c404b2174e0 \
+          printf '%s  %s\n' 000cc1024223c35a9bc6ff6afd5e49d0625926d45d96319de960d1f083fec4bb \
             "$directory/monochange.tar.gz" | sha256sum --check --strict
 
           tar -xzf "$directory/monochange.tar.gz" -C "$directory"
@@ -231,7 +231,7 @@ jobs:
             "${base}/${release}/${archive}" \
             --output "$directory/monochange.tar.gz"
 
-          printf '%s  %s\n' ed0b6a5b524a2bb91648c8ad528dce39ea1bc7307e69284e63bd8c404b2174e0 \
+          printf '%s  %s\n' 000cc1024223c35a9bc6ff6afd5e49d0625926d45d96319de960d1f083fec4bb \
             "$directory/monochange.tar.gz" | sha256sum --check --strict
 
           tar -xzf "$directory/monochange.tar.gz" -C "$directory"
@@ -281,7 +281,7 @@ jobs:
             "${base}/${release}/${archive}" \
             --output "$directory/monochange.tar.gz"
 
-          printf '%s  %s\n' ed0b6a5b524a2bb91648c8ad528dce39ea1bc7307e69284e63bd8c404b2174e0 \
+          printf '%s  %s\n' 000cc1024223c35a9bc6ff6afd5e49d0625926d45d96319de960d1f083fec4bb \
             "$directory/monochange.tar.gz" | sha256sum --check --strict
 
           tar -xzf "$directory/monochange.tar.gz" -C "$directory"
@@ -355,7 +355,7 @@ jobs:
             "${base}/${release}/${archive}" \
             --output "$directory/monochange.tar.gz"
 
-          printf '%s  %s\n' ed0b6a5b524a2bb91648c8ad528dce39ea1bc7307e69284e63bd8c404b2174e0 \
+          printf '%s  %s\n' 000cc1024223c35a9bc6ff6afd5e49d0625926d45d96319de960d1f083fec4bb \
             "$directory/monochange.tar.gz" | sha256sum --check --strict
 
           tar -xzf "$directory/monochange.tar.gz" -C "$directory"
@@ -466,15 +466,15 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          directory="$RUNNER_TEMP/monochange-0.26.0"
+          directory="$RUNNER_TEMP/monochange-0.27.1"
           mkdir -p "$directory"
 
           curl --fail --location --silent --show-error \
-            https://github.com/monochange/monochange/releases/download/v0.26.0/\
-          monochange-x86_64-unknown-linux-gnu-v0.26.0.tar.gz \
+            https://github.com/monochange/monochange/releases/download/v0.27.1/\
+          monochange-x86_64-unknown-linux-gnu-v0.27.1.tar.gz \
             --output "$directory/monochange.tar.gz"
 
-          printf '%s  %s\n' ed0b6a5b524a2bb91648c8ad528dce39ea1bc7307e69284e63bd8c404b2174e0 \
+          printf '%s  %s\n' 000cc1024223c35a9bc6ff6afd5e49d0625926d45d96319de960d1f083fec4bb \
             "$directory/monochange.tar.gz" | sha256sum --check --strict
 
           tar -xzf "$directory/monochange.tar.gz" -C "$directory"
