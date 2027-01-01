@@ -5,7 +5,7 @@ use serde::{Deserialize, Deserializer};
 use serde_json::value::RawValue;
 use solana_kit_core::Address;
 
-/// A compiled instruction with checked integer widths and decoded base58 data.
+/// A compiled instruction with checked integer widths and decoded instruction data.
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct CompiledInstruction {
@@ -14,14 +14,35 @@ pub struct CompiledInstruction {
     /// Indices in the resolved account list.
     pub accounts: Vec<u8>,
     /// Opaque instruction bytes; no program interpretation is implied.
-    #[serde(deserialize_with = "base58")]
+    #[serde(deserialize_with = "instruction_data")]
     pub data: Vec<u8>,
     /// Invocation depth, absent on older nodes and null when unavailable.
     #[serde(default)]
     pub stack_height: Presence<Option<u32>>,
 }
-pub(crate) fn base58<'de, D: Deserializer<'de>>(d: D) -> Result<Vec<u8>, D::Error> {
-    bs58::decode(String::deserialize(d)?)
+
+pub(crate) fn instruction_data<'de, D: Deserializer<'de>>(d: D) -> Result<Vec<u8>, D::Error> {
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Wire {
+        Text(String),
+        Tagged(String, String),
+    }
+
+    match Wire::deserialize(d)? {
+        Wire::Text(text) => decode_base58::<D>(&text),
+        Wire::Tagged(text, encoding) if encoding == "base58" => decode_base58::<D>(&text),
+        Wire::Tagged(text, encoding) if encoding == "base64" => {
+            crate::serde_wire::decode_base64(&text).map_err(serde::de::Error::custom)
+        }
+        Wire::Tagged(_, _) => Err(serde::de::Error::custom(
+            "unsupported instruction data encoding",
+        )),
+    }
+}
+
+fn decode_base58<'de, D: Deserializer<'de>>(text: &str) -> Result<Vec<u8>, D::Error> {
+    bs58::decode(text)
         .into_vec()
         .map_err(serde::de::Error::custom)
 }
@@ -35,8 +56,8 @@ pub struct PartiallyDecodedInstruction {
     /// Ordered resolved accounts, including duplicates.
     #[serde(deserialize_with = "addresses")]
     pub accounts: Vec<Address>,
-    /// Opaque base58-decoded program input.
-    #[serde(deserialize_with = "base58")]
+    /// Opaque decoded program input.
+    #[serde(deserialize_with = "instruction_data")]
     pub data: Vec<u8>,
     /// Invocation depth.
     #[serde(default)]

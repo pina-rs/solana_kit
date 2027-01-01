@@ -10,6 +10,16 @@ use crate::{
 use serde::{Deserialize, Serialize, Serializer};
 use solana_kit_core::{Hash, Signature};
 
+/// Instruction-data representation requested from getTransaction and getBlock.
+#[derive(Debug, Clone, Copy, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum InstructionDataEncoding {
+    /// Base58 strings, matching the node's historical default.
+    Base58,
+    /// `[data, "base64"]` tuples on endpoints that support the option.
+    Base64,
+}
+
 /// Complete transaction read configuration; omission preserves server defaults.
 #[derive(Debug, Default, Clone, Copy, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
@@ -23,6 +33,9 @@ pub struct TransactionReadConfig {
     /// Highest supported numbered version, currently zero or one.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub max_supported_transaction_version: Option<u8>,
+    /// Raw instruction-data representation. Omission keeps the node's base58 strings.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub instruction_data_encoding: Option<InstructionDataEncoding>,
 }
 impl TransactionReadConfig {
     pub(crate) fn validate(&self) -> Result<(), Error> {
@@ -129,6 +142,9 @@ pub struct BlockConfig {
     /// Transaction detail mode; server defaults to full.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub transaction_details: Option<TransactionDetails>,
+    /// Raw instruction-data representation. Omission keeps the node's base58 strings.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub instruction_data_encoding: Option<InstructionDataEncoding>,
 }
 /// Reads the requested block, returning null when unavailable.
 #[derive(Debug)]

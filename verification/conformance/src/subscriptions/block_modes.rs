@@ -13,6 +13,7 @@ fn request(details: tr::TransactionDetails) -> Block {
             max_supported_transaction_version: Some(1),
             rewards: Some(false),
             transaction_details: Some(details),
+            ..Default::default()
         })),
     )
 }

@@ -6,7 +6,7 @@ use crate::{
     methods::{Commitment, Contextual, Method, ReadConfig},
 };
 use serde::{Serialize, Serializer, ser::SerializeSeq};
-use solana_kit_core::{Address, Signature};
+use solana_kit_core::{Address, Hash, Signature};
 
 /// Wire encoding selected by the caller; independent of message version.
 #[derive(Debug, Clone, Copy, Serialize, PartialEq, Eq)]
@@ -131,10 +131,17 @@ impl Method for FeeForMessage<'_> {
 
 /// Optional commitment for an airdrop request.
 #[derive(Debug, Default, Clone, Copy, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
 pub struct AirdropConfig {
     /// Required commitment, or node default when omitted.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub commitment: Option<Commitment>,
+    /// Recent blockhash used to evaluate the airdrop.
+    #[serde(
+        skip_serializing_if = "Option::is_none",
+        serialize_with = "crate::serde_wire::serialize_optional_hash"
+    )]
+    pub recent_blockhash: Option<Hash>,
 }
 
 /// Requests an airdrop; never automatically retried by the client.
@@ -168,6 +175,12 @@ pub struct StatusesConfig {
     /// False stays explicit; absence preserves the node default.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub search_transaction_history: Option<bool>,
+    /// Confirmation level. The node default is processed; helpers must not inject one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub commitment: Option<Commitment>,
+    /// Minimum acceptable evaluation slot.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub min_context_slot: Option<u64>,
 }
 
 /// Reads positional statuses for at most 256 validated signatures.

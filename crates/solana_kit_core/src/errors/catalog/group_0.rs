@@ -39,6 +39,8 @@ impl ErrorCode {
     pub const JSON_RPC_METHOD_NOT_FOUND: Self = Self(-32601);
     /// Pinned `jsonRpcInvalidRequest` code.
     pub const JSON_RPC_INVALID_REQUEST: Self = Self(-32600);
+    /// `@solana/kit` 8.7.0 `jsonRpcServerErrorLeaderScheduleIdentityNotFound` code.
+    pub const JSON_RPC_SERVER_ERROR_LEADER_SCHEDULE_IDENTITY_NOT_FOUND: Self = Self(-32022);
     /// Pinned `jsonRpcServerErrorNoSlotHistory` code.
     pub const JSON_RPC_SERVER_ERROR_NO_SLOT_HISTORY: Self = Self(-32021);
     /// Pinned `jsonRpcServerErrorFilterTransactionNotFound` code.
@@ -145,6 +147,11 @@ pub(super) const DEFINITIONS: &[CodeDefinition] = &[
         code: ErrorCode::JSON_RPC_INVALID_REQUEST,
         name: "jsonRpcInvalidRequest",
         template: "JSON-RPC error: The JSON sent is not a valid Request object ($__serverMessage)",
+    },
+    CodeDefinition {
+        code: ErrorCode::JSON_RPC_SERVER_ERROR_LEADER_SCHEDULE_IDENTITY_NOT_FOUND,
+        name: "jsonRpcServerErrorLeaderScheduleIdentityNotFound",
+        template: "$__serverMessage",
     },
     CodeDefinition {
         code: ErrorCode::JSON_RPC_SERVER_ERROR_NO_SLOT_HISTORY,

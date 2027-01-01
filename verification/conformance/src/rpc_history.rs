@@ -101,6 +101,7 @@ fn block_ranges() -> Result<(), &'static str> {
             end: Some(4),
             config: Some(BlocksConfig {
                 commitment: Some(HistoricalCommitment::Finalized),
+                ..Default::default()
             }),
         },
         "getBlocks",

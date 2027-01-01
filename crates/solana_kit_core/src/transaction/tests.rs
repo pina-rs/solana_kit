@@ -390,17 +390,11 @@ fn incoming_lookup_constraints_are_protocol_specific() {
 }
 
 #[test]
-fn incoming_duplicate_signers_fill_every_owned_slot() {
+fn incoming_duplicate_signers_are_rejected_on_decode() {
     let mut bytes = alloc::vec![2, 0, 0, 2];
     bytes.extend([1; 32]);
     bytes.extend([1; 32]);
     bytes.extend([3; 32]);
     bytes.push(0);
-    let transaction = Transaction::new(Message::decode(&bytes).unwrap());
-    let signature = Signature::from_bytes([9; 64]);
-    let signed = transaction
-        .with_signature(Address::from_bytes([1; 32]), &bytes, signature)
-        .unwrap();
-    assert_eq!(signed.signatures(), [Some(signature), Some(signature)]);
-    assert!(signed.encode(true).is_ok());
+    assert_eq!(Message::decode(&bytes), Err(Error::InvalidHeader));
 }

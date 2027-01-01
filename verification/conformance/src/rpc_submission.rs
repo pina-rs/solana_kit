@@ -45,6 +45,7 @@ fn fee_and_airdrop() -> Result<(), &'static str> {
             u64::MAX,
             Some(AirdropConfig {
                 commitment: Some(Commitment::Confirmed),
+                ..Default::default()
             }),
         ),
         "requestAirdrop",
@@ -71,6 +72,7 @@ fn statuses() -> Result<(), &'static str> {
             &signatures,
             Some(StatusesConfig {
                 search_transaction_history: Some(false),
+                ..Default::default()
             }),
         ),
         "getSignatureStatuses",

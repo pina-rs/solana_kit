@@ -16,10 +16,14 @@ pub enum HistoricalCommitment {
 
 /// Optional block-range commitment; omission preserves the node default.
 #[derive(Debug, Default, Clone, Copy, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
 pub struct BlocksConfig {
     /// Historical reads do not accept processed commitment.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub commitment: Option<HistoricalCommitment>,
+    /// Minimum acceptable evaluation slot.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub min_context_slot: Option<u64>,
 }
 
 macro_rules! scalar {

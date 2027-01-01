@@ -103,6 +103,16 @@ fn validate_header(message: &Message) -> Result<(), Error> {
         return Err(Error::InvalidHeader);
     }
 
+    let signers = &message.static_accounts[..required];
+    let duplicate = signers
+        .iter()
+        .enumerate()
+        .any(|(index, address)| signers[..index].contains(address));
+
+    if duplicate {
+        return Err(Error::InvalidHeader);
+    }
+
     Ok(())
 }
 

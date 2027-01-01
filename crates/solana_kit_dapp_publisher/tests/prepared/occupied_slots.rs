@@ -78,5 +78,10 @@ pub fn duplicate_signer_slots_are_rejected_even_with_valid_signatures() -> Outco
 
     let message = fixture.message()?;
     let wire = fixture.wire(&[(0, payer().sign(&message)), (1, mint().sign(&message))])?;
-    assert_rejected(&wire, release_policy(), LIMITS, Error::SignerSetMismatch)
+    assert_rejected(
+        &wire,
+        release_policy(),
+        LIMITS,
+        Error::Transaction(solana_kit_core::transaction::Error::InvalidHeader),
+    )
 }

@@ -736,3 +736,45 @@ fn inner_instruction_encoding_is_checked_against_the_requested_representation() 
         .is_err()
     );
 }
+
+#[test]
+fn instruction_data_accepts_base58_strings_and_tagged_base64_tuples() {
+    let config = TransactionReadConfig {
+        encoding: Some(TransactionEncoding::Json),
+        instruction_data_encoding: Some(InstructionDataEncoding::Base64),
+        max_supported_transaction_version: Some(1),
+        ..Default::default()
+    };
+    let message = RAW_MESSAGE.replace(r#""data":"12""#, r#""data":["AQI=","base64"]"#);
+    let meta = META.replace(r#""data":"12""#, r#""data":["AQI=","base64"]"#);
+    let value = call(
+        Transaction(signature(), Some(config)),
+        json!([SIGNATURE,{"encoding":"json","maxSupportedTransactionVersion":1,"instructionDataEncoding":"base64"}]),
+        &full(&transaction(&message), &meta, r#","version":1"#),
+    )
+    .unwrap()
+    .unwrap();
+    let TransactionView::Json(tx) = value.details.transaction else {
+        panic!("wrong variant")
+    };
+    assert_eq!(tx.message.instructions[0].data, [1, 2]);
+    let Presence::Present(Some(groups)) = value.details.meta.unwrap().inner_instructions else {
+        panic!("inner instructions missing")
+    };
+    let InnerInstruction::Compiled(inner) = &groups[0].instructions[0] else {
+        panic!("compiled inner instruction expected")
+    };
+    assert_eq!(inner.data, [1, 2]);
+
+    let ignored = call(
+        Transaction(signature(), Some(config)),
+        json!([SIGNATURE,{"encoding":"json","maxSupportedTransactionVersion":1,"instructionDataEncoding":"base64"}]),
+        &full(&transaction(RAW_MESSAGE), META, r#","version":1"#),
+    )
+    .unwrap()
+    .unwrap();
+    let TransactionView::Json(tx) = ignored.details.transaction else {
+        panic!("wrong variant")
+    };
+    assert_eq!(tx.message.instructions[0].data, [0, 1]);
+}

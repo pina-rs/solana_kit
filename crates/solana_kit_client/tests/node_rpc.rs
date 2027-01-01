@@ -200,6 +200,7 @@ fn production_and_leader_schedules_validate_domain_map_keys_and_tuple_arity() {
     let config = LeaderScheduleConfig {
         commitment: Some(Commitment::Processed),
         identity: Some(Address::from_bytes([0; 32])),
+        ..Default::default()
     };
     let params = format!(r#"[{MAX},{{"commitment":"processed","identity":"{ZERO}"}}]"#);
     assert!(
@@ -396,7 +397,25 @@ fn historical_optional_fields_preserve_absent_null_and_present_values() {
         LeaderScheduleConfig::default(),
         LeaderScheduleConfig {
             commitment: None,
-            identity: None
+            identity: None,
+            key_by_vote_account: None,
         }
+    );
+}
+
+#[test]
+fn leader_schedule_can_key_results_by_vote_account() {
+    let config = LeaderScheduleConfig {
+        key_by_vote_account: Some(true),
+        ..Default::default()
+    };
+    assert!(
+        execute(
+            LeaderSchedule(None, Some(config)),
+            r#"[null,{"keyByVoteAccount":true}]"#,
+            "null"
+        )
+        .unwrap()
+        .is_none()
     );
 }

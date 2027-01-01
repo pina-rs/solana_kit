@@ -99,6 +99,7 @@ impl IntegrationEnv {
                     encoding: Some(TransactionEncoding::Json),
                     commitment: Some(HistoricalCommitment::Confirmed),
                     max_supported_transaction_version: Some(1),
+                    ..Default::default()
                 }),
             ))
             .await?)

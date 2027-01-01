@@ -133,6 +133,25 @@ pub(crate) fn serialize_optional_signature<S: Serializer>(
     }
 }
 
+/// Formats a [`Hash`] into a stack buffer with zero heap allocation.
+#[inline]
+pub(crate) fn format_hash(hash: Hash) -> StackStr<44> {
+    let mut stack = StackStr::<44>::new();
+    let _ = write!(&mut stack, "{hash}");
+    stack
+}
+
+/// Serializes an optional [`Hash`] without heap allocation.
+pub(crate) fn serialize_optional_hash<S: Serializer>(
+    hash: &Option<Hash>,
+    serializer: S,
+) -> Result<S::Ok, S::Error> {
+    match hash {
+        Some(hash) => serializer.serialize_str(format_hash(*hash).as_str()),
+        None => serializer.serialize_none(),
+    }
+}
+
 struct ParseStrVisitor<T>(core::marker::PhantomData<T>);
 
 impl<'de, T> Visitor<'de> for ParseStrVisitor<T>
