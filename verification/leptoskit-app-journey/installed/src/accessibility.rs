@@ -189,11 +189,7 @@ mod tests {
 
             match event {
                 Event::Start(element) | Event::Empty(element) => {
-                    let attributes = attributes(&element)?;
-
-                    if matches(&attributes) {
-                        count += 1;
-                    }
+                    count += usize::from(macos_element_matches(&element, &matches)?);
                 }
                 Event::Eof => break,
                 _ => {}
@@ -201,5 +197,13 @@ mod tests {
         }
 
         Ok(count)
+    }
+
+    fn macos_element_matches(
+        element: &BytesStart<'_>,
+        matches: &impl Fn(&BTreeMap<String, String>) -> bool,
+    ) -> Result<bool> {
+        let attributes = attributes(element)?;
+        Ok(matches(&attributes))
     }
 }
