@@ -19,6 +19,20 @@ pub fn complete_asset_model() {
         asset.token_info.value().expect("token info").supply,
         Field::Value(u64::MAX)
     );
+    assert_eq!(asset.royalty.value().expect("royalty").target, Field::Null);
+    assert_eq!(
+        asset.ownership.value().expect("ownership").delegate,
+        Field::Null
+    );
+    let mut null_nonce = serde_json::from_str::<serde_json::Value>(json).expect("literal JSON");
+    null_nonce["supply"]["edition_nonce"] = serde_json::Value::Null;
+    let decoded = request
+        .decode(&null_nonce.to_string())
+        .expect("null edition nonce");
+    assert_eq!(
+        decoded.supply.value().expect("supply").edition_nonce,
+        Field::Null
+    );
     assert_eq!(
         serde_json::to_value(&asset).expect("typed serialization"),
         serde_json::from_str::<serde_json::Value>(json).expect("literal JSON")

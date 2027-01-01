@@ -197,10 +197,28 @@ pub fn transfer_filters() {
             expected
         );
     }
+
+    let with_slot = request::<GetTransfersByAddressRequest>(
+        r#"["a",{"minContextSlot":42,"topLevelInstruction":true}]"#,
+    );
+    let config = with_slot.config.expect("config");
+    assert_eq!(config.min_context_slot, Some(42));
+    assert_eq!(
+        serde_json::to_value(&GetTransfersByAddressRequest {
+            address: "a".into(),
+            config: Some(config),
+        })
+        .expect("positional transfer query"),
+        serde_json::json!(["a", {"minContextSlot": 42, "topLevelInstruction": true}]),
+    );
     assert!(
         serde_json::from_str::<GetTransfersByAddressRequest>(
             r#"["a",{"topLevelInstruction":"true"}]"#
         )
         .is_err()
+    );
+    assert!(
+        serde_json::from_str::<GetTransfersByAddressRequest>(r#"["a",{"minContextSlot":"42"}]"#)
+            .is_err()
     );
 }

@@ -12,7 +12,7 @@ address_request!(
 
 request!(
     #[derive(Default)]
-    "Set `top_level_instruction` to true to exclude transfers from inner instructions.",
+    "Transfer filters, paging and optional `min_context_slot`. Set `top_level_instruction` to true to exclude transfers from inner instructions.",
     GetTransfersByAddressConfig {} optional {
         with_address: String => "with",
         direction: String => "direction",
@@ -25,6 +25,7 @@ request!(
         pagination_token: String => "paginationToken",
         commitment: CommitmentLevel => "commitment",
         sort_order: String => "sortOrder",
+        min_context_slot: u64 => "minContextSlot",
     }
 );
 model!(

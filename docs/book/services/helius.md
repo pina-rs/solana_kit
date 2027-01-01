@@ -90,7 +90,7 @@ The `transactions` module has helpers for preparing transactions. None of them s
 
 `create_smart_transaction`'s portable and native witnesses had not been executed when the crate was last updated. Its parity record is `docs/parity/helius-smart-preparation.md`.
 
-For transfer history, set `rpc_v2::GetTransfersByAddressConfig::top_level_instruction` to `Some(true)` to exclude transfers made by inner instructions. `None` omits the filter.
+For transfer history, set `rpc_v2::GetTransfersByAddressConfig::top_level_instruction` to `Some(true)` to exclude transfers made by inner instructions. `min_context_slot` requires the node to evaluate the page at or after that slot. `None` omits either field.
 
 ## Sender
 

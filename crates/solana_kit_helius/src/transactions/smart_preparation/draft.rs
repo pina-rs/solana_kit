@@ -1,7 +1,9 @@
 //! Filter and preflight caller inputs before any RPC capability is exercised.
 
 use super::{SmartTransactionError, SmartTransactionInput, SmartTransactionOptions};
-use crate::transactions::{ResolvedPriorityFee, buffer_compute_units};
+use crate::transactions::{
+    MAX_SMART_TRANSACTION_COMPUTE_UNITS, ResolvedPriorityFee, buffer_compute_units,
+};
 use core::num::NonZeroU32;
 use solana_kit_client::methods::BlockhashValue;
 use solana_kit_compute_budget::{PROGRAM, SetComputeUnitLimit, SetComputeUnitPrice};
@@ -111,14 +113,23 @@ fn apply_signers(instructions: &mut [Instruction], payer: Address, signers: &[Ad
 }
 
 /// Compiles the exact simulation wire before fee identity collection.
+///
+/// The draft uses the same price-then-limit prefix as the final message so the
+/// observed unit count includes those two maintained instructions. Simulation
+/// prices at zero and requests the smart-transaction maximum, matching the
+/// Helius 5.0.1 layout. Caller Compute Budget instructions stay stripped.
 fn simulation_wire(
     payer: Address,
     input: &SmartTransactionInput<'_>,
 ) -> Result<Vec<u8>, SmartTransactionError> {
+    let units = NonZeroU32::new(MAX_SMART_TRANSACTION_COMPUTE_UNITS)
+        .expect("smart-transaction maximum is positive");
+    let mut instructions = budget_instructions((units, PREFLIGHT_FEE))?;
+    instructions.extend_from_slice(&input.instructions);
     let message = compile_message(
         payer,
         input.simulation_lifetime,
-        &input.instructions,
+        &instructions,
         input.lookup_tables,
     )?;
 
