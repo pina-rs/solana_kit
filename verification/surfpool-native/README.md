@@ -4,8 +4,8 @@ This private workspace binary exercises stock Surfpool through the current
 `NativeHttp`, `Client` and typed `Surfnet`. It adds no public SDK API and does
 not install, download or select a binary implicitly. Because it calls the
 shared `SurfnetConfig::start_args` builder, its launch arguments now include
-`--tpu-quic-port 0` for Surfpool **1.10.0** (1.8+; Surfpool 1.7.0 rejects that
-flag). It is separate from the devenv Surfpool 1.10.0 CLI used by
+`--tpu-quic-port 0` for Surfpool **1.12.0** (1.8+; Surfpool 1.7.0 rejects that
+flag). It is separate from the devenv Surfpool 1.12.0 CLI used by
 `solana_kit_native` process tests, and expects the caller to supply a verified
 executable on macOS.
 

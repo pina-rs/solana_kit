@@ -7,7 +7,7 @@ use std::num::NonZeroU16;
 impl SurfnetConfig {
     /// Produces pinned `surfpool start` arguments using host-selected ports and payer.
     ///
-    /// Passes `--tpu-quic-port 0` so Surfpool 1.10 lets the OS assign a free UDP port
+    /// Passes `--tpu-quic-port 0` so Surfpool 1.12 lets the OS assign a free UDP port
     /// rather than colliding on default UDP 8004 across local instances. Use
     /// [`Self::start_args_with_tpu_quic_port`] to pin an explicit TPU QUIC UDP port.
     ///

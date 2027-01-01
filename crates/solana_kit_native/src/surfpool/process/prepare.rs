@@ -16,7 +16,7 @@ use std::{
     process::{Command, Stdio},
 };
 
-// Stock 1.10 CLI/environment endpoint overrides must not supersede typed options.
+// Stock 1.12 CLI/environment endpoint overrides must not supersede typed options.
 const CONFIGURATION_ENVIRONMENT: [&str; 9] = [
     "SURFPOOL_NETWORK_HOST",
     "SURFPOOL_STUDIO_HOST",
@@ -131,7 +131,7 @@ fn validate(command: &Command, options: &ProcessOptions) -> Result<String, Spawn
 
 fn configure(command: &mut Command, options: &ProcessOptions, arguments: Vec<String>) {
     // `SurfnetConfig::start_args` already emits `--tpu-quic-port 0` so local
-    // Surfpool 1.10 instances do not collide on default UDP 8004.
+    // Surfpool 1.12 instances do not collide on default UDP 8004.
     command
         .args(arguments)
         .args([

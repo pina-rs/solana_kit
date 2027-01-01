@@ -13,11 +13,11 @@ use std::{
 
 /// Surfpool CLI release installed by this repository's devenv shell.
 ///
-/// 1.10.0 serves TPU QUIC (`--tpu-quic-port`) for Agave 4.5 `solana program deploy`
+/// 1.12.0 serves TPU QUIC (`--tpu-quic-port`) for Agave 4.5 `solana program deploy`
 /// and is the latest stable release with complete official release archives.
 /// NixOS nixpkgs has no Surfpool package. devenv takes this release from
-/// `ifiokjr/nixpkgs` commit `9f72df62aa05078267c9646e344ff364555e2b7f`.
-pub const VERSION: &str = "1.10.0";
+/// `ifiokjr/nixpkgs` commit `17da19bacc441b677e65f5ccc8cac127de593da5`.
+pub const VERSION: &str = "1.12.0";
 
 /// Environment variable that selects the Surfpool CLI executable.
 ///
@@ -308,16 +308,16 @@ mod tests {
     #[test]
     fn parse_version_accepts_the_cli_line() {
         assert_eq!(
-            parse_version(b"surfpool 1.10.0\n").as_deref(),
-            Some("1.10.0")
+            parse_version(b"surfpool 1.12.0\n").as_deref(),
+            Some("1.12.0")
         );
     }
 
     #[test]
     fn parse_version_rejects_other_shapes() {
         assert!(parse_version(b"surfpool").is_none());
-        assert!(parse_version(b"surfpool 1.10.0 extra\n").is_none());
-        assert!(parse_version(b"other 1.10.0\n").is_none());
+        assert!(parse_version(b"surfpool 1.12.0 extra\n").is_none());
+        assert!(parse_version(b"other 1.12.0\n").is_none());
         assert!(parse_version(&[0xff]).is_none());
     }
 
@@ -415,11 +415,11 @@ mod tests {
         let executable = place(
             scratch.path(),
             "tool",
-            b"#!/bin/sh\nprintf '%s\\n' 'surfpool 1.10.0'\n",
+            b"#!/bin/sh\nprintf '%s\\n' 'surfpool 1.12.0'\n",
             true,
         );
 
-        assert_eq!(reported_version(&executable).unwrap(), "1.10.0");
+        assert_eq!(reported_version(&executable).unwrap(), "1.12.0");
     }
 
     #[cfg(unix)]
