@@ -32,42 +32,41 @@ guest_engine_major = 2
 crates = ["solana_kit_leptoskit"]
 role = "released adapter and runtime verification"
 
-# v1.11.0 was tagged without release binary assets (upstream Build Binaries cancelled),
-# so v1.10.0 is the latest stable release with complete official release archives.
+# v1.11.0 was tagged without release binary assets (upstream Build Binaries cancelled).
+# v1.12.0 is the latest stable release with complete official release archives.
 [surfpool]
-inspected_on = "2026-12-17"
+inspected_on = "2027-01-01"
 repository = "https://github.com/solana-foundation/surfpool"
-release = "v1.10.0"
-commit = "49dac22bc93f7a52cb855a3d795ab458d73906e5"
+release = "v1.12.0"
+commit = "da7dbcd8d5d6106fcac009b4cc1c466785e5ff6b"
 crates = ["solana_kit_surfpool", "solana_kit_native"]
 role = "external CLI research target"
-published_at = "2026-12-09T21:32:33Z"
-release_url = "https://github.com/solana-foundation/surfpool/releases/tag/v1.10.0"
+published_at = "2026-12-23T22:16:06Z"
+release_url = "https://github.com/solana-foundation/surfpool/releases/tag/v1.12.0"
 http_request_body_cap_bytes = 15728640
 
-# Archive digests are release-advertised pins; Darwin arm64 and Linux x64 were also verified locally.
+# Archive digests are release-advertised pins; Linux x64 was also verified locally.
 [[surfpool.assets]]
 name = "surfpool-darwin-arm64.tar.gz"
-asset_id = 857350238
-sha256 = "609a1f0024ec3c65991e6d5432425237087317d61e13ec4c7994a8134965f38f"
-bytes = 33997841
-verified_binary_sha256 = "1b3ae1083396740be3803624a9701b22cf37e8466a56effa7f36baead2159220"
+asset_id = 930771548
+sha256 = "6a82037f89f3c324559ca1fdc0c2687d62ea71560c0ccf63037c09531d468d0e"
+bytes = 31934731
 
 [[surfpool.assets]]
 name = "surfpool-darwin-x64.tar.gz"
-asset_id = 857350239
-sha256 = "d7410bd697224e88adb4854a7fcf60c635b59e54e34b3a728e828c246dab5857"
-bytes = 34604375
+asset_id = 930771545
+sha256 = "992fabc841301244a964a917110186aea4df6a938706775bd221912de6d4b007"
+bytes = 32640391
 
 [[surfpool.assets]]
 name = "surfpool-linux-x64.tar.gz"
-asset_id = 857350248
-sha256 = "7176fc4aef3dc5bc04890fb1a1e97521f02a4057e237bfd450c348c632b10d8e"
-bytes = 36046908
-verified_binary_sha256 = "daa400681555adf9f67b020e86e5de2fd916001a53641664b4d1449b860aec52"
+asset_id = 930771546
+sha256 = "a575087a7e8c432510dd7bdd4b53fb4dcfc7a5dc28ae48420c21534ea689f306"
+bytes = 34133062
+verified_binary_sha256 = "5da639e1236d1d67c9fca1a84d1edc72f7e2f8396b1b8d95a86634b26ddbce0b"
 
 [[surfpool.assets]]
 name = "surfpool-windows-x64.tar.gz"
-asset_id = 857350242
-sha256 = "f6d4203a498d1b1ec875e0da56c10b18dff24e67b88f8bcdebb697f199b78fdf"
-bytes = 31118375
+asset_id = 930771549
+sha256 = "c2e9c848c5f8cb3b3c21cd600d51defde9f4b7d5c49e84054b1e50269f7911e1"
+bytes = 29160446

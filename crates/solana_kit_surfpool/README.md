@@ -10,11 +10,11 @@ Typed Surfpool cheatcodes for off-chain Solana applications. Use this library to
 prepare local account state, control the test clock, query confidential balances,
 profile transactions and upload caller-provided program bytes.
 
-The external CLI research target is Surfpool `v1.10.0`, commit
-`49dac22bc93f7a52cb855a3d795ab458d73906e5`. Release asset digests are pinned in
+The external CLI research target is Surfpool `v1.12.0`, commit
+`da7dbcd8d5d6106fcac009b4cc1c466785e5ff6b`. Release asset digests are pinned in
 [`docs/planning/references.toml`](../../docs/planning/references.toml). The
 official Linux x64 archive and extracted binary were verified locally and report
-`surfpool 1.10.0`. This target is independent of this SDK crate's version.
+`surfpool 1.12.0`. This target is independent of this SDK crate's version.
 
 All 28 methods from the pinned Dart Surfpool package are represented by public
 request types. Requests run through `solana_kit_client::Client` and its existing
@@ -59,10 +59,10 @@ those details can contain sensitive provider values or adapter text.
 `SurfnetConfig` preserves upstream defaults and prepares exact CLI arguments
 with three explicit, distinct ports plus `--tpu-quic-port 0` by default (or an
 explicit non-colliding UDP port via `start_args_with_tpu_quic_port`) so local
-Surfpool 1.10.0 instances do not collide on UDP 8004. `DeployOptions` uploads
+Surfpool 1.12.0 instances do not collide on UDP 8004. `DeployOptions` uploads
 borrowed bytes in sequence, then registers an optional parsed IDL. Its default
 raw chunk is 3 KiB, which fits the client's 8 KiB complete wire budget. Surfpool
-1.10.0 caps each HTTP request body at 15 MiB: raw program bytes expand to
+1.12.0 caps each HTTP request body at 15 MiB: raw program bytes expand to
 exactly twice their length in hex, plus JSON framing.
 The Dart default of 15 MiB raw bytes exceeds that server cap after expansion.
 Explicit nonzero chunks retain their exact size; callers choosing larger chunks
