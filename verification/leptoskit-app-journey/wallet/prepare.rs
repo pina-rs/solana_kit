@@ -267,6 +267,8 @@ fn guest_entry(original: &str) -> Result<String> {
         "let state = Counter::default();\n",
         "\tlet navigation = routes::Navigation::new(routes::Route::Home);\n",
         "\tnavigation.bind_system_back();\n",
+        "\t#[cfg(feature = \"devtools\")]\n",
+        "\tleptoskit::devtools::track_router(&navigation);\n",
         "\tleptoskit::guest::mount(move || {\n",
         "\t\tleptoskit::reactive::provide_context(state.clone());\n",
         "\t\tnavigation.render()\n",
