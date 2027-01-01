@@ -56,6 +56,16 @@ impl Serialize for SimulationAccounts {
         .serialize(s)
     }
 }
+/// Inner-instruction representation requested from simulateTransaction.
+#[derive(Debug, Clone, Copy, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub enum InnerInstructionsEncoding {
+    /// Compiled `programIdIndex`/`accounts`/`data` inner instructions.
+    Json,
+    /// Parsed inner instructions, matching the node's historical default.
+    JsonParsed,
+}
+
 /// Complete simulation options. Conflicting signature/blockhash flags fail before exchange.
 #[derive(Debug, Default, Clone, Serialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
@@ -78,6 +88,9 @@ pub struct SimulationConfig {
     /// Optional post-simulation account snapshots.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub accounts: Option<SimulationAccounts>,
+    /// Inner-instruction representation. `json` requests compiled form.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub inner_instructions_encoding: Option<InnerInstructionsEncoding>,
 }
 impl SimulationConfig {
     fn validate(&self) -> Result<(), Error> {
@@ -116,6 +129,8 @@ impl Serialize for SimulateTransaction<'_> {
             replace_recent_blockhash: Option<bool>,
             #[serde(skip_serializing_if = "Option::is_none")]
             accounts: Option<&'a SimulationAccounts>,
+            #[serde(skip_serializing_if = "Option::is_none")]
+            inner_instructions_encoding: Option<InnerInstructionsEncoding>,
         }
         self.config.validate().map_err(serde::ser::Error::custom)?;
 
@@ -134,6 +149,7 @@ impl Serialize for SimulateTransaction<'_> {
                 sig_verify: self.config.sig_verify,
                 replace_recent_blockhash: self.config.replace_recent_blockhash,
                 accounts: self.config.accounts.as_ref(),
+                inner_instructions_encoding: self.config.inner_instructions_encoding,
             },
         )
             .serialize(s)

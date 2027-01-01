@@ -335,6 +335,7 @@ fn simulation_full_options_and_replacement_hash_preserve_exact_values() {
         sig_verify: Some(false),
         replace_recent_blockhash: Some(true),
         accounts: None,
+        ..Default::default()
     };
     let mut execution: Value = serde_json::from_str(EXECUTION).unwrap();
     execution["replacementBlockhash"] =
@@ -774,4 +775,28 @@ fn simulation_token_display_accepts_only_actual_numeric_scalars() {
     assert!(execute_sim(&value.to_string()).is_err());
     value["postTokenBalances"][0]["uiTokenAmount"]["uiAmount"] = json!({"unexpected":1});
     assert!(execute_sim(&value.to_string()).is_err());
+}
+
+#[test]
+fn simulation_can_request_compiled_inner_instructions() {
+    let config = SimulationConfig {
+        inner_instructions: Some(true),
+        inner_instructions_encoding: Some(InnerInstructionsEncoding::Json),
+        ..Default::default()
+    };
+    let mut value: Value = serde_json::from_str(EXECUTION).unwrap();
+    value["innerInstructions"] = json!([{
+        "index": 0,
+        "instructions": [{"programIdIndex": 0, "accounts": [0], "data": "12"}]
+    }]);
+    let result = call(
+        simulation(config),
+        json!(["AAE=",{"encoding":"base64","innerInstructions":true,"innerInstructionsEncoding":"json"}]),
+        &contextual(&value.to_string()),
+    )
+    .unwrap();
+    let Presence::Present(Some(groups)) = result.value.execution.inner_instructions else {
+        panic!("inner instructions missing")
+    };
+    assert_eq!(groups.len(), 1);
 }

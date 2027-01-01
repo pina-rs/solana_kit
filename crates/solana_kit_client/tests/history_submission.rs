@@ -127,6 +127,7 @@ fn commitment_depth_has_fixed_shape_and_required_null() {
 fn inclusive_ranges_and_optional_config_occupy_correct_positions() {
     let config = BlocksConfig {
         commitment: Some(HistoricalCommitment::Finalized),
+        ..Default::default()
     };
     assert_eq!(
         call(
@@ -173,6 +174,7 @@ fn inclusive_ranges_and_optional_config_occupy_correct_positions() {
 fn block_limits_and_malformed_ranges_are_rejected() {
     let config = BlocksConfig {
         commitment: Some(HistoricalCommitment::Finalized),
+        ..Default::default()
     };
     assert_eq!(
         call(
@@ -279,6 +281,7 @@ fn fee_and_airdrop_exact_integer_params() {
     );
     let config = AirdropConfig {
         commitment: Some(Commitment::Confirmed),
+        ..Default::default()
     };
     let result = call(
         RequestAirdrop(address(), u64::MAX, Some(config)),
@@ -423,6 +426,7 @@ fn positional_statuses_preserve_null_and_execution_failure() {
         "confirmationStatus":"finalized"}]}"#;
     let config = StatusesConfig {
         search_transaction_history: Some(false),
+        ..Default::default()
     };
     let result = call(
         SignatureStatuses(&signatures, Some(config)),
@@ -560,4 +564,62 @@ fn required_nullable_status_and_history_members_cannot_disappear() {
             .is_err()
         );
     }
+}
+
+#[test]
+fn kit_870_history_and_submission_options_serialize_exactly() {
+    let blocks = BlocksConfig {
+        min_context_slot: Some(9),
+        ..Default::default()
+    };
+    assert_eq!(
+        call(
+            Blocks {
+                start: 2,
+                end: Some(4),
+                config: Some(blocks)
+            },
+            serde_json::json!([2, 4, {"minContextSlot": 9}]),
+            "[2,4]"
+        )
+        .unwrap(),
+        [2, 4]
+    );
+
+    let hash = solana_kit_core::Hash::from_bytes([0; 32]);
+    let airdrop = AirdropConfig {
+        recent_blockhash: Some(hash),
+        ..Default::default()
+    };
+    assert_eq!(
+        call(
+            RequestAirdrop(address(), 1, Some(airdrop)),
+            serde_json::json!([
+                address().to_string(),
+                1,
+                {"recentBlockhash": hash.to_string()}
+            ]),
+            &format!("\"{}\"", signature())
+        )
+        .unwrap(),
+        signature()
+    );
+
+    let statuses = StatusesConfig {
+        commitment: Some(Commitment::Confirmed),
+        min_context_slot: Some(3),
+        ..Default::default()
+    };
+    let signatures = [signature()];
+    let response = r#"{"context":{"slot":3},"value":[null]}"#;
+    let result = call(
+        SignatureStatuses(&signatures, Some(statuses)),
+        serde_json::json!([[signature().to_string()], {
+            "commitment": "confirmed",
+            "minContextSlot": 3
+        }]),
+        response,
+    )
+    .unwrap();
+    assert!(result.value[0].is_none());
 }

@@ -76,6 +76,7 @@ async fn status<T: Transport>(
             &signatures,
             Some(StatusesConfig {
                 search_transaction_history: Some(true),
+                ..Default::default()
             }),
         ))
         .await

@@ -157,6 +157,9 @@ pub struct LeaderScheduleConfig {
         serialize_with = "super::serde_address::optional"
     )]
     pub identity: Option<Address>,
+    /// Return schedules keyed by vote account on nodes that support it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub key_by_vote_account: Option<bool>,
 }
 
 /// getLeaderSchedule; None slot is the explicit positional JSON null.

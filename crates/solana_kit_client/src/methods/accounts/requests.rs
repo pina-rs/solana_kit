@@ -112,6 +112,9 @@ pub struct ProgramAccountsConfig {
     /// Request a context wrapper when true.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub with_context: Option<bool>,
+    /// Ask the node to skip sorting; omission preserves the node's sorted default.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub sort_results: Option<bool>,
 }
 /// getProgramAccounts program identity and optional configuration.
 #[derive(Debug)]

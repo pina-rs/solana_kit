@@ -247,6 +247,7 @@ fn program_accounts() -> Result<(), &'static str> {
                 },
                 filters: Some(filters),
                 with_context: Some(true),
+                ..Default::default()
             }),
         ),
         "getProgramAccounts",

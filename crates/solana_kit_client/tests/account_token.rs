@@ -213,6 +213,7 @@ fn program_filter_config_selects_contextual_result() {
             account: config,
             filters: Some(filters),
             with_context: Some(true),
+            ..Default::default()
         }),
     );
     let keyed = format!(r#"[{{"pubkey":"{ADDRESS}","account":{sliced}}}]"#);
@@ -538,6 +539,25 @@ fn multiple_accounts_omitted_encoding_uses_official_base64_default() {
             MultipleAccounts(vec![a()], Some(AccountConfig::default())),
             &format!(r#"[["{ADDRESS}"],{{}}]"#),
             &result
+        )
+        .is_ok()
+    );
+}
+
+#[test]
+fn program_accounts_can_ask_the_node_to_skip_sorting() {
+    let method = ProgramAccounts(
+        a(),
+        Some(ProgramAccountsConfig {
+            sort_results: Some(false),
+            ..Default::default()
+        }),
+    );
+    assert!(
+        call(
+            method,
+            &format!(r#"["{ADDRESS}",{{"sortResults":false}}]"#),
+            "[]"
         )
         .is_ok()
     );

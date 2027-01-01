@@ -138,6 +138,7 @@ fn discovery_request(
             },
             filters: Some(vec![Filter::Memcmp(filter)]),
             with_context: Some(true),
+            ..Default::default()
         }),
     ))
 }

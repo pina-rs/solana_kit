@@ -107,6 +107,7 @@ impl<T: Transport> Observer for StatusObserver<'_, T> {
                     &signatures,
                     Some(StatusesConfig {
                         search_transaction_history: Some(true),
+                        ..Default::default()
                     }),
                 ))
                 .await
