@@ -31,14 +31,25 @@ pub(crate) fn instruction_data<'de, D: Deserializer<'de>>(d: D) -> Result<Vec<u8
 
     match Wire::deserialize(d)? {
         Wire::Text(text) => decode_base58::<D>(&text),
-        Wire::Tagged(text, encoding) if encoding == "base58" => decode_base58::<D>(&text),
-        Wire::Tagged(text, encoding) if encoding == "base64" => {
-            crate::serde_wire::decode_base64(&text).map_err(serde::de::Error::custom)
-        }
-        Wire::Tagged(_, _) => Err(serde::de::Error::custom(
-            "unsupported instruction data encoding",
-        )),
+        Wire::Tagged(text, encoding) => decode_tagged::<D>(&text, &encoding),
     }
+}
+
+fn decode_tagged<'de, D: Deserializer<'de>>(
+    text: &str,
+    encoding: &str,
+) -> Result<Vec<u8>, D::Error> {
+    if encoding == "base58" {
+        return decode_base58::<D>(text);
+    }
+
+    if encoding == "base64" {
+        return crate::serde_wire::decode_base64(text).map_err(serde::de::Error::custom);
+    }
+
+    Err(serde::de::Error::custom(
+        "unsupported instruction data encoding",
+    ))
 }
 
 fn decode_base58<'de, D: Deserializer<'de>>(text: &str) -> Result<Vec<u8>, D::Error> {
@@ -46,6 +57,7 @@ fn decode_base58<'de, D: Deserializer<'de>>(text: &str) -> Result<Vec<u8>, D::Er
         .into_vec()
         .map_err(serde::de::Error::custom)
 }
+
 /// An instruction with resolved addresses but unparsed program data.
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
