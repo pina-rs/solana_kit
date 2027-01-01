@@ -19,9 +19,9 @@ only the driver, so the application can use or destroy its actual App independen
 `HttpHost` delegates to this same driver and additionally owns its interpreter.
 There is one service registry and one owner of task accounting.
 
-The actual owning identity and scoped-access APIs ship in published LeptosKit 0.5.1
-(tag commit `45e37b927d564d284fc8180c322a728c6410dde2`). The canonical HTTP fixture
-depends only on the registry `leptoskit*` 0.5.1 crates and `solana_kit_leptoskit` 0.5.1. The portable conformance hosts, async fixture and System boundary resolve the same registry release.
+The actual owning identity and scoped-access APIs ship in published LeptosKit 0.5.2
+(tag commit `53c0f362e84dd45109d431fafaf058e6ac96f092`). The canonical HTTP fixture
+depends only on the registry `leptoskit*` 0.5.2 crates and `solana_kit_leptoskit` 0.5.2. The portable conformance hosts, async fixture and System boundary resolve the same registry release.
 
 `HttpCompletion` is opaque, owned, non-Clone and non-Copy. It binds its driver,
 actual HostIdentity and BridgeIdentity. Both owner identities are necessary because
@@ -40,7 +40,7 @@ and cannot establish awaited cleanup.
 
 Execute from the repository root. Select the actual guest from Cargo's JSON
 output so the host also works with an absolute external `CARGO_TARGET_DIR`.
-This SDK fixture exercises the released adapter 0.5.1 on LeptosKit 0.5.1 (replacing the earlier 0.5.0 / LeptosKit 0.5.0 pin). Adapter development
+This SDK fixture exercises the released adapter 0.5.2 on LeptosKit 0.5.2 (replacing the earlier 0.5.1 / LeptosKit 0.5.1 pin). Adapter development
 tests run in the [LeptosKit workspace](https://github.com/leptoskit/leptoskit).
 
 ```sh

@@ -96,7 +96,7 @@ cargo clippy --manifest-path verification/boundaries/leptoskit/Cargo.toml --lock
 ```
 
 The standalone `verification/boundaries/leptoskit` workspace pins
-`leptoskit_wasm` 0.5.1 from crates.io.
+`leptoskit_wasm` 0.5.2 from crates.io.
 
 On 2026-12-13, the 0.5.0 registry host re-executed the same compiled guest. It
 reported the canonical `Ok(())` commit and, after one `Press` event, the exact

@@ -104,7 +104,7 @@ impl StoredWallet {
         tester.expect_visible(&Locator::text(format!("Balance: {balance} lamports")))?;
         tester.checkpoint("Recovered wallet balance independently checked before signing")?;
         tester.tap(&accessibility::action(platform, "Review signature"))?;
-        tester.expect_visible(&Locator::text("Approve local wallet signature"))?;
+        tester.expect_visible(&accessibility::signing_review(platform))?;
         tester.tap(&accessibility::action(platform, "Approve signature"))?;
         tester.expect_visible(&Locator::text("Signature independently verified"))?;
         tester.checkpoint(self.storage.checkpoint())?;

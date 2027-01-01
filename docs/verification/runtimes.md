@@ -61,7 +61,7 @@ core and the host harness forbid unsafe code.
 
 ## Registry LeptosKit 0.5.0 host execution
 
-The standalone host workspace pins `leptoskit_wasm` 0.5.1 from crates.io.
+The standalone host workspace pins `leptoskit_wasm` 0.5.2 from crates.io.
 
 On 2026-12-13, `cargo xtask leptoskit` built the Rust conformance guest,
 required exactly its three rendering imports (`node_create`, `node_set_props`,
