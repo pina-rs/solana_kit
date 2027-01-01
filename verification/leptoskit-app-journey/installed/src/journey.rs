@@ -137,7 +137,7 @@ fn reject_transfer(
     platform: Platform,
 ) -> Result<()> {
     tester.tap(&accessibility::action(platform, "Review test SOL transfer"))?;
-    review(tester, transfer)?;
+    review(tester, transfer, platform)?;
     tester.checkpoint("Real transfer review before rejection")?;
     tester.tap(&accessibility::action(platform, "Reject signature"))?;
     tester.expect_visible(&Locator::text("Transfer rejected; nothing submitted"))?;
@@ -159,7 +159,7 @@ fn approve_transfer(
     platform: Platform,
 ) -> Result<u64> {
     tester.tap(&accessibility::action(platform, "Review test SOL transfer"))?;
-    review(tester, transfer)?;
+    review(tester, transfer, platform)?;
     tester.tap(&accessibility::action(platform, "Approve signature"))?;
     let after = transfer.after()?;
     let effect::Receipt {
@@ -179,11 +179,11 @@ fn approve_transfer(
     Ok(payer_balance)
 }
 
-fn review(tester: &NativeTester, transfer: &Transfer) -> Result<()> {
+fn review(tester: &NativeTester, transfer: &Transfer, platform: Platform) -> Result<()> {
     let Transfer {
         payer, recipient, ..
     } = transfer;
-    tester.expect_visible(&Locator::text("Approve local wallet signature"))?;
+    tester.expect_visible(&accessibility::signing_review(platform))?;
     tester.expect_visible(&Locator::text(format!(
         "Transfer {AMOUNT} lamports from {payer} to {recipient}. Network fees also apply."
     )))
