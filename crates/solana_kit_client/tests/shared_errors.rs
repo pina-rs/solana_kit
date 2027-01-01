@@ -212,6 +212,19 @@ fn preflight_projection_defaults_typed_cause_and_server_message() {
         Some(&ContextValue::Text("server detail".into()))
     );
     assert_eq!(server.context().get("discarded"), None);
+
+    let leader =
+        json_rpc_error(r#"{"code":-32022,"message":"identity missing","data":{"discarded":1}}"#)
+            .unwrap();
+    assert_eq!(
+        leader.context().get("__serverMessage"),
+        Some(&ContextValue::Text("identity missing".into()))
+    );
+    assert_eq!(leader.context().get("discarded"), None);
+    assert_eq!(
+        leader.code(),
+        ErrorCode::JSON_RPC_SERVER_ERROR_LEADER_SCHEDULE_IDENTITY_NOT_FOUND
+    );
 }
 
 #[test]

@@ -109,7 +109,7 @@ fn validate_header(message: &Message) -> Result<(), Error> {
         .enumerate()
         .any(|(index, address)| signers[..index].contains(address));
 
-    if duplicate {
+    if duplicate && message.version != Version::V1 {
         return Err(Error::InvalidHeader);
     }
 

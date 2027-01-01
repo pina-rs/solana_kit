@@ -196,6 +196,16 @@ fn malformed_received_fields_and_distinct_addresses_reject() {
     duplicate[41] = 2;
     duplicate.extend([3; 32]);
     assert_eq!(Message::decode(&duplicate), Err(Error::InvalidV1Limits));
+
+    let mut duplicate_signers = vec![129, 2, 0, 0, 0, 0, 0, 0];
+    duplicate_signers.extend([2; 32]);
+    duplicate_signers.extend([0, 2]);
+    duplicate_signers.extend([3; 32]);
+    duplicate_signers.extend([3; 32]);
+    assert_eq!(
+        Message::decode(&duplicate_signers),
+        Err(Error::InvalidV1Limits)
+    );
 }
 
 #[cfg(feature = "crypto")]
