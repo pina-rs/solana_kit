@@ -2,10 +2,10 @@
 use super::Result;
 
 /// The framework release used by the generated app.
-pub(super) const VERSION: &str = "=0.5.1";
-const ADAPTER_VERSION: &str = "=0.5.1";
+pub(super) const VERSION: &str = "=0.5.2";
+const ADAPTER_VERSION: &str = "=0.5.2";
 /// Framework crates the generated app reaches only transitively. Published
-/// patch releases after 0.5.1 move parts of this graph together, so pin these
+/// patch releases after 0.5.2 move parts of this graph together, so pin these
 /// explicitly to [`VERSION`] and keep the generated app on one framework release.
 pub(super) const TRANSITIVE_PINS: [&str; 26] = [
     "leptoskit_animation",
@@ -178,13 +178,13 @@ mod tests {
     fn accepts_generated_dependencies_on_the_reviewed_release() {
         let manifest = concat!(
             "[dependencies]\n",
-            "leptoskit = { version = \"=0.5.1\", default-features = false, ",
-            "features = [\"guest\"] }\nsolana_kit_leptoskit = { version = \"=0.5.1\" }\n",
-            "renamed = { package = \"leptoskit_bridge\", version = \"=0.5.1\" }\n",
+            "leptoskit = { version = \"=0.5.2\", default-features = false, ",
+            "features = [\"guest\"] }\nsolana_kit_leptoskit = { version = \"=0.5.2\" }\n",
+            "renamed = { package = \"leptoskit_bridge\", version = \"=0.5.2\" }\n",
             "[build-dependencies]\n",
-            "leptoskit_build = { version = \"=0.5.1\", default-features = false }\n",
+            "leptoskit_build = { version = \"=0.5.2\", default-features = false }\n",
             "[target.'cfg(target_os = \"ios\")'.dependencies]\n",
-            "leptoskit_bridge_ffi = { version = \"=0.5.1\", features = [\"app\"] }\n",
+            "leptoskit_bridge_ffi = { version = \"=0.5.2\", features = [\"app\"] }\n",
         );
         assert!(verify_generated(manifest).is_ok());
     }
@@ -193,20 +193,20 @@ mod tests {
     fn refuses_other_releases_and_unreviewed_framework_sources() {
         for dependency in [
             "solana_kit_leptoskit = { version = \"=0.5.0\" }",
-            "solana_kit_leptoskit = { version = \"=0.5.1\", path = \"sdk\" }",
+            "solana_kit_leptoskit = { version = \"=0.5.2\", path = \"sdk\" }",
             "solana_kit_leptoskit = { version = \"=0.2.1\" }",
             "solana_kit_leptoskit = { version = \"=0.3.0\" }",
             "leptoskit = { version = \"=0.3.0\", default-features = false }",
             "leptoskit = { version = \"0.4.0\", default-features = false }",
             "leptoskit = \"=0.4.0\"",
             "leptoskit = { version = \"=0.5.0\", default-features = false }",
-            "leptoskit = { version = \"=0.5.1\", path = \"framework\" }",
-            "leptoskit = { version = \"=0.5.1\", git = \"other\" }",
+            "leptoskit = { version = \"=0.5.2\", path = \"framework\" }",
+            "leptoskit = { version = \"=0.5.2\", git = \"other\" }",
             "leptoskit = { path = \"framework\" }",
             "leptoskit = { workspace = true }",
             "renamed = { package = \"leptoskit\", version = \"=0.3.0\" }",
-            "leptoskit = { package = \"other\", version = \"=0.5.1\" }",
-            "leptoskit_bridge = { package = 3, version = \"=0.5.1\" }",
+            "leptoskit = { package = \"other\", version = \"=0.5.2\" }",
+            "leptoskit_bridge = { package = 3, version = \"=0.5.2\" }",
         ] {
             for section in [
                 "[dependencies]",
