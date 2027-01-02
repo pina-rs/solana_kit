@@ -64,13 +64,15 @@ public protocol types.
 Useful regression scenarios include registration before subscribe send,
 notification-before-ack races, quiet-stream cancellation, terminal handshake
 failure, commitment ordering, account-data decode failures, decompression limits,
-and [v1 wire comparison](https://github.com/pina-rs/wasm_solana/blob/6f43f957a069902195fe55bff89b5531211e170a/crates/wasm_client_solana/tests/v1_wire_format.rs).
+and [v1 wire comparison](https://github.com/pina-rs/wasm_solana/blob/10ae6381e662688abb1d82040dd05be341f7d8a3/crates/wasm_client_solana/tests/v1_wire_format.rs).
+The 2027-01-02 recheck found comment wrapping and dependency bumps only; the
+transport findings below still match that revision.
 
 Avoid copying environment selection through additive `js`/`ssr` flags or requiring
 all browser futures to be `Send`. The
-[provider](https://github.com/pina-rs/wasm_solana/blob/6f43f957a069902195fe55bff89b5531211e170a/crates/wasm_client_solana/src/providers/websocket_provider.rs)
+[provider](https://github.com/pina-rs/wasm_solana/blob/10ae6381e662688abb1d82040dd05be341f7d8a3/crates/wasm_client_solana/src/providers/websocket_provider.rs)
 holds an unread root fork of its
-[shared stream](https://github.com/pina-rs/wasm_solana/blob/6f43f957a069902195fe55bff89b5531211e170a/crates/wasm_client_solana/src/providers/forked_stream.rs).
+[shared stream](https://github.com/pina-rs/wasm_solana/blob/10ae6381e662688abb1d82040dd05be341f7d8a3/crates/wasm_client_solana/src/providers/forked_stream.rs).
 Static inspection suggests that ownership can retain socket history until the
 root is dropped. This has not been reproduced here. Use bounded dispatch queues
 and test memory/lifecycle behavior in the new implementation.

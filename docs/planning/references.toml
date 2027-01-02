@@ -18,8 +18,9 @@ crates = ["*"]
 role = "comparison baseline"
 
 [wasm_solana]
+inspected_on = "2027-01-02"
 repository = "https://github.com/pina-rs/wasm_solana"
-commit = "6f43f957a069902195fe55bff89b5531211e170a"
+commit = "10ae6381e662688abb1d82040dd05be341f7d8a3"
 crates = ["solana_kit_browser", "solana_kit_native"]
 role = "transport research"
 
