@@ -1,5 +1,6 @@
 //! Source-pinned projections for the Stake and two Loader client protocols.
 mod errors;
+mod loader_v3;
 mod roles;
 mod shank;
 mod tuples;
@@ -19,7 +20,7 @@ const INPUTS: [(&str, &str, &str, &str); 3] = [
     ),
     (
         "loaderV3",
-        "039d84bbf2e785260caf2d543705c8465867d509fe7511ef11baa6dcd921e375",
+        "5e4dfa60b4e6d8e781718625791713ebff47b2a73b26c7a1fc2bc7598c8bc36b",
         "BPFLoaderUpgradeab1e11111111111111111111111",
         include_str!("../../fixtures/stake-loader/loader-v3.json"),
     ),
@@ -98,11 +99,11 @@ fn prepare(base: &Path, (name, digest, address, source): Input<'_>) -> Result<Ve
 fn project(name: &str, address: &str, source: &str) -> Result<Value, Error> {
     let original = serde_json::from_str(source)?;
 
-    if name == "stake" {
-        return tuples::project(&original);
+    match name {
+        "stake" => tuples::project(&original),
+        "loaderV3" => loader_v3::project(&original, name, address),
+        _ => shank::project(&original, name, address),
     }
-
-    shank::project(&original, name, address)
 }
 
 #[cfg(all(test, feature = "verification"))]
@@ -159,5 +160,50 @@ mod tests {
         }
 
         assert!(prepare(Path::new("unused"), (name, "wrong", address, source)).is_err());
+    }
+
+    #[test]
+    fn loader_v3_codama_projection_marks_close_program_writable_and_rejects_drift() {
+        let (name, digest, address, source) = INPUTS[1];
+        let root = project(name, address, source).unwrap();
+        let data = generic::data::render_program_data(
+            &root,
+            &generic::Policy {
+                name,
+                address: address.parse().unwrap(),
+            },
+        )
+        .unwrap();
+        let wrappers = wrappers::render(&root, name).unwrap();
+
+        assert!(data.contains("prefix:Number::<u64>::LE"));
+        let close_block = wrappers
+            .split("impl CloseAccounts")
+            .nth(1)
+            .and_then(|rest| rest.split("impl Close ").next())
+            .expect("CloseAccounts block");
+        assert!(close_block.contains("self.program_account"));
+        assert!(close_block.contains("role:AccountRole::Writable"));
+        assert!(!close_block.contains("role:AccountRole::Readonly,"));
+        assert!(prepare(Path::new("unused"), (name, "wrong", address, source)).is_err());
+        assert!(prepare(Path::new("unused"), (name, digest, address, source)).is_ok());
+
+        let original: Value = serde_json::from_str(source).unwrap();
+        let mut bad_version = original.clone();
+        bad_version["version"] = serde_json::json!("1.0.0");
+        let mut bad_name = original.clone();
+        bad_name["program"]["name"] = serde_json::json!("loaderV4");
+        let mut bad_strategy = original;
+        let close = bad_strategy["program"]["instructions"]
+            .as_array_mut()
+            .unwrap()
+            .iter_mut()
+            .find(|item| item["name"] == "close")
+            .expect("close instruction");
+        close["optionalAccountStrategy"] = serde_json::json!("programId");
+
+        for malformed in [bad_version, bad_name, bad_strategy] {
+            assert!(loader_v3::project(&malformed, name, address).is_err());
+        }
     }
 }

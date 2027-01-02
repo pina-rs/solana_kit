@@ -588,7 +588,7 @@ impl CloseAccounts {
         if let Some(address) = self.program_account {
             accounts.push(AccountMeta {
                 address,
-                role: AccountRole::Readonly,
+                role: AccountRole::Writable,
             });
         }
 

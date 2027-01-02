@@ -31,7 +31,7 @@ fn expected(mask: usize) -> Vec<AccountMeta> {
         }),
         optional(mask, 1, ACCOUNT_4).map(|_| AccountMeta {
             address: ACCOUNT_4,
-            role: AccountRole::Readonly,
+            role: AccountRole::Writable,
         }),
         Some(TAIL),
     ]

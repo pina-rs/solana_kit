@@ -94,6 +94,36 @@ pub fn optional_account_omission_and_exact_privileges_follow_source() {
     assert_eq!(instruction.accounts.len(), 2);
     assert_eq!(instruction.accounts[0].role, AccountRole::WritableSigner);
     assert_eq!(instruction.accounts[1].role, AccountRole::ReadonlySigner);
+
+    let close_program = v3::CloseAccounts {
+        buffer_or_program_data_account: address,
+        destination_account: address,
+        authority: Some(address),
+        program_account: Some(address),
+    }
+    .instruction(v3::PROGRAM, &v3::Close {}, &[], LIMITS)
+    .unwrap();
+    assert_eq!(close_program.accounts.len(), 4);
+    assert_eq!(close_program.accounts[3].role, AccountRole::Writable);
+
+    let close_buffer = v3::CloseAccounts {
+        buffer_or_program_data_account: address,
+        destination_account: address,
+        authority: Some(address),
+        program_account: None,
+    }
+    .instruction(v3::PROGRAM, &v3::Close {}, &[], LIMITS)
+    .unwrap();
+    assert_eq!(close_buffer.accounts.len(), 3);
+
+    let revoke_authority = v3::SetAuthorityAccounts {
+        buffer_or_program_data_account: address,
+        current_authority: address,
+        new_authority: None,
+    }
+    .instruction(v3::PROGRAM, &v3::SetAuthority {}, &[], LIMITS)
+    .unwrap();
+    assert_eq!(revoke_authority.accounts.len(), 2);
 }
 
 #[cfg_attr(test, test)]
