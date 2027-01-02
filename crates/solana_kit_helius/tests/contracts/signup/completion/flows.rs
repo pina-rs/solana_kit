@@ -142,4 +142,39 @@ pub fn completed_provisioning() {
 
         assert_read(&calls[4], &["projects", "project/opaque"]);
     }
+
+    provisioning_final_read_at_deadline();
+}
+
+fn provisioning_final_read_at_deadline() {
+    let mut budget = policy();
+    budget.provisioning = checkout::PollPolicy {
+        timeout_ms: 25,
+        interval_ms: 20,
+        max_polls: 10,
+    };
+    let (actual, calls) = execute(
+        &pending(),
+        vec![reply(COMPLETE), reply("[]"), reply("[]"), reply("[]")],
+        budget,
+    );
+    assert!(matches!(
+        actual,
+        Err(SignupCompletionError::ProvisioningTimeout)
+    ));
+    assert_eq!(calls.len(), 4);
+
+    let (actual, calls) = execute(
+        &pending(),
+        vec![
+            reply(COMPLETE),
+            reply("[]"),
+            reply("[]"),
+            reply(PROJECTS),
+            reply(EXISTING_KEY),
+        ],
+        budget,
+    );
+    assert!(matches!(actual, Ok(SignupAndPayResult::Completed { .. })));
+    assert_eq!(calls.len(), 5);
 }

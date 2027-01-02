@@ -7,7 +7,7 @@ const HTTP_OK: u16 = 200;
 const HTTP_NO_CONTENT: u16 = 204;
 const WEBHOOK: &str = concat!(
     r#"{"webhookID":"id","wallet":"w","webhookURL":"https://example.invalid","transactionTypes":[],"#,
-    r#""accountAddresses":[],"webhookType":"enhanced","authHeader":"","active":false}"#,
+    r#""accountAddresses":[],"webhookType":"enhanced","active":false}"#,
 );
 
 fn call<O: Operation>(operation: O, bytes: &[u8]) -> (Result<O::Response, Error>, ServiceRequest) {
@@ -54,7 +54,6 @@ fn create() {
     let (result, actual) = call(operation, WEBHOOK.as_bytes());
     let webhook = result.expect("primary response");
     assert_eq!(webhook.webhook_id, "id");
-    assert_eq!(webhook.auth_header.expose(), "");
     assert_eq!(webhook.active, Field::Value(false));
 
     request(
@@ -214,7 +213,18 @@ fn response_shapes() {
         result.expect("open string format").webhook_type,
         "future-provider-format"
     );
-    value.as_object_mut().expect("object").remove("authHeader");
+
+    let mut legacy = value.clone();
+    legacy["authHeader"] = serde_json::json!("legacy-secret");
+    let (result, _) = call(
+        GetWebhookRequest {
+            webhook_id: "id".into(),
+        },
+        legacy.to_string().as_bytes(),
+    );
+    assert_eq!(result.expect("legacy authHeader ignored").webhook_id, "id");
+
+    value.as_object_mut().expect("object").remove("webhookURL");
     let (result, _) = call(
         GetWebhookRequest {
             webhook_id: "id".into(),
@@ -223,7 +233,7 @@ fn response_shapes() {
     );
     assert!(matches!(result, Err(Error::Schema(_))));
 
-    let tuple = r#"["id","w","url",[],[],"enhanced",""]"#;
+    let tuple = r#"["id","w","url",[],[],"enhanced"]"#;
     let (result, _) = call(
         GetWebhookRequest {
             webhook_id: "id".into(),

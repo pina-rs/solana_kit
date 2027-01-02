@@ -42,7 +42,9 @@ macro_rules! model {
 macro_rules! request {
     ($(#[$attribute:meta])* $doc:literal, $name:ident {
         $($field:ident: $ty:ty => $wire:literal),* $(,)? }
-        optional { $($optional:ident: $optional_ty:ty => $optional_wire:literal),* $(,)? }) => {
+        optional {
+            $($(#[$optional_attribute:meta])* $optional:ident: $optional_ty:ty => $optional_wire:literal),* $(,)?
+        }) => {
         #[doc = $doc]
         #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
         $(#[$attribute])*
@@ -51,6 +53,7 @@ macro_rules! request {
             #[serde(rename = $wire)]
             pub $field: $ty,)*
             $(#[doc = concat!("The optional `", $optional_wire, "` parameter; None omits it.")]
+            $(#[$optional_attribute])*
             #[serde(rename = $optional_wire, default, skip_serializing_if = "Option::is_none")]
             pub $optional: Option<$optional_ty>,)*
         }

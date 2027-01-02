@@ -6,7 +6,9 @@ use crate::transactions::{
 };
 use core::num::NonZeroU32;
 use solana_kit_client::methods::BlockhashValue;
-use solana_kit_compute_budget::{PROGRAM, SetComputeUnitLimit, SetComputeUnitPrice};
+use solana_kit_compute_budget::{
+    PROGRAM, RequestHeapFrame, SetComputeUnitLimit, SetComputeUnitPrice,
+};
 use solana_kit_core::{
     AccountRole, Address, Instruction,
     codecs::Limits,
@@ -15,6 +17,7 @@ use solana_kit_core::{
 use std::collections::BTreeSet;
 
 const BUDGET_CODEC_LIMITS: Limits = Limits::new(9, 0);
+const REQUEST_HEAP_FRAME_TAG: u8 = 1;
 const PREFLIGHT_FEE: ResolvedPriorityFee = ResolvedPriorityFee {
     rate: 0,
     lamports: 0,
@@ -22,6 +25,7 @@ const PREFLIGHT_FEE: ResolvedPriorityFee = ResolvedPriorityFee {
 
 pub(super) struct Draft<'a> {
     payer: Address,
+    heap_frame: Option<RequestHeapFrame>,
     instructions: Vec<Instruction>,
     lookup_tables: &'a [LookupTable],
     pub(super) explicit_units: Option<NonZeroU32>,
@@ -30,17 +34,18 @@ pub(super) struct Draft<'a> {
 }
 
 impl<'a> Draft<'a> {
-    /// Owns bounded stripped instructions, the simulation wire and fee identities.
+    /// Owns bounded stripped instructions, an optional heap frame, simulation wire and fee keys.
     pub(super) fn new(
         mut input: SmartTransactionInput<'a>,
         options: SmartTransactionOptions<'_>,
     ) -> Result<Self, SmartTransactionError> {
-        let (payer, explicit_units) = prepare_input(&mut input, options)?;
+        let (payer, explicit_units, heap_frame) = prepare_input(&mut input, options)?;
         apply_signers(&mut input.instructions, payer, input.signers);
-        let wire = simulation_wire(payer, &input)?;
+        let wire = simulation_wire(payer, &input, heap_frame.as_ref())?;
         let account_keys = account_keys(payer, &input.instructions);
         let draft = Self {
             payer,
+            heap_frame,
             instructions: input.instructions,
             lookup_tables: input.lookup_tables,
             explicit_units,
@@ -53,13 +58,13 @@ impl<'a> Draft<'a> {
         Ok(draft)
     }
 
-    /// Prepends maintained price/limit builders, retaining user instruction order.
+    /// Prepends maintained price, limit and optional heap-frame builders before user order.
     pub(super) fn priced_message(
         &self,
         lifetime: &BlockhashValue,
         budget: (NonZeroU32, ResolvedPriorityFee),
     ) -> Result<Message, SmartTransactionError> {
-        let mut instructions = budget_instructions(budget)?;
+        let mut instructions = budget_instructions(budget, self.heap_frame.as_ref())?;
         instructions.extend_from_slice(&self.instructions);
         compile_message(self.payer, lifetime, &instructions, self.lookup_tables)
     }
@@ -75,14 +80,12 @@ impl<'a> Draft<'a> {
     }
 }
 
-/// Strips caller budget instructions and resolves the payer and compute policy.
+/// Filters caller budget instructions, preserves one heap frame and resolves payer/budget policy.
 fn prepare_input(
     input: &mut SmartTransactionInput<'_>,
     options: SmartTransactionOptions<'_>,
-) -> Result<(Address, Option<NonZeroU32>), SmartTransactionError> {
-    input
-        .instructions
-        .retain(|instruction| instruction.program_address != PROGRAM);
+) -> Result<(Address, Option<NonZeroU32>, Option<RequestHeapFrame>), SmartTransactionError> {
+    let heap_frame = filter_instructions(&mut input.instructions)?;
     let explicit_units = input
         .compute_unit_limit
         .map(|units| {
@@ -98,7 +101,34 @@ fn prepare_input(
         buffer_compute_units(0, options.compute_buffer)?;
     }
 
-    Ok((payer, explicit_units))
+    Ok((payer, explicit_units, heap_frame))
+}
+
+/// Keeps user instructions, extracts at most one `RequestHeapFrame` and strips other budget ops.
+fn filter_instructions(
+    instructions: &mut Vec<Instruction>,
+) -> Result<Option<RequestHeapFrame>, SmartTransactionError> {
+    let mut user_instructions = Vec::with_capacity(instructions.len());
+    let mut heap_instruction = None;
+
+    for instruction in instructions.drain(..) {
+        if instruction.program_address != PROGRAM {
+            user_instructions.push(instruction);
+        } else if instruction.data.first() == Some(&REQUEST_HEAP_FRAME_TAG) {
+            if heap_instruction.is_some() {
+                return Err(SmartTransactionError::DuplicateRequestHeapFrame);
+            }
+            heap_instruction = Some(instruction);
+        }
+    }
+
+    let heap_frame = heap_instruction
+        .as_ref()
+        .map(|instruction| RequestHeapFrame::parse(instruction, BUDGET_CODEC_LIMITS))
+        .transpose()?;
+    *instructions = user_instructions;
+
+    Ok(heap_frame)
 }
 
 /// Promote only user account metas before either message selects lookup accounts.
@@ -114,17 +144,18 @@ fn apply_signers(instructions: &mut [Instruction], payer: Address, signers: &[Ad
 
 /// Compiles the exact simulation wire before fee identity collection.
 ///
-/// The draft uses the same price-then-limit prefix as the final message so the
-/// observed unit count includes those two maintained instructions. Simulation
+/// The draft uses the same price, limit and optional heap-frame prefix as the
+/// final message so the observed unit count matches execution. Simulation
 /// prices at zero and requests the smart-transaction maximum, matching the
-/// Helius 5.0.1 layout. Caller Compute Budget instructions stay stripped.
+/// Helius 5.0.2 layout. Other caller Compute Budget instructions stay stripped.
 fn simulation_wire(
     payer: Address,
     input: &SmartTransactionInput<'_>,
+    heap_frame: Option<&RequestHeapFrame>,
 ) -> Result<Vec<u8>, SmartTransactionError> {
     let units = NonZeroU32::new(MAX_SMART_TRANSACTION_COMPUTE_UNITS)
         .expect("smart-transaction maximum is positive");
-    let mut instructions = budget_instructions((units, PREFLIGHT_FEE))?;
+    let mut instructions = budget_instructions((units, PREFLIGHT_FEE), heap_frame)?;
     instructions.extend_from_slice(&input.instructions);
     let message = compile_message(
         payer,
@@ -136,17 +167,25 @@ fn simulation_wire(
     Ok(Transaction::new(message).encode(false)?)
 }
 
-/// Builds the maintained price-then-limit prefix for one positive budget.
+/// Builds the maintained price, limit and optional heap-frame prefix.
 fn budget_instructions(
     (units, fee): (NonZeroU32, ResolvedPriorityFee),
+    heap_frame: Option<&RequestHeapFrame>,
 ) -> Result<Vec<Instruction>, SmartTransactionError> {
-    Ok(vec![
+    let mut instructions = Vec::with_capacity(2 + usize::from(heap_frame.is_some()));
+    instructions.push(
         SetComputeUnitPrice {
             micro_lamports: fee.rate,
         }
         .instruction(BUDGET_CODEC_LIMITS)?,
-        SetComputeUnitLimit { units: units.get() }.instruction(BUDGET_CODEC_LIMITS)?,
-    ])
+    );
+    instructions.push(SetComputeUnitLimit { units: units.get() }.instruction(BUDGET_CODEC_LIMITS)?);
+
+    if let Some(heap_frame) = heap_frame {
+        instructions.push(heap_frame.instruction(BUDGET_CODEC_LIMITS)?);
+    }
+
+    Ok(instructions)
 }
 
 /// Compiles a v0 message against the caller's blockhash and lookup tables.

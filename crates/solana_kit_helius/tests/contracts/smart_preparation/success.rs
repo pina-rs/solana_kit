@@ -49,8 +49,130 @@ pub(super) fn transactions() -> Outcome {
     }
 
     supplied_signers()?;
+    preserved_heap_frame()?;
     payer_and_lookup_ownership()?;
     caps_and_override()
+}
+
+fn heap_frame_instruction(bytes: u32) -> Result<Instruction, &'static str> {
+    let mut data = vec![1];
+    data.extend_from_slice(&bytes.to_le_bytes());
+    Ok(Instruction {
+        program_address: budget_address()?,
+        accounts: Vec::new(),
+        data,
+    })
+}
+
+fn stripped_budget_instructions(budget: Address) -> Vec<Instruction> {
+    vec![
+        Instruction {
+            program_address: budget,
+            accounts: Vec::new(),
+            data: [&[2][..], &50_000_u32.to_le_bytes()].concat(),
+        },
+        Instruction {
+            program_address: budget,
+            accounts: Vec::new(),
+            data: [&[3][..], &9_999_u64.to_le_bytes()].concat(),
+        },
+        Instruction {
+            program_address: budget,
+            accounts: Vec::new(),
+            data: [&[4][..], &65_536_u32.to_le_bytes()].concat(),
+        },
+    ]
+}
+
+fn preserved_heap_frame() -> Outcome {
+    const HEAP_BYTES: u32 = 256 * 1024;
+    let lifetime = simulation_lifetime();
+    let signers = [address(1), address(2)];
+    let heap = heap_frame_instruction(HEAP_BYTES)?;
+    let foreign_same_data = Instruction {
+        program_address: address(9),
+        accounts: vec![AccountMeta {
+            address: address(4),
+            role: AccountRole::Writable,
+        }],
+        data: heap.data.clone(),
+    };
+    let mut input = input(&lifetime, &signers)?;
+    let first_user = input.instructions.remove(0);
+    input.instructions = stripped_budget_instructions(budget_address()?);
+    input
+        .instructions
+        .extend([first_user, heap.clone(), foreign_same_data]);
+
+    let (rpc, requests) = client(replies());
+    let result = block_on(create_smart_transaction(&rpc, input, options()))
+        .map_err(|_| "smart transaction with RequestHeapFrame rejected")?;
+    requests.valid()?;
+
+    require(
+        result.account_keys == [address(1), address(3), address(2), address(4)],
+        "heap frame changed fee account keys",
+    )?;
+    let frames = requests.frames.borrow();
+    let sim = decode_simulation(frames.first().ok_or("simulation request missing")?)?;
+    assert_heap_layout(sim.message(), 0, SIMULATION_UNIT_LIMIT, &heap.data)?;
+    assert_heap_layout(
+        result.transaction.message(),
+        result.priority_fee.rate,
+        result.compute_units.get(),
+        &heap.data,
+    )
+}
+
+fn decode_simulation(request: &Value) -> Result<Transaction, &'static str> {
+    let wire = STANDARD
+        .decode(
+            request["params"][0]
+                .as_str()
+                .ok_or("simulation base64 draft missing")?,
+        )
+        .map_err(|_| "actual simulation draft base64 rejected")?;
+    Transaction::decode(&wire).map_err(|_| "unsigned simulation draft wire rejected")
+}
+
+fn assert_heap_layout(message: &Message, rate: u64, units: u32, heap_data: &[u8]) -> Outcome {
+    let [price, limit, heap, first, second] = message.instructions() else {
+        return Err("price, limit, heap frame and ordered user instructions missing");
+    };
+    let budget = budget_address()?;
+    require(
+        [
+            program_address(message, price)?,
+            program_address(message, limit)?,
+            program_address(message, heap)?,
+        ] == [budget, budget, budget],
+        "budget prefix programs changed",
+    )?;
+    require(
+        price.data() == [&[3][..], &rate.to_le_bytes()].concat().as_slice(),
+        "price instruction bytes changed",
+    )?;
+    require(
+        limit.data() == [&[2][..], &units.to_le_bytes()].concat().as_slice(),
+        "limit instruction bytes changed",
+    )?;
+    require(heap.data() == heap_data, "heap frame bytes changed")?;
+    require(
+        heap.accounts().is_empty(),
+        "heap frame unexpectedly carried accounts",
+    )?;
+    require(first.data() == USER_DATA, "first user instruction changed")?;
+    require(
+        second.data() == heap_data,
+        "foreign instruction with matching bytes changed",
+    )?;
+    require(
+        [
+            program_address(message, first)?,
+            program_address(message, second)?,
+        ] == [address(8), address(9)],
+        "user program order changed with heap frame",
+    )
 }
 
 fn supplied_signers() -> Outcome {

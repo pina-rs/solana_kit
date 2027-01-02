@@ -132,7 +132,7 @@ where
 
     for poll in 1..=policy.max_polls {
         if !clock
-            .advance(now())
+            .can_poll(now())
             .map_err(SignupCompletionError::Provisioning)?
         {
             return Err(SignupCompletionError::ProvisioningTimeout);
@@ -150,15 +150,18 @@ where
                 .map_err(SignupCompletionError::Project);
         }
 
-        if poll == policy.max_polls
-            || !clock
-                .advance(now())
-                .map_err(SignupCompletionError::Provisioning)?
-        {
+        if poll == policy.max_polls {
             return Err(SignupCompletionError::ProvisioningTimeout);
         }
 
-        sleep_until(clock.wake(policy.interval_ms))
+        let Some(wake) = clock
+            .next_wake(now(), policy.interval_ms)
+            .map_err(SignupCompletionError::Provisioning)?
+        else {
+            return Err(SignupCompletionError::ProvisioningTimeout);
+        };
+
+        sleep_until(wake)
             .await
             .map_err(PollError::Clock)
             .map_err(SignupCompletionError::Provisioning)?;

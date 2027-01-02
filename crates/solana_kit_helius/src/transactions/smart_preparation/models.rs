@@ -14,7 +14,8 @@ use solana_kit_core::{
 /// Caller-owned instructions, payer identities and an actual simulation lifetime.
 #[derive(Debug)]
 pub struct SmartTransactionInput<'a> {
-    /// Owned instructions; all caller Compute Budget invocations are removed.
+    /// Owned instructions; one `RequestHeapFrame` is kept, duplicates reject,
+    /// and all other caller Compute Budget invocations are removed.
     pub instructions: Vec<Instruction>,
     /// Explicit payer, taking precedence over the first signer address.
     pub fee_payer: Option<Address>,

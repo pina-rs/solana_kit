@@ -59,10 +59,12 @@ and production interpreter execution remain required in CI.
 
 `transactions::create_smart_transaction` prepares an **unsigned v0 transaction**.
 Supply owned instructions, payer identities, a real simulation blockhash/expiry
-and explicit lookup snapshots. It strips caller Compute Budget instructions and
-preflights the draft/final layout, then observes simulation, recommended account-key
-pricing and a fresh blockhash in that order. Final price and limit precede ordered
-user instructions; all signature slots remain empty. No signer, submitter, lookup
+and explicit lookup snapshots. It preserves a single caller `RequestHeapFrame`,
+rejects duplicate heap-frame requests before I/O, strips other caller Compute
+Budget instructions and preflights the draft/final layout, then observes
+simulation, recommended account-key pricing and a fresh blockhash in that order.
+Final price, limit and any requested heap frame precede ordered user
+instructions; all signature slots remain empty. No signer, submitter, lookup
 discovery, retry or nonce workflow is added. Typed errors retain their stage and
 redact ordinary formatting.
 
@@ -166,10 +168,12 @@ one `BalanceAtPoint` selector. No returned balance is a cryptographic proof.
 
 Webhook management uses `Service::Webhooks`, independently approved for the
 provider's `api-mainnet.helius-rpc.com` origin. Wire keys retain `webhookID` and
-`webhookURL`. Updates keep the route identity outside their partial JSON body.
-Provider errors remain inspectable as bounded, redacted `Error::Provider` values.
-Delete success returns `true` after a successful HTTP acknowledgment; malformed
-nonempty JSON remains an error under the shared admission policy.
+`webhookURL`. `Webhook` responses omit `authHeader`, so store that secret when
+setting it on create or update requests. Updates keep the route identity outside
+their partial JSON body. Provider errors remain inspectable as bounded, redacted
+`Error::Provider` values. Delete success returns `true` after a successful HTTP
+acknowledgment; malformed nonempty JSON remains an error under the shared
+admission policy.
 
 Staking preparation reuses Kit System and Stake builders. The application supplies
 the new stake account and its signer, owns RPC and execution, and decides whether
