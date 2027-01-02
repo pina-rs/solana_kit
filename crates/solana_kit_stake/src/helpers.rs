@@ -7,7 +7,6 @@ use solana_kit_core::{
     Address,
     codecs::{Error, Limits},
     plans::{InstructionPlan, Plan},
-    sysvars::{CLOCK_ADDRESS, RENT_ADDRESS, STAKE_HISTORY_ADDRESS},
 };
 
 /// Canonical allocation for a Stake state account.
@@ -45,11 +44,7 @@ pub fn create_stake_account_plan(
         },
         limits,
     )?;
-    let initialize = InitializeAccounts {
-        stake,
-        rent_sysvar: RENT_ADDRESS,
-    }
-    .instruction(
+    let initialize = InitializeAccounts { stake }.instruction(
         PROGRAM,
         &Initialize {
             arg0: authorized,
@@ -69,9 +64,8 @@ pub fn create_stake_account_plan(
     ]))
 }
 
-/// Builds delegation with the source's canonical sysvar/config defaults.
+/// Builds delegation with the current Stake IDL account list.
 ///
-/// Caller-selected sysvars remain available through [`DelegateStakeAccounts`].
 /// # Errors
 /// Rejects caller byte/account limits or allocation failure.
 pub fn delegate_stake_plan(
@@ -83,9 +77,6 @@ pub fn delegate_stake_plan(
     let instruction = DelegateStakeAccounts {
         stake,
         vote,
-        clock_sysvar: CLOCK_ADDRESS,
-        stake_history: STAKE_HISTORY_ADDRESS,
-        unused: STAKE_CONFIG,
         stake_authority,
     }
     .instruction(PROGRAM, &DelegateStake {}, &[], limits)?;

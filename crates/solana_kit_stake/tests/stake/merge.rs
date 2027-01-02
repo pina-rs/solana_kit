@@ -10,8 +10,6 @@ fn accounts() -> MergeAccounts {
     MergeAccounts {
         destination_stake: ACCOUNT_1,
         source_stake: ACCOUNT_2,
-        clock_sysvar: ACCOUNT_3,
-        stake_history: ACCOUNT_4,
         stake_authority: ACCOUNT_5,
     }
 }
@@ -25,14 +23,6 @@ fn expected() -> Vec<AccountMeta> {
         Some(AccountMeta {
             address: ACCOUNT_2,
             role: AccountRole::Writable,
-        }),
-        Some(AccountMeta {
-            address: ACCOUNT_3,
-            role: AccountRole::Readonly,
-        }),
-        Some(AccountMeta {
-            address: ACCOUNT_4,
-            role: AccountRole::Readonly,
         }),
         Some(AccountMeta {
             address: ACCOUNT_5,

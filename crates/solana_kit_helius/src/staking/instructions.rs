@@ -1,13 +1,13 @@
-//! Source-defined staking roles and sysvars use the maintained Kit program builders.
+//! Source-defined staking roles use the maintained Kit program builders.
 
 use super::{
     StakeInstructions, StakeRequest, StakingBuildError, UnstakeRequest, WithdrawalRequest,
 };
-use solana_kit_core::{Address, Instruction, codecs::Limits, sysvars};
+use solana_kit_core::{Address, Instruction, codecs::Limits};
 use solana_kit_stake::{
     Authorized, Deactivate, DeactivateAccounts, DelegateStake, DelegateStakeAccounts, Epoch,
-    Initialize, InitializeAccounts, Lockup, PROGRAM, STAKE_CONFIG, STAKE_STATE_ACCOUNT_SIZE,
-    UnixTimestamp, Withdraw, WithdrawAccounts,
+    Initialize, InitializeAccounts, Lockup, PROGRAM, STAKE_STATE_ACCOUNT_SIZE, UnixTimestamp,
+    Withdraw, WithdrawAccounts,
 };
 
 /// The provider's validator vote address, verified against its pinned SDK source.
@@ -77,10 +77,7 @@ fn initialize_account(
         epoch: Epoch { value: 0 },
         custodian: owner,
     };
-    let accounts = InitializeAccounts {
-        stake,
-        rent_sysvar: sysvars::RENT_ADDRESS,
-    };
+    let accounts = InitializeAccounts { stake };
     Ok(accounts.instruction(
         PROGRAM,
         &Initialize {
@@ -101,9 +98,6 @@ fn delegate_account(
     let accounts = DelegateStakeAccounts {
         stake,
         vote,
-        clock_sysvar: sysvars::CLOCK_ADDRESS,
-        stake_history: sysvars::STAKE_HISTORY_ADDRESS,
-        unused: STAKE_CONFIG,
         stake_authority: owner,
     };
     Ok(accounts.instruction(PROGRAM, &DelegateStake {}, &[], limits)?)
@@ -116,7 +110,6 @@ pub fn get_unstake_instruction(
 ) -> Result<Instruction, StakingBuildError> {
     let accounts = DeactivateAccounts {
         stake: request.stake_account,
-        clock_sysvar: sysvars::CLOCK_ADDRESS,
         stake_authority: request.owner,
     };
     Ok(accounts.instruction(PROGRAM, &Deactivate {}, &[], limits)?)
@@ -133,8 +126,6 @@ pub fn get_withdraw_instruction(
     let accounts = WithdrawAccounts {
         stake: request.stake_account,
         recipient: request.destination,
-        clock_sysvar: sysvars::CLOCK_ADDRESS,
-        stake_history: sysvars::STAKE_HISTORY_ADDRESS,
         withdraw_authority: request.authority,
         lockup_authority: None,
     };

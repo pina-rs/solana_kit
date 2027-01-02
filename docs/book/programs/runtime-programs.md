@@ -8,7 +8,7 @@ Their builders differ slightly from the System and Token clients. Stake and Load
 
 ### Plans for common flows
 
-`create_stake_account_plan` combines System `CreateAccount` (with `STAKE_STATE_ACCOUNT_SIZE`, 200 bytes) and Stake `Initialize` into one indivisible instruction plan. `delegate_stake_plan` builds `DelegateStake` with the canonical Clock, StakeHistory, and `STAKE_CONFIG` accounts. Both return a core `InstructionPlan`. See [Build a transaction](../getting-started/build-a-transaction.md) for how plans are executed.
+`create_stake_account_plan` combines System `CreateAccount` (with `STAKE_STATE_ACCOUNT_SIZE`, 200 bytes) and Stake `Initialize` into one indivisible instruction plan. `delegate_stake_plan` builds `DelegateStake` with the stake, vote, and stake-authority accounts from the current Stake IDL. Both return a core `InstructionPlan`. See [Build a transaction](../getting-started/build-a-transaction.md) for how plans are executed.
 
 ```rust
 use solana_kit_core::{Address, codecs::Limits};
@@ -37,13 +37,12 @@ fn stake_plans(
 
 ### Single instructions
 
-All 17 Stake instructions have a data type and an `…Accounts` struct: `Initialize`, `Authorize`, `DelegateStake`, `Split`, `Withdraw`, `Deactivate`, `SetLockup`, `Merge`, `AuthorizeWithSeed`, `InitializeChecked`, `AuthorizeChecked`, `AuthorizeCheckedWithSeed`, `SetLockupChecked`, `GetMinimumDelegation`, `DeactivateDelinquent`, `MoveStake`, and `MoveLamports`. Sysvar accounts are explicit fields, so pass the core `sysvars` constants.
+All 17 Stake instructions have a data type and an `…Accounts` struct: `Initialize`, `Authorize`, `DelegateStake`, `Split`, `Withdraw`, `Deactivate`, `SetLockup`, `Merge`, `AuthorizeWithSeed`, `InitializeChecked`, `AuthorizeChecked`, `AuthorizeCheckedWithSeed`, `SetLockupChecked`, `GetMinimumDelegation`, `DeactivateDelinquent`, `MoveStake`, and `MoveLamports`. Current builders follow the Stake JS IDL and omit Clock, StakeHistory, Rent, and `STAKE_CONFIG` accounts. Parsers still accept older on-chain invocations that listed those sysvars.
 
 ```rust
 use solana_kit_core::{
     Address,
     codecs::{Error, Limits},
-    sysvars::{CLOCK_ADDRESS, STAKE_HISTORY_ADDRESS},
 };
 use solana_kit_stake::{PROGRAM, StakeInstructionData, Withdraw, WithdrawAccounts, parse_instruction};
 
@@ -52,8 +51,6 @@ fn withdraw(stake: Address, recipient: Address, authority: Address) -> Result<()
     let instruction = WithdrawAccounts {
         stake,
         recipient,
-        clock_sysvar: CLOCK_ADDRESS,
-        stake_history: STAKE_HISTORY_ADDRESS,
         withdraw_authority: authority,
         lockup_authority: None,
     }

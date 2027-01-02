@@ -69,7 +69,6 @@ pub async fn run(env: &mut IntegrationEnv) -> Result<(), Error> {
 
     let deactivate = DeactivateAccounts {
         stake: stake.address(),
-        clock_sysvar: CLOCK_ADDRESS,
         stake_authority: payer,
     }
     .instruction(PROGRAM, &Deactivate {}, &[], CODEC_LIMITS)?;
@@ -180,7 +179,6 @@ async fn expect_second_deactivation_rejection(
 ) -> Result<(), Error> {
     let deactivate = DeactivateAccounts {
         stake,
-        clock_sysvar: CLOCK_ADDRESS,
         stake_authority: env.payer_address(),
     }
     .instruction(PROGRAM, &Deactivate {}, &[], CODEC_LIMITS)?;
