@@ -6,9 +6,10 @@
 //! [`PrivacyProverClient`] posts a witness through the caller's REST transport.
 //! The owner signs every spend. This crate has no signer and no HTTP stack.
 //!
-//! The wire format follows Helius `zolana` tag `v0.8.0` and the Privacy Rings
-//! API reference (OpenAPI 0.51.2). It does not wrap the `zolana-client` crate,
-//! which is built on Solana's own SDK types.
+//! The wire format tracks Helius `privacy-rings` `v0.11.1` /
+//! `shielded-pool-v1.1.0` / `shielded-pool-devnet-v1.2.0` (`718cdda468`) and
+//! the Privacy Rings API reference (OpenAPI 0.51.2). It does not wrap the
+//! `zolana-client` crate, which is built on Solana's own SDK types.
 
 #![forbid(unsafe_code)]
 #![deny(missing_docs)]
@@ -17,6 +18,7 @@
 mod address;
 #[cfg(feature = "crypto")]
 mod admission;
+mod attester;
 mod deposit;
 mod encode;
 mod error;
@@ -26,6 +28,7 @@ mod pda;
 #[cfg(feature = "poseidon")]
 mod poseidon;
 mod prover;
+mod public_withdraw;
 mod rpc;
 #[cfg(feature = "crypto")]
 mod spend;
@@ -41,6 +44,10 @@ pub use address::*;
 pub use admission::verify_note;
 #[cfg(feature = "crypto")]
 pub use admission::{AssetBalance, VerifiedNote, private_balances};
+pub use attester::{
+    ATTESTER_DOMAIN, ATTESTER_MARKER_PREFIX, DEVNET_ATTESTER, MAINNET_ATTESTER,
+    PROOF_ATTESTATION_LEN, ProofAttestation, TEST_ATTESTER, attester_digest, is_low_s,
+};
 pub use deposit::{AssetDeposit, Deposit, DepositAsset, SplDeposit};
 pub use encode::{
     AnonymousRingProof, Bsb22, CacheAccess, CacheWrite, Circuit, ConfidentialPlaintext, EddsaProof,
@@ -59,14 +66,19 @@ pub use poseidon::{
 };
 pub use prover::{
     Delivery, HEADER_CIPHERTEXT, HEADER_ENC, HEADER_VERSION, IndexedCircuit, PrivacyProverClient,
-    ProverDestination, ProverEndpoint, TEE_VERSION, gpu_nonce, hex_decode, hex_encode,
-    parse_prover_proof, proving_key_sha256, report_data, request_aad,
+    ProverDestination, ProverEndpoint, ProverProofResponse, TEE_VERSION, gpu_nonce, hex_decode,
+    hex_encode, parse_prover_proof, parse_prover_response, proving_key_sha256, report_data,
+    request_aad,
 };
 #[cfg(feature = "tee")]
 pub use prover::{
     NitroMeasurement, NitroPolicy, OpenedRequest, SealedRequest, VerifiedNitro,
     open_prover_request, open_prover_response, seal_prover_request, verify_attestation,
     verify_nitro, verify_nitro_with,
+};
+pub use public_withdraw::{
+    NullifierNonInclusionProof, PublicWithdraw, PublicWithdrawInputs, PublicWithdrawSettlement,
+    PublicWithdrawUtxo, UtxoInclusionProof,
 };
 pub use rpc::*;
 #[cfg(feature = "crypto")]

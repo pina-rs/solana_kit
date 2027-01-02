@@ -61,6 +61,18 @@ pub const DEPOSIT_TAG: u8 = 15;
 /// and withdrawals are both this instruction; the settlement legs differ.
 pub const TRANSACT_TAG: u8 = 16;
 
+/// `public_withdraw` instruction tag. Source: `tag::PUBLIC_WITHDRAW` (24).
+///
+/// Enabled on devnet (`shielded-pool-devnet-v1.2.0`); feature-disabled on
+/// mainnet `shielded-pool-v1.1.0` (`PublicWithdrawDisabled`, error `7092`).
+pub const PUBLIC_WITHDRAW_TAG: u8 = 24;
+
+/// Height of the UTXO sparse Merkle tree. Source: `STATE_HEIGHT`.
+pub const STATE_TREE_HEIGHT: usize = 32;
+
+/// Height of the indexed nullifier Merkle tree. Source: `NULLIFIER_TREE_HEIGHT`.
+pub const NULLIFIER_TREE_HEIGHT: usize = 40;
+
 /// At most five settlement groups in one deposit. Source: `MAX_DEPOSIT_ASSETS`.
 pub const MAX_DEPOSIT_ASSETS: usize = 5;
 
@@ -102,6 +114,34 @@ pub const SOL_ASSET_FIELD: [u8; 32] = [
 
 /// Leading tag on a 33-byte X25519 viewing key: `0x04 || u`.
 pub const X25519_KEY_TAG: u8 = 4;
+
+/// Reports whether `scalar` is a canonical little-endian Curve25519 u-coordinate
+/// (`< 2^255 - 19`, with the top sign bit cleared).
+pub(crate) fn is_canonical_x25519_coordinate(scalar: &[u8; 32]) -> bool {
+    const SIGN_BYTE: usize = 31;
+    const CURVE_LOW: u8 = 237;
+    const CLAMP_BYTE: u8 = 127;
+
+    if scalar[SIGN_BYTE] & 0x80 != 0 {
+        return false;
+    }
+
+    let mut prime = [0xff; 32];
+    prime[0] = CURVE_LOW;
+    prime[SIGN_BYTE] = CLAMP_BYTE;
+
+    for index in (0..scalar.len()).rev() {
+        if scalar[index] < prime[index] {
+            return true;
+        }
+
+        if scalar[index] > prime[index] {
+            return false;
+        }
+    }
+
+    false
+}
 
 /// Which Helius cluster hosts the shared RPC, indexer, and prover URL.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

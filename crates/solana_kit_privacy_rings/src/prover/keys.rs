@@ -1,7 +1,7 @@
 //! SHA-256 pins for the proving keys named in `proving-keys.lock`.
 //!
 //! Copied from `helius-labs/privacy-rings` `prover/server/prover/provingkeys/proving-keys.lock`
-//! (prefix `proving-keys/78751f5d1c591777`). A proof is accepted only when the
+//! (prefix `proving-keys/db72024bf9791588`, commit `718cdda468`). A proof is accepted only when the
 //! prover reports the pin for the circuit it claims to have used.
 
 /// The pinned SHA-256 of `circuit`, with or without the `.key` suffix.
@@ -37,15 +37,15 @@ const KEYS: &[(&str, &str)] = &[
     ),
     (
         "merge_ring_24_1.key",
-        "bfe4cd6e25924ed83bb42ad79131fe63fa893f8c4b9585198f0920bc96f99576",
+        "b5a78cd55963e4fca5ec43d2906354ef4c41faeb694329d24fe6d32f6e22e43a",
     ),
     (
         "merge_ring_52_1.key",
-        "bd2dfceea6f081551a52c21f77cad14fa0656f1a68551a9352d6e607695d51c9",
+        "fc28d50730080aa20764dff3f161377214ae57a8c91242e1f6a3632bfd940677",
     ),
     (
         "merge_ring_8_1.key",
-        "635f9f6d7d74447f2313264c691b818bc6a5611aedb0dcca3abd24405919d4a4",
+        "496d7d39d16077f30599354c2b0b0dd8ebd3106fd504da62b0301510cd567745",
     ),
     (
         "transfer_confidential_12_2.key",
@@ -201,362 +201,393 @@ const KEYS: &[(&str, &str)] = &[
     ),
     (
         "transfer_confidential_eddsa_16_16.key",
-        "ae94b617ae3f7ed4c2ba2df7cc4bae3afeda89090f025b2b153dc127e3028e37",
+        "8a2de229176e3e5dcb7e33c8bad5d87f7e44bb99524cdda5e07d223da8c6d832",
     ),
     (
         "transfer_confidential_eddsa_16_8.key",
-        "9d82d4be2d0741e53137c73375d8ccf4e1dda51ca33965d363a6cc74ccb40dae",
+        "3aae19b896e41e0d86651e99f8e87090800a781ba5f3b69785cc15e89f7d14bd",
     ),
     (
         "transfer_confidential_eddsa_24_16.key",
-        "ed96171728783a85db28323e44fb49e8cd4a72bfa82ff31ab7ae77f5680b52c5",
+        "f7453669040cb6c609509b29cd299b4d487a58a8940a9f378321239af60d7b43",
     ),
     (
         "transfer_confidential_eddsa_24_8.key",
-        "a4187aa6b90013d01c00e90853ceaca0e1e5a6a5facb339ba216592128f14445",
+        "b7e7726903a5a8a6f89f9cf4d19e5733a643b7688fefff23a94de585d1af9470",
     ),
     (
         "transfer_confidential_eddsa_2_16.key",
-        "bd5ee7839c0c3128cbb5489e6acfbfab27d7382bf6c34e9fc49747efd5461566",
+        "75ed5d598da41eea54a12c0f8b912f5bc58b97272f70c99df722894c8a360794",
     ),
     (
         "transfer_confidential_eddsa_2_8.key",
-        "67e37b413b0eeb97de0170519a9fe269d39792e8ed3d91c0c9336ac12f06684a",
+        "4b2c05db2bebb28bc6fb7659c6ccf8be0b4302ace59a398fa8f81159693ebea7",
     ),
     (
         "transfer_confidential_eddsa_48_16.key",
-        "72b7c5ca256b05ba43e4ecaed7aa3e5d1fbe9ee306bd436a8388a4f713b75db8",
+        "bad49e731fae8d9c9205045bb86435a8bb8480f810021abdbb6648a43cac2273",
     ),
     (
         "transfer_confidential_eddsa_48_8.key",
-        "ef92717877e915bc9042d64b5f295a5accb8f5efe1f5512f9b00cc54f90a0d2f",
+        "449c6a773307e2b02c95ca93042527cb41816ac4ec3e3e40582ed9142753663e",
     ),
     (
         "transfer_confidential_eddsa_4_16.key",
-        "db6fafd3b53c4d16600b35181d2e0c121e3cb6c992b323997ec52c99ebf61734",
+        "9d80c4b79329fb32f2a91d08f46c1c37a3e24f87e0de9d612897af60df3faa9a",
     ),
     (
         "transfer_confidential_eddsa_4_8.key",
-        "506f40765a75aa56ac9332948fef62dc6d2f7958b9601e964ba6a2e6124fb4df",
+        "63bb29f37a459c2c8a48f860bb12233408641c7abddb1ee01ac5afda1f791bce",
     ),
     (
         "transfer_confidential_eddsa_8_16.key",
-        "e62032b8a510e12a8923fe1f2791985693ab3b5ed6e14a4e9edc46c9f79c70ed",
+        "097e8c0e8aa9451ebee052abefd96863a577684912644fe824501ca6a8b013f3",
     ),
     (
         "transfer_confidential_eddsa_8_8.key",
-        "111004c953760420e3c4570234e88f2db3561cc36f773ec781ec689ff8cbf104",
+        "cb771f592791fdab046287e7ceb147b3ad41a2ca987df122fb294bcee48618ee",
     ),
     (
         "transfer_eddsa_ring_12_2.key",
-        "98939bf3992efb290d185d8543de5af307817cd34eb42abf0754261a02ea027b",
+        "d4fed1c16d580e48e693dd0a37d1c4b15ea37353119cb6ce646cceddc4790b20",
     ),
     (
         "transfer_eddsa_ring_12_4.key",
-        "167a297dddee95e09d05e13edbfe2a0972ce2c523b7578691cd8c8e148a4d051",
+        "cefbc8f9719c7b43f9a4056b85771cb1c66d1cbd3089414c240d4193dc30b4b9",
     ),
     (
         "transfer_eddsa_ring_12_8.key",
-        "91a6225b604d8699d51b7a9ea11b4a31bb3f5db18d7cbd34da79a8ae3519e96c",
+        "73742b4d7ea2c8ef5d5ca701998ca3d49f295799ac98f86bb939e2802a62c40e",
     ),
     (
         "transfer_eddsa_ring_16_2.key",
-        "2514d35df5097a0e6c3a849142d60b586a20a03c200f0bd582949ded57c2473b",
+        "b44abdf8bd86c7c23dcd5bde89a59aafc4b6c35ab0bc978376ab39c9b68f1dd4",
     ),
     (
         "transfer_eddsa_ring_16_4.key",
-        "c3ed2a76de35ba5a7d604084957f768727709f77fe9b61790667b439e1477e7c",
+        "2b03521e592f86f1faf46489cd7781bb8bcf6c7d7cd8acc4eeb7e6aa2e4c6814",
     ),
     (
         "transfer_eddsa_ring_16_8.key",
-        "3bda4a117806074acaf874f32fda2c6fc48a7fa61e6e11411ff4476ea9b01716",
+        "3b540b42a7bcc981bf2328e6cc379745999ba1de50868bc12fd66ca63bf35a95",
     ),
     (
         "transfer_eddsa_ring_1_16.key",
-        "5cdc91659e43cd548f0b785865cfdf5f07f815fb4cb6a23aadd6d37e62d5cbfd",
+        "a0a9d150a232f413c79d2e4b8818529bb5c29b1f2d15285b81142946685b6775",
     ),
     (
         "transfer_eddsa_ring_1_2.key",
-        "be870f661af275e750811807628d07117a6ff353d6dd69695e16940bbea4f016",
+        "7c1279993d4dbf7001fb53d772aaedd5e3298cc921c07172007d7a1aa1b073fe",
     ),
     (
         "transfer_eddsa_ring_1_4.key",
-        "5ba5de959992a26aeb2f27fcbf408c9f0f6c9d4a2da0ba52e7dee89f2a9d68e8",
+        "36d04b56398fc310a66864942e4c4e35e761fdb62b42869883f176dc55871186",
     ),
     (
         "transfer_eddsa_ring_1_8.key",
-        "8d318093c60c7fbd435c72ab70c0b45fcc3d2caa11acfaa60a3d9a655ef2565a",
+        "7ed7d35fb4da37dca392c2b513353190a7ea806468eac3b8e56ebf8d5c7dc8aa",
     ),
     (
         "transfer_eddsa_ring_24_2.key",
-        "f0c906a434890eb18e180b64faf259f1e79578fe170d6b4612caf8e1dfcf3b0e",
+        "d001bbd6adbd5f851276b9f5798deef08e47ff24e4df46e2ae71a230b6c74d93",
     ),
     (
         "transfer_eddsa_ring_24_4.key",
-        "75cd931f48223e6379f46e1b2d96599dda6e26806d475c03f5b9f86cb21a369b",
+        "835e09675de5c52fd558ae50f8ecfaf04a3e6070e6575e32ba52083c68b576a6",
     ),
     (
         "transfer_eddsa_ring_2_16.key",
-        "4dc0128126c0f539fb8ae9dc0a5f174bb0590e1accf7d0032939cdb32201c47b",
+        "226ea7ab1db481c4a4d87d75a3f98c8e100076c2d92660dd16f3aa11155dbd78",
     ),
     (
         "transfer_eddsa_ring_2_2.key",
-        "e8fcba9c9b940ab64d79fe78a79c356967eb54f5f556f79cdbb7ac3edf608a66",
+        "ff4561d38da49ebc4115e73b0599452158872bd1c369c79b84fd8c2fda194a7f",
     ),
     (
         "transfer_eddsa_ring_2_4.key",
-        "bd312c959bd94cc81b12bea459d567d9f87d294891a123d008b00b3e8d162cf5",
+        "fecbd77a799b2c761d9e254cb366c8722a91a8a2d786b75a41039d0a467ad816",
     ),
     (
         "transfer_eddsa_ring_2_8.key",
-        "de38a4c5ac9039e0c331b0fb7516572e163060d1f630482f48d4e59878ecf3af",
+        "400ca7eacf4cda0976921a79f52779fe61d46b7bf0bbb68725f195d72c41b887",
     ),
     (
         "transfer_eddsa_ring_32_2.key",
-        "ce6a671e9a40dd2b6fad7a18f01bfb17f3ec74fdde0beb0eb9ed454f3a0bdf16",
+        "ae13824fa7429e7441770b66239281c39568665d87a9f30dedcfe06d7973bd63",
     ),
     (
         "transfer_eddsa_ring_3_2.key",
-        "cfed9de052edb3b6a657d19a7e95b5e7bd01a85717df6faa91bb4cd8042af2d5",
+        "2fe13c223ff95365d5a48069e0f4c2aa961a1a5a1a39155e073b29c04eb60381",
     ),
     (
         "transfer_eddsa_ring_3_4.key",
-        "133f76941c323402161faa270dce2b32fdc4f567d70d5ac77e7111b93b1c681f",
+        "25bbf71a4624aab641e71a31a5e1ba2b4a0e4b4d8cca65d1e00fb870bb6031c9",
     ),
     (
         "transfer_eddsa_ring_3_8.key",
-        "ed96d880376644e0fecbffc42d42b2e08be246f12a36f15cf8db651cb6097a0e",
+        "da8de224a135481035e8581a9a72f75d3764fdbc0a9b7d77c7600c030d16800c",
     ),
     (
         "transfer_eddsa_ring_40_2.key",
-        "497d71091ead675cd4fab0d6823eaeb937b14662a904303d8c1af6eb5a7224c9",
+        "ff05cc4be22d788b7d4a4de8114be3510162ed2f8374ed4b50f8326d6b542823",
     ),
     (
         "transfer_eddsa_ring_48_2.key",
-        "e4e574eae6d4ba3cf0a4e095e86957dbf30acfe43515d5917525d87e1d1af712",
+        "4b4b2aa3cbf2848547b78b647b709643ffd91f2f8ccca2acab7a3bc23ee7f35f",
     ),
     (
         "transfer_eddsa_ring_49_2.key",
-        "c14ad46b86926c78e01769e77e68153eb34651064fc1d1b6fcccf5de7ecf8dc3",
+        "d6313ad879d42dd14d83eae3b63a8b926633762f40a6507d688612360453267b",
     ),
     (
         "transfer_eddsa_ring_4_16.key",
-        "61e844fef8496e2f1ffcaa6e8660ccc1cbdec839ec63353f3270a65eba9c7119",
+        "4dadf4fcc970accbdb3e158ea276c703881b252c5737406679eea221a7467a24",
     ),
     (
         "transfer_eddsa_ring_4_2.key",
-        "3e22a5509675ad6f3c7ebe75fccfe8e0b96b7b135c8cbb3eacb8743e3f9356f8",
+        "8e6e3942c94e4fc793d0c55dc2e8183c3d1d06967bf5cde600b0b7abd387df16",
     ),
     (
         "transfer_eddsa_ring_4_4.key",
-        "706ece593e1ce3b5b9577901cfb601b3a41e464183c2f21869876a3de01a51e3",
+        "9410f09981b6d7bdf07c04864afdc08795dd64dd361d32371803b2b10f2fe5f3",
     ),
     (
         "transfer_eddsa_ring_4_8.key",
-        "c970f2729bdc738d90bdb2b7f11cb6579f567cfb0c672059482c6576ca2f48de",
+        "94d2bd4ce4e314b7b86fba67c110ef54ea4cab6bc85270493b219c732ed965ea",
     ),
     (
         "transfer_eddsa_ring_5_16.key",
-        "ba89450399a7d04424137554b2d712ccfdc8e406458246cc1a1579b8f266151b",
+        "9d97975c89237334c13a0c324c58d5b86770f7e5e9c48875232c13978c6a8dd7",
     ),
     (
         "transfer_eddsa_ring_5_2.key",
-        "2b89c5e8a9b1a852d3af822ef9deb5e904a544e84965f720db621719a92b1cf9",
+        "c9e1be53afa7f2832f9da5c2e4147206b3b0d86f108ecaa2a1e36c60e2719b40",
     ),
     (
         "transfer_eddsa_ring_5_4.key",
-        "8d9bb62b298ec1d8647c4bc1449ffa681637a2c21463c29e55bed6b1d7b10ec6",
+        "715df6298f002316b448ba39e27de27b792bdf809678fa5f7a60fc3351f0d822",
     ),
     (
         "transfer_eddsa_ring_5_8.key",
-        "000a008ce348607a9ac70c0416fe2ed940aedf341e3134596a4ae9769cb854ca",
+        "19f7359f7fb069271e587cc628d49ea7daffe9c944ffbc24195857229cae7554",
     ),
     (
         "transfer_eddsa_ring_6_2.key",
-        "c608eb24e4efdeaf03a7af084dcd31c2e96d41c90cd3b1051e638372f8ef94b8",
+        "3b35242244984266c5ed9a32a5085d88c9177e92ed9cf08e49fcda2e4b871464",
     ),
     (
         "transfer_eddsa_ring_6_4.key",
-        "693080e5b12fb43f1c9403ab82e19cf316a27df2b36a0bce3302099da71c4dc6",
+        "f136c143bb9bbb0136099781d650873e147d3cb6e83c3951eb54e65bbbe3a7ec",
     ),
     (
         "transfer_eddsa_ring_6_8.key",
-        "5a1dde5c39dffd645c38ed6fba95b35cd9b186e84e86e089f449b1d61053cf2c",
+        "ae42431b44e47433661af8ff4b6fd1a65e84cfbee2c297a9e772f4fac282bfe4",
     ),
     (
         "transfer_eddsa_ring_8_16.key",
-        "19e31a557594d02a94f7be2d6da7b9546538c098900878e71cbdda46046f33a2",
+        "3b8b5a92a44ad4810ee6e1e35cc4a1f494eb89e73411c11a5bbcb08b365cc56d",
     ),
     (
         "transfer_eddsa_ring_8_2.key",
-        "645014509a5bbeeeaa5f75150f2ed07ce00ef0812b93dc72398ff1258c56ceaa",
+        "54ea0bc7aa25e6bfde2029ddc6a8f0319481193c3242ce0a96c7cadd81f51daa",
     ),
     (
         "transfer_eddsa_ring_8_4.key",
-        "98b8c1d11c631139dc7b17368a0fa98b80c0e969fd84eb88e34d1885b4ef00ae",
+        "5b7f2b9c2466e1a15e86ca3811695ac371ae805fbc8167eaaf35e05b7a7c2c59",
     ),
     (
         "transfer_eddsa_ring_8_8.key",
-        "0551d391fd9190eadc8cfc7b05de7549223950d7677a4e56f362804bb163bffc",
+        "63f2aa91cdf916f0cf072d867c49f22a39f3d540cf592cd585bdb45e90fcd5c6",
     ),
     (
         "transfer_ring_12_2.key",
-        "db36589a4702ca6ccee83d95604f829a11b903d48469f1c0e7d717391fc70b16",
+        "becb28977f6cbebb7aad2593ce63ba520b70474a49137d7da17b82aae0a728f4",
     ),
     (
         "transfer_ring_12_4.key",
-        "f1310febfde6b69bd1c58a4871f617220bf00334f3ac6acd86c269e8b71e2398",
+        "05e199dfbe05c22c947ddfa3b55cdb24c7c8fdaac9c40a99d14195790c87d64f",
     ),
     (
         "transfer_ring_12_8.key",
-        "80613ecde7437780dd80babf172f910b49331d39f92b82d9bfeabdb51a14c1dc",
+        "278219fbd6ebc0fbe93c8fbfce84304fb8b6e444ac35acef73433fbd6f9a4e6e",
     ),
     (
         "transfer_ring_16_2.key",
-        "283aef239ef8dc746fc4f3ed40ef10bb2e1484d0be70b51ba9d7f4cbc2b50a9d",
+        "521103bebf280bb5269ce7532bbd3e9b5006a8d2c0f481c640055645368a73c1",
     ),
     (
         "transfer_ring_16_4.key",
-        "b979c8efaeb6fd215aed6cf235906c3155da29fcfb30026130bb5dae7f3d3d90",
+        "e057659edbb44cbc938dfe173018f02b1d8f2ed45c224601f05316767e59022b",
     ),
     (
         "transfer_ring_16_8.key",
-        "0518d797867daca5a8fd85ff15ba9c95cca984fd2f76f5d2d3f5e5165234633a",
+        "70ceb3f23cb761855a2315cc9b8fabf55f2f1532f0611fa5f5563b06a3e366e1",
     ),
     (
         "transfer_ring_1_16.key",
-        "a7f007a74436d5345fa5565b24f7282ba3a6c2969ad72b87cd63f830f6697299",
+        "d3801512a80d6f733c473ea46d6ff3c046e2fea36b98ef5f88749e85fce67246",
     ),
     (
         "transfer_ring_1_2.key",
-        "22437f8f22194cb10bf8938a4c66c634d75f6d2abf4c8ed0b1f4c4e3ba9a09fe",
+        "4b8aef1041505021e293579fdb44b68a3d045b86a1136632b0b80e87ab33c858",
     ),
     (
         "transfer_ring_1_4.key",
-        "208fe4afd0ab11c3f8696a09a0255719d1c2764726482c50e2a4ae854b35c8ea",
+        "fd875dbdf940162ca54eaff0cbe244a380fc779e66d45b89b4991005c3a13504",
     ),
     (
         "transfer_ring_1_8.key",
-        "4f48768adf1be01550affcab6e8fc6b8eead4ac6813d00fce6eab64e0a7bc349",
+        "e68c9f570b01d6817cbc946a8b27994551ef06dc843992e05cff696a32b19462",
     ),
     (
         "transfer_ring_24_2.key",
-        "efd24cbe90a21d4d47a6cec042702d4c6f0003727c356a779e18d7a0c613dcbd",
+        "2b423422625356e95514dd1e577a4fdceeac8f6222721b84b7cebe5bea223f79",
     ),
     (
         "transfer_ring_24_4.key",
-        "a5f06cad8cca72c89794eafe69e27002db6ce223aa36a96323bc94d8163fdc5f",
+        "2aa8fa491d649a9a5d7e145240f09fab2fbbd029350abfda2fdc86a2c42428b1",
     ),
     (
         "transfer_ring_2_16.key",
-        "8bdc7bcbbfebb797b0c98982be63013bb7f29d5621b5851cb791b07ee634a9d4",
+        "2e9cb62c17a2322912ddbaab10904c626f19dd00a59c062d7477556ad904c2f1",
     ),
     (
         "transfer_ring_2_2.key",
-        "b5438902ead95e7dae05eb98d22592ba67698d99ff855e4d3b4f5bf7c4ead0a7",
+        "d7b516e2e7dad49c4923b732b66e9af7ccb742c7cfbd29e0f36cef4aa456d826",
     ),
     (
         "transfer_ring_2_4.key",
-        "4695b1c2e454fd05c6a50f1deb35bb93df2951caa948a8ce187379d149892b21",
+        "dcf605014f0f692c266fb0fc6d8c00e6ed314fdf44aa08ef3b0260aaa7c860ce",
     ),
     (
         "transfer_ring_2_8.key",
-        "ea482fb098ad920f46c53b5ee4f5e0b875534c06d5f34c4f607e3dc0a280f0de",
+        "b529b1be53d9485af411dd6d15f1c5743b2876d8aa64d28d7cc6aacd4c834c90",
     ),
     (
         "transfer_ring_32_2.key",
-        "2f7b52c05883401cb819ee7eaf35013ee010fccd62647c490273f845716debf5",
+        "ab4b81b3e190054834daad94e80e48050779d2bc7bdda2f30c2b0fd7745e6d51",
     ),
     (
         "transfer_ring_3_2.key",
-        "ae1ff4941c1e9578a1122d73e94943eed06cb39bbc2c25a07658006c6055cd87",
+        "67fda2fa96f33b761127d10db7e016c496454862888e325d056bbb5c4d78fc8c",
     ),
     (
         "transfer_ring_3_4.key",
-        "f24e44410cb5d321676da222f7c29d3d2f018f89ad8f94fc0ae4a678930574dd",
+        "173e11da31931b66f3819e7dd5620de68560655faf88de9439e272ddaa4566e7",
     ),
     (
         "transfer_ring_3_8.key",
-        "2e0ffb3ee0d99d633e6d7dbb312e19e0948745b1e68d5f2d646ba5cbd526c3e3",
+        "a3b813e1eb9bdb8b658cf6ff08371ee9d4ff99f4cc9c495b7e96e226f6bb406e",
     ),
     (
         "transfer_ring_40_2.key",
-        "28e25224904195b7f711a0ccade36e0d98a539b828f139d3788d19b3abfb836c",
+        "09a20b4479d25e40d37c262a0279d8a3aac0fbb736ae1de4fe9d79e37406e95c",
     ),
     (
         "transfer_ring_48_2.key",
-        "2783990a71d504de6573bc8a37bf1393d42effee14fbf757cfca8221e00c0821",
+        "d706bed981cccbfbcba0a2832bbe7d295d8c69bfd0ae1cb6b862f9a03d922f26",
     ),
     (
         "transfer_ring_49_2.key",
-        "32aeddd4596cd58e808046cff47bad34309d6ce1cbb2952d1a037909a4c6d36b",
+        "0be4556825a430a7e980280edea5a4494230cc4b2fdd3ae97b4da19b6d617a64",
     ),
     (
         "transfer_ring_4_16.key",
-        "80d7ced5b7df7950839757d5bf974cf696021de5e99d46b39f3a3ad76f02060d",
+        "42210c50206e702dbacd3804ce3541da8e38864c7aa44436216fb9945e53adad",
     ),
     (
         "transfer_ring_4_2.key",
-        "f33700a456582cceab8a3f49fbfdaa53a953db368074731af792b0e3ca9b3784",
+        "fedf030ed6336a9b5b620e0ca7cc02cc29ea58868f58e62545a8e41412c05514",
     ),
     (
         "transfer_ring_4_4.key",
-        "5819cd8a63b136b8029096b1ed76778ac44dc5af50e8840e6d1f00dff2422804",
+        "7a715303ab616d895ee49c8178889235c90db540a3956aa080f6f1e2b77c6bd3",
     ),
     (
         "transfer_ring_4_8.key",
-        "59fcd01209369ba62d2b98b0a334022657fd7e7d2ed236fc235f6b681ca8506b",
+        "2b483ce368a4ea0916c83edb9b6915bbfb703f691a61916d7f786d1b94b82ad2",
     ),
     (
         "transfer_ring_5_16.key",
-        "c6c95531be74b4a65cb02ad9e559ec413ae85ff91d63760008f20367b7db056a",
+        "4fe0895717bccc09754998c87e74bc85690c6f1a0bf57930c8b0241c621011b4",
     ),
     (
         "transfer_ring_5_2.key",
-        "b6145189b34ba27d4ea53b6a13675d523fcb719da0b56c275f16508923bc9ea1",
+        "bf1f5736514a20447afefe1ff8c73343f766c6ad719fdb473ef36b9a09c34f92",
     ),
     (
         "transfer_ring_5_4.key",
-        "f72f50265ec06744feef22cb58f6319b70102f743afeada7f590d2b557623fe8",
+        "3e42befc10df4c14294504cce9cc3fcefd6a9ac54e3b303e1a2c19de8889c9f1",
     ),
     (
         "transfer_ring_5_8.key",
-        "75b2de289206aec025aee39056e565c6f7073d4c15cc6d5b2359ac7f62dc763f",
+        "cfcdeacb56f767e35cd505eb793edc3df053ce5e3152d8bd2223c3caf7cbde2d",
     ),
     (
         "transfer_ring_6_2.key",
-        "8ee39e2104ce3edc77108fff13dcc1a79378d5dee80c553848eb53c1689b3576",
+        "4655f8845ae2a37c694f84134ee4c31cd51c2ce0682c6bee6547e9123b42ffab",
     ),
     (
         "transfer_ring_6_4.key",
-        "fa4b9fff17626034f0e0620693e344dec868d167bb9441b7939eb3007c4fd9f8",
+        "6670bd41d9aefcb9347104b2c4bbc368555f3750e2033785fafaa2808b8bcb81",
     ),
     (
         "transfer_ring_6_8.key",
-        "2d09542c90e9dbc23c73c62871e957401103ec0a8b68b803e2428e165496c886",
+        "8a760dc47268def3f5be6d9de4e17b8b221937e3a91a389a087f37a4139758ee",
     ),
     (
         "transfer_ring_8_16.key",
-        "8a5651ca439c96dfa370c89fa982a5c03efc5c30f5225d43795627f7521ccb9f",
+        "3fbc9aab95a208d90717b235914c30550e1bf739cf5ae1b9ecf61d3d298df137",
     ),
     (
         "transfer_ring_8_2.key",
-        "6e7cb77b482137dc96be34ad88827120822945bf9ae76601c43665885b68652f",
+        "6f5d03270ff35bfaa08df3a984d421628252e812f4cfa5810e11f223ae55f782",
     ),
     (
         "transfer_ring_8_4.key",
-        "ab2bec775401189443e789a119070ad836594cc7aae40ae8c50226746f40d00e",
+        "01ba0ea7e460bc02c1f05a73f60ff5c8c1d812b5ac006030e8bd622daea950d4",
     ),
     (
         "transfer_ring_8_8.key",
-        "e5698569cea4b432b07c3441311f660ee9a4427444094e0ec7278837c56efc10",
+        "c90a7044e5ba12008f991456e460294f7ab7ab92e0abef63b6f366d682aa1630",
     ),
     (
         "transfer_ring_authority_2_2.key",
-        "bfe4f5d6652bd66430db96ab906a44456fa9223fcf775ab7e77e8dadb419cc4a",
+        "a041e1763fa1d95ed5c3a88e6535b13a7dc09264b99baea66ca055009e63872e",
     ),
     (
         "transfer_ring_authority_4_4.key",
-        "cdf6888df14ca4311ca203a73bc46a1b123cfaa5280e1f42cd421faf4822fa2a",
+        "1506a20ec146042d931b52b9e5c216a2678c86a5684b9ac70ad58efc80531fb5",
     ),
 ];
+
+#[cfg(test)]
+mod tests {
+    use super::{KEYS, proving_key_sha256};
+
+    const EXPECTED_KEY_COUNT: usize = 136;
+    const SHA256_HEX_LEN: usize = 64;
+
+    #[test]
+    fn pinned_keys_are_sorted_well_formed_and_resolvable() {
+        assert_eq!(KEYS.len(), EXPECTED_KEY_COUNT);
+
+        for pair in KEYS.windows(2) {
+            assert!(pair[0].0 < pair[1].0, "unsorted keys: {:?}", pair);
+        }
+
+        for (name, digest) in KEYS {
+            assert!(name.ends_with(".key"), "{name}");
+            assert_eq!(digest.len(), SHA256_HEX_LEN, "{name}");
+            assert!(
+                digest
+                    .bytes()
+                    .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte)),
+                "non-lowercase hex digest for {name}"
+            );
+            assert_eq!(proving_key_sha256(name), Some(*digest));
+            let stem = name.strip_suffix(".key").expect("key suffix");
+            assert_eq!(proving_key_sha256(stem), Some(*digest));
+        }
+    }
+}

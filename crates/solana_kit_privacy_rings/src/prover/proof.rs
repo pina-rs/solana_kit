@@ -9,11 +9,15 @@
 
 use serde_json::Value;
 
-use crate::encode::Proof;
+use crate::attester::{PROOF_ATTESTATION_LEN, ProofAttestation};
+use crate::encode::{Bsb22, Proof};
 use crate::error::ProverFailure;
 use crate::prover::keys::proving_key_sha256;
 
 const SHA256_HEX_LEN: usize = 64;
+const ATTESTATION_HEX_LEN: usize = PROOF_ATTESTATION_LEN * 2;
+const HEX_RADIX: u32 = 16;
+
 const FIELD_BYTES: usize = 32;
 const FIELD_HEX_LEN: usize = 64;
 const LAST_FIELD_BYTE: usize = 31;
@@ -28,16 +32,50 @@ const MODULUS: [u8; 32] = [
     0x97, 0x81, 0x6a, 0x91, 0x68, 0x71, 0xca, 0x8d, 0x3c, 0x20, 0x8c, 0x16, 0xd8, 0x7c, 0xfd, 0x47,
 ];
 
+/// Parsed prover proof response, retaining optional BSB22 commitments and
+/// proof attestation alongside the compressed Groth16 proof.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ProverProofResponse {
+    /// Compressed Groth16 proof (`a || b || c`).
+    pub proof: Proof,
+    /// Compressed BSB22 Pedersen commitment and proof of knowledge, when
+    /// returned by an in-circuit EdDSA circuit.
+    pub bsb22: Option<Bsb22>,
+    /// Trailing attester signature over the proof and its statement, when
+    /// returned by an attesting prover.
+    pub attestation: Option<ProofAttestation>,
+}
+
 /// Parse a prover response into the compressed proof a transact instruction stores.
 ///
 /// `circuit` is the proving-key name, with or without `.key`. The response must
-/// report that key's pinned SHA-256 in `provingKeySha256`. BSB22 commitment
-/// fields are checked when present and are not copied onto [`Proof`].
+/// report that key's pinned SHA-256 in `provingKeySha256`. Optional BSB22
+/// commitment and `attestation` fields are validated when present and dropped
+/// from the returned [`Proof`]; use [`parse_prover_response`] to retain them.
 ///
 /// # Errors
 /// Rejects an unknown circuit, a missing or foreign proving key, a null proof,
 /// a point that is not on G1, or a field with the wrong shape.
 pub fn parse_prover_proof(value: &Value, circuit: &str) -> Result<Proof, ProverFailure> {
+    parse_prover_response(value, circuit).map(|response| response.proof)
+}
+
+/// Parse a prover response into the compressed proof, optional compressed BSB22
+/// commitments, and optional trailing [`ProofAttestation`].
+///
+/// `circuit` is the proving-key name, with or without `.key`. The response must
+/// report that key's pinned SHA-256 in `provingKeySha256`. When `attestation`
+/// is present and non-null, it must be 132 lowercase hex characters encoding a
+/// 66-byte [`ProofAttestation`].
+///
+/// # Errors
+/// Rejects an unknown circuit, a missing or foreign proving key, a null proof,
+/// a point that is not on G1, a malformed attestation, or a field with the
+/// wrong shape.
+pub fn parse_prover_response(
+    value: &Value,
+    circuit: &str,
+) -> Result<ProverProofResponse, ProverFailure> {
     let Some(expected) = proving_key_sha256(circuit) else {
         return Err(ProverFailure::UnknownCircuit);
     };
@@ -51,7 +89,7 @@ pub fn parse_prover_proof(value: &Value, circuit: &str) -> Result<Proof, ProverF
         check_proving_key(proof_value, expected)?;
     }
 
-    compress(parse_gnark(proof_value)?)
+    compress_response(parse_gnark(proof_value)?)
 }
 
 fn check_proving_key(proof: &Value, expected: &str) -> Result<(), ProverFailure> {
@@ -86,6 +124,8 @@ struct Parsed {
     a: Point,
     b: [u8; 128],
     point_c: Point,
+    bsb22: Option<(Point, Point)>,
+    attestation: Option<ProofAttestation>,
 }
 
 fn parse_gnark(value: &Value) -> Result<Parsed, ProverFailure> {
@@ -103,13 +143,19 @@ fn parse_gnark(value: &Value) -> Result<Parsed, ProverFailure> {
 
     let b = parse_g2(proof.get("bs"))?;
     let point_c = parse_g1(proof.get("krs"))?;
-    let commitment = present(proof.get("proofCommitment"));
-    let pok = present(proof.get("proofCommitmentPok"));
+    let has_commitment = present(proof.get("proofCommitment"));
+    let has_pok = present(proof.get("proofCommitmentPok"));
 
-    if commitment || pok {
-        parse_g1(proof.get("proofCommitment"))?;
-        parse_g1(proof.get("proofCommitmentPok"))?;
-    }
+    let bsb22 = if has_commitment || has_pok {
+        Some((
+            parse_g1(proof.get("proofCommitment"))?,
+            parse_g1(proof.get("proofCommitmentPok"))?,
+        ))
+    } else {
+        None
+    };
+
+    let attestation = parse_attestation(proof.get("attestation"))?;
 
     Ok(Parsed {
         a: Point {
@@ -118,7 +164,41 @@ fn parse_gnark(value: &Value) -> Result<Parsed, ProverFailure> {
         },
         b,
         point_c,
+        bsb22,
+        attestation,
     })
+}
+
+fn parse_attestation(value: Option<&Value>) -> Result<Option<ProofAttestation>, ProverFailure> {
+    let Some(value) = value else {
+        return Ok(None);
+    };
+
+    if value.is_null() {
+        return Ok(None);
+    }
+
+    let hex = value.as_str().ok_or(ProverFailure::ProofParse)?;
+
+    if hex.len() != ATTESTATION_HEX_LEN
+        || !hex
+            .bytes()
+            .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
+    {
+        return Err(ProverFailure::ProofParse);
+    }
+
+    let mut bytes = [0u8; PROOF_ATTESTATION_LEN];
+
+    for (index, slot) in bytes.iter_mut().enumerate() {
+        let offset = index * 2;
+        *slot = u8::from_str_radix(&hex[offset..offset + 2], HEX_RADIX)
+            .map_err(|_| ProverFailure::ProofParse)?;
+    }
+
+    ProofAttestation::from_bytes(&bytes)
+        .map(Some)
+        .map_err(|_| ProverFailure::ProofParse)
 }
 
 fn present(value: Option<&Value>) -> bool {
@@ -130,11 +210,25 @@ fn present(value: Option<&Value>) -> bool {
     }
 }
 
-fn compress(proof: Parsed) -> Result<Proof, ProverFailure> {
-    Ok(Proof {
-        a: compress_g1(&proof.a)?,
-        b: proof.b,
-        c: compress_g1(&proof.point_c)?,
+fn compress_response(parsed: Parsed) -> Result<ProverProofResponse, ProverFailure> {
+    let proof = Proof {
+        a: compress_g1(&parsed.a)?,
+        b: parsed.b,
+        c: compress_g1(&parsed.point_c)?,
+    };
+
+    let bsb22 = match parsed.bsb22 {
+        Some((commitment, pok)) => Some(Bsb22 {
+            commitment: compress_g1(&commitment)?,
+            commitment_pok: compress_g1(&pok)?,
+        }),
+        None => None,
+    };
+
+    Ok(ProverProofResponse {
+        proof,
+        bsb22,
+        attestation: parsed.attestation,
     })
 }
 
