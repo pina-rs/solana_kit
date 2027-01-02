@@ -34,8 +34,10 @@ portable and OS qualifications do not qualify this repaired producer.
 or signer-address fallback, a real simulation BlockhashValue and caller-owned
 lookup snapshots. All caller Compute Budget instructions, including malformed
 variants, are removed before compilation. Missing payer and zero explicit compute
-limit reject before RPC. The stripped draft and final price/limit layout are
-Core-compiled with the supplied simulation lifetime before any exchange.
+limit reject before RPC. Simulation compiles the same price-then-limit prefix as
+the final message, using a zero rate and the 1_400_000 unit maximum, then the
+user instructions. That draft and the final layout are Core-compiled with the
+supplied simulation lifetime before any exchange.
 
 One unsigned simulation precedes recommended account-key pricing and a final
 fresh-blockhash read. Fee identities retain payer first and unique instruction
@@ -71,7 +73,7 @@ remain applicable. No canonical declaration ID or pending parity verdict changes
 
 The retained smart group still checks default `100000 -> 110001` units and
 `2000 -> 221` lamports, explicit 75000 units, exact request order and input JSON,
-payer fallback/override, account-key deduplication, caller lookups, stripped draft,
+payer fallback/override, account-key deduplication, caller lookups, budget-prefixed draft,
 final price/limit bytes, user instruction order, unsigned wire and real expiry.
 Boundary bodies preserve zero/missing payer, NaN/nonfinite buffers, invalid
 construction, each RPC phase, simulation failure, missing/null/malformed/overflow

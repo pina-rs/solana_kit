@@ -3,7 +3,9 @@
 use super::*;
 use base64::{Engine, engine::general_purpose::STANDARD};
 use futures::executor::block_on;
-use solana_kit_core::transaction::{Lifetime, LookupTable, Transaction, Version};
+use solana_kit_core::transaction::{
+    CompiledInstruction, Lifetime, LookupTable, Message, Transaction, Version,
+};
 use solana_kit_helius::transactions::{
     PreparedSmartTransaction, ResolvedPriorityFee, create_smart_transaction,
 };
@@ -183,48 +185,62 @@ fn assert_draft(request: &Value) -> Result<Transaction, &'static str> {
         "simulation lifetime changed",
     )?;
     require(
-        message.instructions().len() == 2,
-        "caller budget instructions were not stripped",
+        message.instructions().len() == 4,
+        "simulation did not include maintained budget instructions",
     )?;
     require(
         transaction.signatures().iter().all(Option::is_none),
         "simulation acquired a signature",
     )?;
-
-    require(
-        message
-            .instructions()
-            .first()
-            .ok_or("first simulation instruction missing")?
-            .data()
-            == USER_DATA,
-        "first simulation instruction data changed",
-    )?;
-    require(
-        message
-            .instructions()
-            .get(1)
-            .ok_or("second simulation instruction missing")?
-            .data()
-            == SECOND_DATA,
-        "second simulation instruction data changed",
-    )?;
-    let programs: Vec<_> = message
-        .instructions()
-        .iter()
-        .map(|instruction| {
-            message
-                .static_accounts()
-                .get(usize::from(instruction.program_index()))
-                .copied()
-                .ok_or("simulation program index out of range")
-        })
-        .collect::<Result<_, _>>()?;
-    require(
-        programs == [address(8), address(9)],
-        "simulation user program order changed",
-    )?;
+    assert_budget_layout(message, 0, SIMULATION_UNIT_LIMIT)?;
     Ok(transaction)
+}
+
+fn program_address(
+    message: &Message,
+    instruction: &CompiledInstruction,
+) -> Result<Address, &'static str> {
+    message
+        .static_accounts()
+        .get(usize::from(instruction.program_index()))
+        .copied()
+        .ok_or("instruction program index out of range")
+}
+
+fn assert_budget_layout(message: &Message, rate: u64, units: u32) -> Outcome {
+    let [price, limit, first, second] = message.instructions() else {
+        return Err("price, limit and ordered user instructions missing");
+    };
+    let budget = budget_address()?;
+    require(
+        program_address(message, price)? == budget,
+        "budget price program changed",
+    )?;
+    require(
+        program_address(message, limit)? == budget,
+        "budget limit program changed",
+    )?;
+    require(
+        price.data() == [&[3][..], &rate.to_le_bytes()].concat().as_slice(),
+        "price instruction bytes changed",
+    )?;
+    require(
+        limit.data() == [&[2][..], &units.to_le_bytes()].concat().as_slice(),
+        "limit instruction bytes changed",
+    )?;
+    require(first.data() == USER_DATA, "first user instruction changed")?;
+    require(
+        second.data() == SECOND_DATA,
+        "second user instruction changed",
+    )?;
+    require(
+        [
+            program_address(message, first)?,
+            program_address(message, second)?,
+        ] == [address(8), address(9)],
+        "user program order changed",
+    )?;
+    Ok(())
 }
 
 fn assert_final(result: &PreparedSmartTransaction) -> Outcome {
@@ -258,46 +274,10 @@ fn assert_final(result: &PreparedSmartTransaction) -> Outcome {
         message.instructions().len() == 4,
         "final smart instruction count changed",
     )?;
-    let [price, limit, first, second] = message.instructions() else {
-        return Err("price, limit and ordered user instructions missing");
-    };
-    require(
-        message
-            .static_accounts()
-            .get(usize::from(price.program_index()))
-            .copied()
-            == Some(budget_address()?),
-        "final price program changed",
-    )?;
-    require(
-        message
-            .static_accounts()
-            .get(usize::from(limit.program_index()))
-            .copied()
-            == Some(budget_address()?),
-        "final limit program changed",
-    )?;
-    require(
-        price.data()
-            == [&[3][..], &result.priority_fee.rate.to_le_bytes()]
-                .concat()
-                .as_slice(),
-        "final price instruction bytes changed",
-    )?;
-    require(
-        limit.data()
-            == [&[2][..], &result.compute_units.get().to_le_bytes()]
-                .concat()
-                .as_slice(),
-        "final limit instruction bytes changed",
-    )?;
-    require(
-        first.data() == USER_DATA,
-        "final first user instruction changed",
-    )?;
-    require(
-        second.data() == SECOND_DATA,
-        "final second user instruction changed",
+    assert_budget_layout(
+        message,
+        result.priority_fee.rate,
+        result.compute_units.get(),
     )?;
 
     assert_unsigned(&result.transaction)
