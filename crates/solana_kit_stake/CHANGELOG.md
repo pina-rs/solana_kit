@@ -5,6 +5,29 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## solana_kit_stake [0.2.0](https://github.com/pina-rs/solana_kit/releases/tag/solana_kit_stake/v0.2.0) (2027-01-02)
+
+### Breaking changes
+
+#### Emit current Stake IDL account lists
+
+_Owner:_ [@ifiokjr](https://github.com/ifiokjr) · _Review:_ [PR #247](https://github.com/pina-rs/solana_kit/pull/247)
+
+Stake instruction builders now follow the current Stake JS IDL. Clock,
+StakeHistory, Rent, and `STAKE_CONFIG` accounts are no longer fields on the
+public `…Accounts` structs, so callers stop supplying those sysvars when they
+build initialize, authorize, delegate, withdraw, deactivate, or merge
+instructions. Parsers still decode instruction data from older invocations
+that listed those extra accounts.
+
+Helius staking helpers emit the same current lists.
+
+##### Migration
+
+Remove `rent_sysvar`, `clock_sysvar`, `stake_history`, and `unused` from Stake
+account constructors. `InitializeAccounts` now takes only `stake`.
+`DelegateStakeAccounts` now takes `stake`, `vote`, and `stake_authority`.
+
 ## solana_kit_stake [0.1.5](https://github.com/pina-rs/solana_kit/releases/tag/solana_kit_stake/v0.1.5) (2026-12-11)
 
 ### Changed

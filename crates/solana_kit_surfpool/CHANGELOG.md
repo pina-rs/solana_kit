@@ -5,6 +5,32 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## solana_kit_surfpool [0.2.4](https://github.com/pina-rs/solana_kit/releases/tag/solana_kit_surfpool/v0.2.4) (2027-01-02)
+
+### Features
+
+#### Qualify Surfpool 1.10 and TPU QUIC port isolation
+
+_Owner:_ [@ifiokjr](https://github.com/ifiokjr) · _Review:_ [PR #224](https://github.com/pina-rs/solana_kit/pull/224)
+
+Update the Surfpool CLI pin to `v1.10.0` (commit `49dac22bc93f`) across the
+portable crate, native CLI locator, and `devenv` shell. `SurfnetConfig::start_args`
+now emits `--tpu-quic-port 0` so concurrent local instances do not collide on
+UDP 8004, and `SurfnetConfig::start_args_with_tpu_quic_port` accepts an explicit
+non-colliding TPU QUIC port. `OwnedSurfpool` delegates `--tpu-quic-port` to
+`SurfnetConfig::start_args` so the flag is never duplicated.
+
+### Fixes
+
+#### Qualify Surfpool 1.12.0
+
+_Owner:_ [@ifiokjr](https://github.com/ifiokjr) · _Review:_ [PR #244](https://github.com/pina-rs/solana_kit/pull/244)
+
+Update the Surfpool CLI pin to `v1.12.0` (commit `da7dbcd8d5d6`) across the
+portable crate, native CLI locator, and `devenv` shell. The optional secret
+RPC path stays unused, so default start arguments and the 28 cheatcode
+methods remain the same. The HTTP request-body cap stays 15 MiB.
+
 ## solana_kit_surfpool [0.2.3](https://github.com/pina-rs/solana_kit/releases/tag/solana_kit_surfpool/v0.2.3) (2026-12-11)
 
 ### Changed

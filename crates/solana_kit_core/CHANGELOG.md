@@ -9,6 +9,66 @@
 Solana Kit supports off-chain application clients. On-chain programs should use
 Pina or official Solana program libraries.
 
+## [0.2.4](https://github.com/pina-rs/solana_kit/releases/tag/v0.2.4) (2027-01-02)
+
+Grouped release for `sdk`.
+
+### Features
+
+#### Track Kit 8.7.0 request options and decode rules
+
+_Packages:_ 🟠 _solana_kit_core_, 🟠 _solana_kit_client_
+
+_Owner:_ [@ifiokjr](https://github.com/ifiokjr) · _Review:_ [PR #242](https://github.com/pina-rs/solana_kit/pull/242)
+
+Callers can now send the kit 8.7.0 request options:
+
+- `getProgramAccounts` accepts `sortResults`.
+- `getSignatureStatuses` accepts `commitment` and `minContextSlot`.
+- `getBlocks` and `getBlocksWithLimit` accept `minContextSlot`.
+- `requestAirdrop` accepts `recentBlockhash`.
+- `getLeaderSchedule` accepts `keyByVoteAccount`.
+- `getTransaction` and `getBlock` accept `instructionDataEncoding`.
+- `simulateTransaction` accepts `innerInstructionsEncoding`.
+
+Raw instruction data may be a base58 string or a tagged `[data, encoding]` tuple.
+
+##### Decode and diagnostics
+
+Decoding a legacy or version-zero message rejects duplicate signer addresses.
+Publication validation now rejects those wires at decode instead of a later
+signer-set check. Version-one duplicate addresses still report `InvalidV1Limits`.
+
+Agave 4.4 and later report `jsonRpcServerErrorLeaderScheduleIdentityNotFound`
+(`-32022`) when a requested leader-schedule identity is absent. Client
+diagnostics keep the node's message for that code.
+
+### Fixes
+
+#### Qualify Surfpool 1.10 and TPU QUIC port isolation
+
+_Packages:_ 🟢 _solana_kit_native_
+
+_Owner:_ [@ifiokjr](https://github.com/ifiokjr) · _Review:_ [PR #224](https://github.com/pina-rs/solana_kit/pull/224)
+
+Update the Surfpool CLI pin to `v1.10.0` (commit `49dac22bc93f`) across the
+portable crate, native CLI locator, and `devenv` shell. `SurfnetConfig::start_args`
+now emits `--tpu-quic-port 0` so concurrent local instances do not collide on
+UDP 8004, and `SurfnetConfig::start_args_with_tpu_quic_port` accepts an explicit
+non-colliding TPU QUIC port. `OwnedSurfpool` delegates `--tpu-quic-port` to
+`SurfnetConfig::start_args` so the flag is never duplicated.
+
+#### Qualify Surfpool 1.12.0
+
+_Packages:_ 🟢 _solana_kit_native_
+
+_Owner:_ [@ifiokjr](https://github.com/ifiokjr) · _Review:_ [PR #244](https://github.com/pina-rs/solana_kit/pull/244)
+
+Update the Surfpool CLI pin to `v1.12.0` (commit `da7dbcd8d5d6`) across the
+portable crate, native CLI locator, and `devenv` shell. The optional secret
+RPC path stays unused, so default start arguments and the 28 cheatcode
+methods remain the same. The HTTP request-body cap stays 15 MiB.
+
 ## [0.2.3](https://github.com/pina-rs/solana_kit/releases/tag/v0.2.3) (2026-12-11)
 
 Grouped release for `sdk`.
