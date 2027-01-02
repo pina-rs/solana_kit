@@ -5,29 +5,37 @@ Helius Solana Privacy Rings for off-chain Kit applications. Instructions use
 `solana_kit_client::Client`. The owner signs with `solana_kit_signers`. This
 crate has no HTTP stack, no API key, and no signer.
 
-The wire format is a native port of Helius `zolana` tag `v0.8.0`
-(`6660d9839714`). It does not depend on `zolana-client` or `solana-sdk`.
-Serialization follows `wincode` 0.5 field order, checked against golden bytes
-from that serializer. X25519, HKDF-SHA256, and AES-256-CTR sit behind the
-`crypto` feature. The `poseidon` feature adds Circom BN254 commitments,
-`owner_hash`, nullifiers, the blinding-seed derivations, and
-`confidential_transfer_witness`, which builds the gnark witness from notes
-and Merkle paths, sized for the pinned circuit shapes. `indexed_proof_request`
-builds the unresolved indexed body from the same witness. The `tee` feature
-verifies an AWS Nitro attestation document and seals a prover request with
-HPKE. `PrivacyProverClient::attest` runs the attestation round in one call: it
-draws a fresh 32-byte nonce from the caller's `rand_core` generator for every
+The wire format is a native port of Helius `privacy-rings` `v0.11.1` /
+`shielded-pool-v1.1.0` / `shielded-pool-devnet-v1.2.0` (`718cdda468`). It does
+not depend on `zolana-client` or `solana-sdk`. Serialization follows `wincode`
+0.5 field order, checked against golden bytes and upstream test vectors.
+`ProofAttestation` adds optional 66-byte secp256k1 proof attestations to
+`TransactBody` (zero trailing bytes when `None`, preserving `v0.8.0` bytes;
+rejected on policy-ring circuits) together with `attester_digest`, `is_low_s`,
+and the published mainnet, devnet, and test attester keys. `PublicWithdraw`
+encodes proofless withdrawals (tag 24, enabled on devnet `v1.2.0` and
+feature-disabled on mainnet `v1.1.0` with error `7092`). X25519, HKDF-SHA256,
+and AES-256-CTR sit behind the `crypto` feature. The `poseidon` feature adds
+Circom BN254 commitments, `owner_hash`, nullifiers, the blinding-seed
+derivations, and `confidential_transfer_witness`, which builds the gnark
+witness from notes and Merkle paths, sized for the pinned circuit shapes.
+`indexed_proof_request` builds the unresolved indexed body from the same
+witness, including all-dummy deposit frames. The `tee` feature verifies an AWS
+Nitro attestation document and seals a prover request with TEE Wire v1 HPKE
+(TEE Wire v2 signed prover policy / X-Wing HPKE remains follow-up work).
+`PrivacyProverClient::attest` runs the attestation round in one call: it draws
+a fresh 32-byte nonce from the caller's `rand_core` generator for every
 attempt, fetches `GET /attestation?nonce=`, and verifies the quote against the
 caller's `NitroPolicy` using a `now_secs` callback sampled after the fetch
-completes. `max_age_secs` and
-`max_future_secs` (seconds) bound the signed document timestamp on both sides
-of `now_secs`, and `VerifiedNitro::timestamp_ms` exposes that timestamp for
-any later reuse decision. There is no attestation cache, and an entropy
-failure from the generator returns an error before any request.
-`fetch_unverified_attestation` returns the raw `GET /attestation?nonce=` body
-for callers that pair their own fresh CSPRNG nonce with `verify_attestation`;
-a raw fetch alone does not prevent a replay. Groth16 proving stays with the
-prover. The built `transfer-2x2` witness matches the published fixture.
+completes. `max_age_secs` and `max_future_secs` (seconds) bound the signed
+document timestamp on both sides of `now_secs`, and `VerifiedNitro::timestamp_ms`
+exposes that timestamp for any later reuse decision. There is no attestation
+cache, and an entropy failure from the generator returns an error before any
+request. `fetch_unverified_attestation` returns the raw
+`GET /attestation?nonce=` body for callers that pair their own fresh CSPRNG
+nonce with `verify_attestation`; a raw fetch alone does not prevent a replay.
+Groth16 proving stays with the prover. The built `transfer-2x2` witness matches
+the published fixture.
 
 ```rust
 use solana_kit_core::Address;
@@ -54,7 +62,9 @@ fn shield(tree: Address, depositor: Address) -> Result<(), Error> {
 `Deposit::instruction` shields SOL or SPL. `ConfidentialTransfer::instruction`
 spends private notes with no public amount. `Withdraw::instruction` adds one
 SOL or SPL withdrawal leg. Both spends are the shielded-pool `transact`
-instruction (tag 16).
+instruction (tag 16) and accept an optional trailing `ProofAttestation`.
+`PublicWithdraw::instruction` builds the proofless withdrawal instruction
+(tag 24, devnet `v1.2.0`; disabled on mainnet `v1.1.0` with error `7092`).
 
 Indexer calls take a URL from `Cluster::indexer_url` or `local_indexer_url`.
 The path ends in the method name. `PrivacyProverClient` posts a witness to
@@ -108,10 +118,13 @@ excluded. It does not derive nullifiers and matching an indexer-supplied
 commitment is not independent chain inclusion: callers must obtain trustworthy
 commitment and tree context.
 
-Program addresses match the v0.8.0 constants and the
+Program addresses match the `v1.1` constants and the
 [addresses guide](https://www.helius.dev/docs/privacy/addresses). RPC fields
 match the [Privacy Rings API reference](https://www.helius.dev/docs/api-reference/privacy)
-(OpenAPI 0.51.2). Decode admits each response against its request: every
+(OpenAPI 0.51.2) and Photon's 64-leaf proof cap (`MAX_PROOF_LEAVES`).
+`check_shielded_address` compares a handed `ShieldedAddress` against a
+registry `UserRecord` to flag rotated viewing keys or altered nullifier keys.
+Decode admits each response against its request: every
 history page serializes an explicit `paginationToken` (`null` ends the
 history, and a missing key is a schema error), `minContextSlot` rejects a page
 whose `context.slot` sits below the floor, the requested limit bounds

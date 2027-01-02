@@ -41,6 +41,7 @@ use solana_kit_client::rest::{self, Body, Method};
 #[cfg(feature = "tee")]
 use rand_core::{CryptoRng, RngCore};
 
+use crate::attester::ProofAttestation;
 use crate::encode::{Proof, TransactBody};
 use crate::error::{Error, ProverFailure};
 pub use endpoint::ProverEndpoint;
@@ -55,7 +56,7 @@ pub use nitro::{
     NitroMeasurement, NitroPolicy, VerifiedNitro, verify_attestation, verify_nitro,
     verify_nitro_with,
 };
-pub use proof::parse_prover_proof;
+pub use proof::{ProverProofResponse, parse_prover_proof, parse_prover_response};
 pub use tee::{
     HEADER_CIPHERTEXT, HEADER_ENC, HEADER_VERSION, TEE_VERSION, gpu_nonce, hex_decode, hex_encode,
     report_data, request_aad,
@@ -188,6 +189,23 @@ where
     pub async fn prove(&self, circuit: &str, witness: &Value) -> Result<Proof, Error> {
         self.prove_route(circuit, witness, ProofRoute::Complete)
             .await
+            .map(|response| response.proof)
+    }
+
+    /// Asks the prover to prove `circuit` for `witness` and returns the full
+    /// [`ProverProofResponse`], retaining optional BSB22 commitments and proof
+    /// attestation alongside the compressed [`Proof`].
+    ///
+    /// # Errors
+    /// Rejects a remote cleartext call, a bad circuit name, a proving-key
+    /// mismatch, a prover HTTP error, or a poll that exceeds the wait bound.
+    pub async fn prove_response(
+        &self,
+        circuit: &str,
+        witness: &Value,
+    ) -> Result<ProverProofResponse, Error> {
+        self.prove_route(circuit, witness, ProofRoute::Complete)
+            .await
     }
 
     /// Posts the same witness to `/prove/{circuit}/indexed`.
@@ -201,6 +219,23 @@ where
     /// Rejects a remote cleartext call, a bad circuit name, a proving-key
     /// mismatch, a prover HTTP error, or a poll that exceeds the wait bound.
     pub async fn prove_indexed(&self, circuit: &str, witness: &Value) -> Result<Proof, Error> {
+        self.prove_route(circuit, witness, ProofRoute::Indexed)
+            .await
+            .map(|response| response.proof)
+    }
+
+    /// Posts the witness to `/prove/{circuit}/indexed` and returns the full
+    /// [`ProverProofResponse`], retaining optional BSB22 commitments and proof
+    /// attestation.
+    ///
+    /// # Errors
+    /// Rejects a remote cleartext call, a bad circuit name, a proving-key
+    /// mismatch, a prover HTTP error, or a poll that exceeds the wait bound.
+    pub async fn prove_indexed_response(
+        &self,
+        circuit: &str,
+        witness: &Value,
+    ) -> Result<ProverProofResponse, Error> {
         self.prove_route(circuit, witness, ProofRoute::Indexed)
             .await
     }
@@ -303,7 +338,7 @@ where
         circuit: &str,
         witness: &Value,
         route: ProofRoute,
-    ) -> Result<Proof, Error> {
+    ) -> Result<ProverProofResponse, Error> {
         self.require_transport()?;
         let name = circuit_name(circuit)?;
         require_known_circuit(name)?;
@@ -336,7 +371,7 @@ where
         name: &str,
         body: Vec<u8>,
         route: ProofRoute,
-    ) -> Result<Proof, Error> {
+    ) -> Result<ProverProofResponse, Error> {
         let mut queued = false;
 
         for _ in 0..2 {
@@ -368,7 +403,7 @@ where
         reply: &solana_kit_client::Reply,
         queued: &mut bool,
         route: ProofRoute,
-    ) -> Result<Option<Proof>, Error> {
+    ) -> Result<Option<ProverProofResponse>, Error> {
         if reply.status == HTTP_TOO_MANY {
             *queued = true;
             return Ok(None);
@@ -392,14 +427,19 @@ where
             return Ok(Some(self.poll(name, job, route).await?));
         }
 
-        Ok(Some(parse_prover_proof(&value, name)?))
+        Ok(Some(parse_prover_response(&value, name)?))
     }
 
     /// Polls an async job until it completes or the wait bound passes.
     ///
     /// Client errors are final. Server errors wait and retry, because the
     /// prover returns them while a job is still queued.
-    async fn poll(&self, circuit: &str, job_id: &str, route: ProofRoute) -> Result<Proof, Error> {
+    async fn poll(
+        &self,
+        circuit: &str,
+        job_id: &str,
+        route: ProofRoute,
+    ) -> Result<ProverProofResponse, Error> {
         if !is_job_id(job_id) {
             return Err(ProverFailure::Job.into());
         }
@@ -425,7 +465,7 @@ where
 
             match read_status(circuit, &reply)? {
                 Poll::Retry => interval = self.wait(interval, deadline)?,
-                Poll::Done(proof) => return Ok(proof),
+                Poll::Done(proof) => return Ok(*proof),
             }
         }
     }
@@ -499,6 +539,13 @@ impl TransactBody {
         self.proof = proof;
         self
     }
+
+    /// Attaches or clears the trailing [`ProofAttestation`].
+    #[must_use]
+    pub fn with_attestation(mut self, attestation: Option<ProofAttestation>) -> Self {
+        self.attestation = attestation;
+        self
+    }
 }
 
 fn circuit_name(circuit: &str) -> Result<&str, Error> {
@@ -569,7 +616,7 @@ fn delivery_for(queued: bool) -> Delivery {
 
 enum Poll {
     Retry,
-    Done(Proof),
+    Done(Box<ProverProofResponse>),
 }
 
 fn read_status(circuit: &str, reply: &solana_kit_client::Reply) -> Result<Poll, Error> {
@@ -591,7 +638,9 @@ fn read_status(circuit: &str, reply: &solana_kit_client::Reply) -> Result<Poll, 
         Some("failed") => Err(ProverFailure::Server.into()),
         Some("completed") => {
             let result = object.get("result").unwrap_or(&value);
-            Ok(Poll::Done(parse_prover_proof(result, circuit)?))
+            Ok(Poll::Done(Box::new(parse_prover_response(
+                result, circuit,
+            )?)))
         }
         _ => Ok(Poll::Retry),
     }

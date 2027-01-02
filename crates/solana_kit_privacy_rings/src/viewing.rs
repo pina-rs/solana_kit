@@ -15,7 +15,7 @@ use sha2::Sha256;
 use zeroize::Zeroize;
 
 use crate::Error;
-use crate::address::X25519_KEY_TAG;
+use crate::address::{X25519_KEY_TAG, is_canonical_x25519_coordinate};
 use crate::encode::{ConfidentialPlaintext, read_confidential};
 
 const TRANSFER_INFO: &[u8] = b"TSPP/tx";
@@ -26,9 +26,6 @@ const PROOFLESS_SCHEME: u8 = 0;
 const VIEWING_KEY_LEN: usize = 33;
 const PAYLOAD_HEADER_LEN: usize = 5;
 const PROOFLESS_NOTE_PREFIX_LEN: usize = 104;
-const SIGN_BYTE: usize = 31;
-const CURVE_LOW: u8 = 237;
-const CLAMP_BYTE: u8 = 127;
 const OWNER_LEN: usize = 32;
 const BLINDING_END: usize = 64;
 const ASSET_END: usize = 96;
@@ -271,25 +268,7 @@ fn coordinate(tagged_key: &[u8; 33]) -> Result<[u8; 32], Error> {
 /// The high bit is a sign bit in the curve encoding, and a value at or above
 /// the field prime is not an X25519 scalar this crate can use.
 fn canonical(scalar: &[u8; 32]) -> bool {
-    if scalar[SIGN_BYTE] & 0x80 != 0 {
-        return false;
-    }
-
-    let mut prime = [0xff; 32];
-    prime[0] = CURVE_LOW;
-    prime[SIGN_BYTE] = CLAMP_BYTE;
-
-    for index in (0..scalar.len()).rev() {
-        if scalar[index] < prime[index] {
-            return true;
-        }
-
-        if scalar[index] > prime[index] {
-            return false;
-        }
-    }
-
-    false
+    is_canonical_x25519_coordinate(scalar)
 }
 
 fn encoding_body(payload: &[u8]) -> Result<&[u8], Error> {

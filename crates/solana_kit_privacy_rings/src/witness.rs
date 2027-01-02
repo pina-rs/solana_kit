@@ -867,6 +867,13 @@ fn check_envelope(
         return Err(Error::Limit("indexed lookups"));
     }
 
+    // An all-dummy transfer (such as a ring deposit) opens its tree with a
+    // non-compact first dummy (`lookups[0].nullifier == None`).
+    let all_dummy_deposit = lookups
+        .first()
+        .is_some_and(|lookup| lookup.nullifier.is_none())
+        && witness.inputs.iter().all(|input| input.is_dummy);
+
     let mut opened = [false; INDEXED_TREES];
     for (index, (input, lookup)) in witness.inputs.iter().zip(lookups).enumerate() {
         let slot = usize::from(lookup.tree_slot);
@@ -880,6 +887,7 @@ fn check_envelope(
             &trees[slot],
             &witness.tree_slots[slot].id,
             opened[slot],
+            all_dummy_deposit,
         )?;
         check_lookup_flags(
             input,
@@ -927,13 +935,14 @@ fn check_trees(trees: &[IndexedTree]) -> Result<(), Error> {
 /// the id of the witness slot the input selects — the server resolves the
 /// tree at this position and the circuit commits to the selected slot's id,
 /// so the two must agree — and a dummy may only join a tree an earlier
-/// input opened.
+/// input opened unless every input is a dummy in a deposit frame.
 fn check_lookup_tree(
     input: &SpendNote,
     lookup: &IndexedLookup,
     tree: &IndexedTree,
     tree_slot_id: &[u8; FIELD_BYTES],
     opened: bool,
+    all_dummy_deposit: bool,
 ) -> Result<(), Error> {
     if input.tree_slot != u64::from(lookup.tree_slot)
         || *tree_slot_id != slot_field(u64::from(tree.id))
@@ -941,7 +950,7 @@ fn check_lookup_tree(
         return Err(Error::Limit("indexed tree slot"));
     }
 
-    if input.is_dummy && !opened {
+    if input.is_dummy && !opened && !all_dummy_deposit {
         return Err(Error::Limit("indexed lookup"));
     }
 
@@ -2010,5 +2019,29 @@ mod tests {
             indexed_proof_request(&witness, &trees, &lookups, Some(MAX_SAFE_INTEGER + 1)),
             Err(Error::Limit("min context slot"))
         ));
+    }
+
+    #[test]
+    fn indexed_request_accepts_an_all_dummy_deposit_frame() {
+        let (_, mut witness) = load(TRANSFER);
+        let (trees, lookups) = fixture_trees_and_lookups(&witness);
+        let without = rewritten_lookups(&lookups, None, None);
+
+        for input in &mut witness.inputs {
+            input.is_dummy = true;
+        }
+
+        // All-dummy frame with non-compact first dummy (`nullifier: None`) opens its tree.
+        assert!(indexed_proof_request(&witness, &trees, &without, None).is_ok());
+
+        // An all-dummy frame whose first lookup carries a compact nullifier is rejected.
+        let mut compact_first = without;
+        compact_first[0].nullifier = Some(base58(&[1; FIELD_BYTES]));
+        refused(
+            &witness,
+            &trees,
+            &compact_first,
+            "all-dummy with compact first nullifier",
+        );
     }
 }

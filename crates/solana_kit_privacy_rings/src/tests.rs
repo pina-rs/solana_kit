@@ -17,9 +17,10 @@ use crate::{
     GetEncryptedUtxosByTags, GetMerkleProofs, GetNonInclusionProofs, GetNullifierQueueElements,
     GetShieldedTransactionsByNullifiers, GetShieldedTransactionsBySignature,
     GetShieldedTransactionsByTags, GetUserRecords, HistoryFilters, Input, MAX_CACHE_WRITES,
-    OwnerTag, Proof, SHIELDED_POOL_PROGRAM, SOL_INTERFACE, STATE_TREE, Settlement, ShieldedOutput,
+    MAX_PROOF_LEAVES, OwnerTag, PROOF_ATTESTATION_LEN, Proof, ProofAttestation, RegisteredAddress,
+    SHIELDED_POOL_PROGRAM, SOL_INTERFACE, STATE_TREE, Settlement, ShieldedAddress, ShieldedOutput,
     SlotBounds, SplDeposit, SplDepositAccounts, SplWithdrawalAccounts, TRANSACT_TAG, Transact,
-    TransactBody, TreeContext, USER_REGISTRY_PROGRAM, Withdraw,
+    TransactBody, TreeContext, USER_REGISTRY_PROGRAM, UserRecord, Withdraw, check_shielded_address,
 };
 
 const DEPOSIT_GOLDEN: &str = "01000100070707070707070707070707070707070707070707070707070707070707070709090909090909090909090909090909090909090909090909090909090909092a000000000000000102006869";
@@ -78,6 +79,7 @@ fn sample_body() -> TransactBody {
             utxo_tree_root_index: 4,
             nullifier_tree_root_index: 5,
         }],
+        attestation: None,
     }
 }
 
@@ -1237,4 +1239,160 @@ fn rejects_queue_bound(tree_account: &str, start_seq: u64, limit: u64) -> bool {
     }
     .validate()
     .is_err()
+}
+
+// Exact signature from upstream `test-vectors/attester.json` (718cdda468).
+const VECTOR_SIGNATURE_HEX: &str = "cdef84cb7e20308bea6a943c03feddbc7619316bff04d14e9e0f0c06a5a62d066324e528362d68d23f944ce17e9fd97cc8e386bdc800257e4546a368310e235600";
+
+fn sample_attestation() -> ProofAttestation {
+    let sig_65: [u8; 65] = hex(VECTOR_SIGNATURE_HEX).try_into().expect("65 bytes");
+    ProofAttestation::secp256k1(sig_65)
+}
+
+#[test]
+fn transact_trailing_attestation_appends_66_bytes() {
+    let attestation = sample_attestation();
+    let base_bytes =
+        write_transact(&sample_body(), &[TransferLeg::SolWithdrawal(7)]).expect("base");
+    assert_eq!(base_bytes, hex(TRANSACT_GOLDEN));
+
+    let attested = sample_body().with_attestation(Some(attestation));
+    let attested_bytes = write_transact(&attested, &[TransferLeg::SolWithdrawal(7)]).expect("att");
+    assert_eq!(
+        attested_bytes.len(),
+        base_bytes.len() + PROOF_ATTESTATION_LEN
+    );
+    assert_eq!(&attested_bytes[..base_bytes.len()], base_bytes.as_slice());
+    assert_eq!(&attested_bytes[base_bytes.len()..], &attestation.to_bytes());
+}
+
+#[test]
+fn transact_rejects_attestation_on_ring_circuits() {
+    let attestation = sample_attestation();
+    let anonymous = AnonymousRingProof {
+        bsb22: bsb22(),
+        default_owner_tag: None,
+    };
+    let eddsa = EddsaProof {
+        bsb22: bsb22(),
+        owner_pk: [4; 32],
+    };
+    let cache = cache_access();
+
+    for ring_circuit in [
+        Circuit::ConfidentialRingEddsa(1, 2, 3),
+        Circuit::RingAuthority(1, 2, 3),
+        Circuit::AnonymousRingEddsa(1, 2, 3, anonymous),
+        Circuit::ConfidentialRingEddsaCached(1, 2, 3, cache),
+        Circuit::AnonymousRingEddsaCached(1, 2, 3, anonymous, cache),
+    ] {
+        let mut body = sample_body().with_attestation(Some(attestation));
+        body.circuit = ring_circuit;
+        assert!(matches!(
+            write_transact(&body, &[]),
+            Err(Error::Attestation(_))
+        ));
+    }
+
+    for non_ring_circuit in [
+        Circuit::ConfidentialSigner(1, 2, 3),
+        Circuit::ConfidentialSignerCached(1, 2, 3, cache),
+        Circuit::ConfidentialEddsa(1, 2, 3, eddsa),
+        Circuit::ConfidentialEddsaCached(1, 2, 3, eddsa, cache),
+    ] {
+        let mut body = sample_body().with_attestation(Some(attestation));
+        body.circuit = non_ring_circuit;
+        let encoded = write_transact(&body, &[]).expect("non-ring attested");
+        assert!(encoded.ends_with(&attestation.to_bytes()));
+    }
+}
+
+#[test]
+fn proof_leaf_validators_enforce_photon_64_leaf_cap() {
+    let exact = vec!["leaf".to_owned(); MAX_PROOF_LEAVES];
+    assert!(
+        GetMerkleProofs {
+            tree_account: "tree".to_owned(),
+            leaves: exact.clone(),
+        }
+        .validate()
+        .is_ok()
+    );
+    assert!(
+        GetNonInclusionProofs {
+            tree_account: "tree".to_owned(),
+            leaves: exact,
+        }
+        .validate()
+        .is_ok()
+    );
+
+    let excess = vec!["leaf".to_owned(); MAX_PROOF_LEAVES + 1];
+    assert!(matches!(
+        GetMerkleProofs {
+            tree_account: "tree".to_owned(),
+            leaves: excess.clone(),
+        }
+        .validate(),
+        Err(Error::Limit("proof leaves"))
+    ));
+    assert!(matches!(
+        GetNonInclusionProofs {
+            tree_account: "tree".to_owned(),
+            leaves: excess,
+        }
+        .validate(),
+        Err(Error::Limit("proof leaves"))
+    ));
+}
+
+#[test]
+fn check_shielded_address_covers_unregistered_current_and_replaced() {
+    let records = GetUserRecords {
+        owners: vec!["5Vt1Mnq2b9ynV1EMXS564i5ZDuNudxm8ZG7yCXfH55M".to_owned()],
+    };
+    let registry = records
+        .decode(include_str!("../tests/fixtures/mainnet_user_record.json"))
+        .expect("registry");
+    let record = registry.records[0].as_ref().expect("registered");
+    let current = ShieldedAddress::from_user_record(record).expect("shielded address");
+
+    assert_eq!(
+        check_shielded_address(&current, None).expect("not registered"),
+        RegisteredAddress::NotRegistered
+    );
+    assert_eq!(
+        check_shielded_address(&current, Some(record)).expect("current"),
+        RegisteredAddress::Current
+    );
+
+    let mut stale_viewing = current;
+    stale_viewing.viewing_pubkey[1] ^= 0x01;
+    assert_eq!(
+        check_shielded_address(&stale_viewing, Some(record)).expect("replaced viewing"),
+        RegisteredAddress::Replaced { current }
+    );
+
+    let mut altered_nullifier = current;
+    altered_nullifier.nullifier_pubkey[0] ^= 0x01;
+    assert_eq!(
+        check_shielded_address(&altered_nullifier, Some(record)).expect("replaced nullifier"),
+        RegisteredAddress::Replaced { current }
+    );
+
+    let mut wrong_owner = current;
+    wrong_owner.owner = address(FIXTURE_9);
+    assert!(matches!(
+        check_shielded_address(&wrong_owner, Some(record)),
+        Err(Error::Limit("user record owner"))
+    ));
+
+    let bad_tag_record = UserRecord {
+        viewing_pubkey: base64::Engine::encode(&base64::engine::general_purpose::STANDARD, [0; 33]),
+        ..record.clone()
+    };
+    assert!(matches!(
+        check_shielded_address(&current, Some(&bad_tag_record)),
+        Err(Error::Key)
+    ));
 }

@@ -9,9 +9,20 @@ use std::fmt;
 
 use serde::{Deserialize, Deserializer, Serialize};
 use solana_kit_client::methods::Method;
+use solana_kit_core::Address;
 
 use crate::Error;
+use crate::address::{X25519_KEY_TAG, is_canonical_x25519_coordinate};
 use crate::history::Page;
+
+/// Maximum leaves accepted by `getMerkleProofs` and `getNonInclusionProofs`.
+///
+/// Matches Photon's `MAX_PROOF_LEAVES = 64` (covers the widest merge circuit,
+/// `merge_52_1`).
+pub const MAX_PROOF_LEAVES: usize = 64;
+
+const NULLIFIER_PUBKEY_LEN: usize = 32;
+const VIEWING_PUBKEY_LEN: usize = 33;
 
 /// Slot bounds. Supplied fields combine with AND.
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -308,6 +319,107 @@ pub struct UserRecords {
     pub records: Vec<Option<UserRecord>>,
 }
 
+/// A recipient's shielded identity: Solana owner plus its nullifier and tagged
+/// X25519 viewing public keys.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct ShieldedAddress {
+    /// Solana owner account that controls this identity.
+    pub owner: Address,
+    /// Nullifier public key (32 bytes). Never rotates for a given owner.
+    pub nullifier_pubkey: [u8; NULLIFIER_PUBKEY_LEN],
+    /// Tagged X25519 viewing public key (`0x04 || u`, 33 bytes).
+    pub viewing_pubkey: [u8; VIEWING_PUBKEY_LEN],
+}
+
+impl ShieldedAddress {
+    /// Decodes a [`ShieldedAddress`] from a registry [`UserRecord`].
+    ///
+    /// # Errors
+    /// Rejects a malformed owner address, a nullifier key that is not 32 base58
+    /// bytes, invalid base64 on `viewing_pubkey`, or a viewing key that is not
+    /// a canonical tagged X25519 key (`0x04 || u`).
+    pub fn from_user_record(record: &UserRecord) -> Result<Self, Error> {
+        let owner: Address = record
+            .owner
+            .parse()
+            .map_err(|_| Error::Limit("user record owner"))?;
+        let nullifier_bytes = bs58::decode(&record.nullifier_pubkey)
+            .into_vec()
+            .map_err(|_| Error::Key)?;
+        let nullifier_pubkey: [u8; NULLIFIER_PUBKEY_LEN] =
+            nullifier_bytes.try_into().map_err(|_| Error::Key)?;
+        let viewing_bytes = decode_base64(&record.viewing_pubkey)?;
+        let viewing_pubkey: [u8; VIEWING_PUBKEY_LEN] =
+            viewing_bytes.try_into().map_err(|_| Error::Key)?;
+
+        if viewing_pubkey[0] != X25519_KEY_TAG {
+            return Err(Error::Key);
+        }
+
+        let mut coordinate = [0u8; NULLIFIER_PUBKEY_LEN];
+        coordinate.copy_from_slice(&viewing_pubkey[1..]);
+
+        if !is_canonical_x25519_coordinate(&coordinate) {
+            return Err(Error::Key);
+        }
+
+        Ok(Self {
+            owner,
+            nullifier_pubkey,
+            viewing_pubkey,
+        })
+    }
+}
+
+/// What the user registry says of a shielded address a caller was handed
+/// (pasted, scanned, or saved in an address book).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum RegisteredAddress {
+    /// The account has no registry record; there is nothing to compare against.
+    NotRegistered,
+    /// The registry record publishes the address's exact nullifier and viewing keys.
+    Current,
+    /// The registry record publishes different keys (a rotated viewing key or an
+    /// altered nullifier key). `current` carries the keys currently published
+    /// for `address.owner`.
+    Replaced {
+        /// The shielded address currently published in the user registry.
+        current: ShieldedAddress,
+    },
+}
+
+/// Checks a handed [`ShieldedAddress`] against the owner's optional
+/// [`UserRecord`] before sending funds to it.
+///
+/// A transfer to a shielded address uses that address's nullifier and viewing
+/// keys regardless of the registry. Checking the record first detects both
+/// stale viewing keys (rotated since the address was saved) and altered
+/// nullifier keys.
+///
+/// # Errors
+/// Rejects a record belonging to a different owner than `address.owner`, or a
+/// record with malformed owner, nullifier, or viewing key encodings.
+pub fn check_shielded_address(
+    address: &ShieldedAddress,
+    record: Option<&UserRecord>,
+) -> Result<RegisteredAddress, Error> {
+    let Some(record) = record else {
+        return Ok(RegisteredAddress::NotRegistered);
+    };
+
+    let current = ShieldedAddress::from_user_record(record)?;
+
+    if current.owner != address.owner {
+        return Err(Error::Limit("user record owner"));
+    }
+
+    if current == *address {
+        Ok(RegisteredAddress::Current)
+    } else {
+        Ok(RegisteredAddress::Replaced { current })
+    }
+}
+
 /// `getEncryptedUtxosByTags`.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -485,7 +597,7 @@ impl GetMerkleProofs {
     /// Checks the documented leaf bound.
     ///
     /// # Errors
-    /// Rejects an empty list or more than 1,000 leaves.
+    /// Rejects an empty list or more than 64 leaves.
     pub fn validate(&self) -> Result<(), Error> {
         validate_leaves(&self.leaves)
     }
@@ -495,7 +607,7 @@ impl GetNonInclusionProofs {
     /// Checks the documented leaf bound.
     ///
     /// # Errors
-    /// Rejects an empty list or more than 1,000 leaves.
+    /// Rejects an empty list or more than 64 leaves.
     pub fn validate(&self) -> Result<(), Error> {
         validate_leaves(&self.leaves)
     }
@@ -611,7 +723,7 @@ fn validate_limit(limit: Option<u64>) -> Result<(), Error> {
 }
 
 fn validate_leaves(leaves: &[String]) -> Result<(), Error> {
-    if leaves.is_empty() || leaves.len() > 1_000 {
+    if leaves.is_empty() || leaves.len() > MAX_PROOF_LEAVES {
         return Err(Error::Limit("proof leaves"));
     }
 

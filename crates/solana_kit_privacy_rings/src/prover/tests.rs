@@ -15,8 +15,9 @@ use solana_kit_core::{AccountRole, Address};
 
 use super::{Delivery, PrivacyProverClient, ProverDestination};
 use crate::{
-    Circuit, Error, Input, OwnerTag, Proof, ProverFailure, STATE_TREE, Settlement, ShieldedOutput,
-    TransactBody, TreeContext, Withdraw, parse_prover_proof, proving_key_sha256,
+    Bsb22, Circuit, Error, Input, OwnerTag, Proof, ProofAttestation, ProverFailure, STATE_TREE,
+    Settlement, ShieldedOutput, TransactBody, TreeContext, Withdraw, parse_prover_proof,
+    parse_prover_response, proving_key_sha256,
 };
 
 const CIRCUIT: &str = "transfer_confidential_1_2";
@@ -437,6 +438,7 @@ fn sample_body() -> TransactBody {
             utxo_tree_root_index: 4,
             nullifier_tree_root_index: 5,
         }],
+        attestation: None,
     }
 }
 
@@ -1158,6 +1160,83 @@ fn prover_client_covers_rejected_routes_and_queued_retry() {
         futures::executor::block_on(expired.prove(CIRCUIT, &witness)),
         Err(Error::Prover(ProverFailure::Timeout))
     ));
+}
+
+// Exact signature from upstream `test-vectors/attester.json` (718cdda468) with tag `00`.
+const ATTESTATION_HEX: &str = "00cdef84cb7e20308bea6a943c03feddbc7619316bff04d14e9e0f0c06a5a62d066324e528362d68d23f944ce17e9fd97cc8e386bdc800257e4546a368310e235600";
+const RAW_ATTESTATION_BYTES: usize = 65;
+
+#[test]
+fn parse_prover_response_retains_attestation_and_bsb22() {
+    let mut value = proof_value(["0x1", "0x2"]);
+    value["attestation"] = json!(ATTESTATION_HEX);
+    value["proofCommitment"] = json!(["0x1", "0x2"]);
+    value["proofCommitmentPok"] = json!(["0x0", "0x0"]);
+
+    let response = parse_prover_response(&value, CIRCUIT).expect("attested response");
+    let mut expected_g1 = [0u8; FIELD_BYTES];
+    expected_g1[FIELD_BYTES - 1] = 1;
+
+    assert_eq!(response.proof.a, negated_a());
+    assert_eq!(response.proof.c, expected_g1);
+    assert_eq!(
+        response.bsb22,
+        Some(Bsb22 {
+            commitment: expected_g1,
+            commitment_pok: [0u8; FIELD_BYTES],
+        })
+    );
+
+    let expected_wire = crate::hex_decode(ATTESTATION_HEX).expect("hex");
+    let expected_att = ProofAttestation::from_bytes(&expected_wire).expect("attestation");
+    assert_eq!(response.attestation, Some(expected_att));
+    assert_eq!(
+        parse_prover_proof(&value, CIRCUIT).expect("proof"),
+        response.proof
+    );
+
+    let body_text: &'static str = Box::leak(value.to_string().into_boxed_str());
+    let client = PrivacyProverClient::new(
+        "http://127.0.0.1:9",
+        script(vec![(HTTP_OK, body_text), (HTTP_OK, body_text)]),
+    )
+    .expect("client");
+
+    let direct =
+        futures::executor::block_on(client.prove_response(CIRCUIT, &json!({}))).expect("direct");
+    assert_eq!(direct.attestation, Some(expected_att));
+    assert_eq!(direct.bsb22, response.bsb22);
+
+    let indexed = futures::executor::block_on(client.prove_indexed_response(CIRCUIT, &json!({})))
+        .expect("indexed");
+    assert_eq!(indexed.attestation, Some(expected_att));
+    assert_eq!(indexed.bsb22, response.bsb22);
+}
+
+#[test]
+fn parse_prover_response_rejects_malformed_attestation() {
+    let mut null_att = proof_value(["0x1", "0x2"]);
+    null_att["attestation"] = Value::Null;
+
+    let unattested = parse_prover_response(&null_att, CIRCUIT).expect("null att");
+    assert_eq!(unattested.attestation, None);
+    assert_eq!(unattested.bsb22, None);
+
+    let malformed_cases = [
+        json!(ATTESTATION_HEX.to_ascii_uppercase()),
+        json!("07".repeat(RAW_ATTESTATION_BYTES)),
+        json!(format!("01{}", "07".repeat(RAW_ATTESTATION_BYTES))),
+        json!(true),
+    ];
+
+    for bad in malformed_cases {
+        let mut malformed = proof_value(["0x1", "0x2"]);
+        malformed["attestation"] = bad;
+        assert!(matches!(
+            parse_prover_response(&malformed, CIRCUIT),
+            Err(ProverFailure::ProofParse)
+        ));
+    }
 }
 
 impl rest::Transport<ProverDestination> for HttpAdapter {

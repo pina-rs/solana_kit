@@ -6,6 +6,7 @@
 
 use crate::Error;
 use crate::address::MAX_CACHE_WRITES;
+use crate::attester::ProofAttestation;
 
 pub(crate) struct Writer {
     bytes: Vec<u8>,
@@ -25,6 +26,10 @@ impl Writer {
     }
 
     pub(crate) fn u16(&mut self, value: u16) {
+        self.bytes.extend(value.to_le_bytes());
+    }
+
+    pub(crate) fn u32(&mut self, value: u32) {
         self.bytes.extend(value.to_le_bytes());
     }
 
@@ -333,6 +338,22 @@ impl Circuit {
         )
     }
 
+    /// Reports whether this selector names a policy-ring circuit.
+    ///
+    /// Ring instructions are signed by their `ring_config` and reject trailing
+    /// [`ProofAttestation`] bytes (`UnexpectedAttestation`, error `7093`).
+    #[must_use]
+    pub const fn is_ring(self) -> bool {
+        matches!(
+            self,
+            Self::ConfidentialRingEddsa(..)
+                | Self::RingAuthority(..)
+                | Self::AnonymousRingEddsa(..)
+                | Self::ConfidentialRingEddsaCached(..)
+                | Self::AnonymousRingEddsaCached(..)
+        )
+    }
+
     pub(crate) fn cache(self) -> Option<CacheAccess> {
         match self {
             Self::ConfidentialSignerCached(.., cache)
@@ -443,6 +464,12 @@ pub struct TransactBody {
     pub inputs: Vec<Input>,
     /// One context per input tree, in account order.
     pub tree_contexts: Vec<TreeContext>,
+    /// Optional trailing attester signature over the proof and its statement.
+    ///
+    /// Encodes zero bytes when `None` (byte-for-byte identical to `v0.8.0`) and
+    /// 66 bytes when `Some`. Ring circuits reject `Some`
+    /// (`UnexpectedAttestation`, error `7093`).
+    pub attestation: Option<ProofAttestation>,
 }
 
 /// Writes the transact payload as one length-prefixed sequence.
@@ -462,13 +489,26 @@ pub(crate) fn write_transact(body: &TransactBody, legs: &[TransferLeg]) -> Resul
     }
 
     writer.option_array(body.data_hash);
-
     writer.option_array(body.ring_data_hash);
-    writer.count(body.outputs.len())?;
+    write_outputs(&mut writer, &body.outputs)?;
+    write_messages(&mut writer, &body.messages)?;
 
-    for output in &body.outputs {
+    writer.raw(&body.private_tx_hash);
+    body.circuit.write(&mut writer);
+    body.proof.write(&mut writer);
+    write_inputs(&mut writer, &body.inputs)?;
+    write_tree_contexts(&mut writer, &body.tree_contexts)?;
+    write_attestation(&mut writer, body.circuit, body.attestation)?;
+
+    Ok(writer.finish())
+}
+
+fn write_outputs(writer: &mut Writer, outputs: &[OutputSlot]) -> Result<(), Error> {
+    writer.count(outputs.len())?;
+
+    for output in outputs {
         writer.raw(&output.utxo_hash);
-        output.owner_tag.write(&mut writer);
+        output.owner_tag.write(writer);
 
         match &output.data {
             None => writer.u8(0),
@@ -479,31 +519,57 @@ pub(crate) fn write_transact(body: &TransactBody, legs: &[TransferLeg]) -> Resul
         }
     }
 
-    writer.count(body.messages.len())?;
+    Ok(())
+}
 
-    for message in &body.messages {
+fn write_messages(writer: &mut Writer, messages: &[Message]) -> Result<(), Error> {
+    writer.count(messages.len())?;
+
+    for message in messages {
         writer.raw(&message.view_tag);
         writer.bytes_u16(&message.data)?;
     }
 
-    writer.raw(&body.private_tx_hash);
-    body.circuit.write(&mut writer);
-    body.proof.write(&mut writer);
-    writer.count(body.inputs.len())?;
+    Ok(())
+}
 
-    for input in &body.inputs {
+fn write_inputs(writer: &mut Writer, inputs: &[Input]) -> Result<(), Error> {
+    writer.count(inputs.len())?;
+
+    for input in inputs {
         writer.raw(&input.nullifier_hash);
         writer.u8(input.tree_index);
     }
 
-    writer.count(body.tree_contexts.len())?;
+    Ok(())
+}
 
-    for context in &body.tree_contexts {
+fn write_tree_contexts(writer: &mut Writer, contexts: &[TreeContext]) -> Result<(), Error> {
+    writer.count(contexts.len())?;
+
+    for context in contexts {
         writer.u16(context.utxo_tree_root_index);
         writer.u16(context.nullifier_tree_root_index);
     }
 
-    Ok(writer.finish())
+    Ok(())
+}
+
+fn write_attestation(
+    writer: &mut Writer,
+    circuit: Circuit,
+    attestation: Option<ProofAttestation>,
+) -> Result<(), Error> {
+    let Some(attestation) = attestation else {
+        return Ok(());
+    };
+
+    if circuit.is_ring() {
+        return Err(Error::Attestation("unexpected attestation on ring circuit"));
+    }
+
+    attestation.write(writer);
+    Ok(())
 }
 
 /// Confidential plaintext after AES-CTR decryption. Source: `ConfidentialOutputPlaintext`.
