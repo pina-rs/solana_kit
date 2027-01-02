@@ -114,8 +114,8 @@ pub const CASES: [(&str, fn()); COUNT] = [
         stake_protocol::u32_enum_unknown_truncation_budget_and_rollback_are_explicit as fn(),
     ),
     (
-        "stake_protocol::ordered_sysvars_optional_signer_remaining_and_override_are_preserved",
-        stake_protocol::ordered_sysvars_optional_signer_remaining_and_override_are_preserved
+        "stake_protocol::ordered_accounts_optional_signer_remaining_and_override_are_preserved",
+        stake_protocol::ordered_accounts_optional_signer_remaining_and_override_are_preserved
             as fn(),
     ),
     (

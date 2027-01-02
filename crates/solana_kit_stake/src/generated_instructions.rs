@@ -22,8 +22,6 @@ pub struct ParsedInstruction<'a, T> {
 pub struct InitializeAccounts {
     /// Source account `stake`.
     pub stake: Address,
-    /// Source account `rentSysvar`.
-    pub rent_sysvar: Address,
 }
 impl InitializeAccounts {
     /// Builds source account order for an explicit program.
@@ -36,7 +34,7 @@ impl InitializeAccounts {
         remaining: &[AccountMeta],
         limits: Limits,
     ) -> Result<Instruction, Error> {
-        let count = (2usize)
+        let count = (1usize)
             .checked_add(remaining.len())
             .ok_or(Error::Overflow)?;
 
@@ -51,10 +49,6 @@ impl InitializeAccounts {
         accounts.push(AccountMeta {
             address: self.stake,
             role: AccountRole::Writable,
-        });
-        accounts.push(AccountMeta {
-            address: self.rent_sysvar,
-            role: AccountRole::Readonly,
         });
 
         accounts.extend_from_slice(remaining);
@@ -110,8 +104,6 @@ impl Initialize {
 pub struct AuthorizeAccounts {
     /// Source account `stake`.
     pub stake: Address,
-    /// Source account `clockSysvar`.
-    pub clock_sysvar: Address,
     /// Source account `authority`.
     pub authority: Address,
     /// Source account `lockupAuthority`.
@@ -128,7 +120,7 @@ impl AuthorizeAccounts {
         remaining: &[AccountMeta],
         limits: Limits,
     ) -> Result<Instruction, Error> {
-        let count = (3usize + usize::from(self.lockup_authority.is_some()))
+        let count = (2usize + usize::from(self.lockup_authority.is_some()))
             .checked_add(remaining.len())
             .ok_or(Error::Overflow)?;
 
@@ -143,10 +135,6 @@ impl AuthorizeAccounts {
         accounts.push(AccountMeta {
             address: self.stake,
             role: AccountRole::Writable,
-        });
-        accounts.push(AccountMeta {
-            address: self.clock_sysvar,
-            role: AccountRole::Readonly,
         });
         accounts.push(AccountMeta {
             address: self.authority,
@@ -215,12 +203,6 @@ pub struct DelegateStakeAccounts {
     pub stake: Address,
     /// Source account `vote`.
     pub vote: Address,
-    /// Source account `clockSysvar`.
-    pub clock_sysvar: Address,
-    /// Source account `stakeHistory`.
-    pub stake_history: Address,
-    /// Source account `unused`.
-    pub unused: Address,
     /// Source account `stakeAuthority`.
     pub stake_authority: Address,
 }
@@ -235,7 +217,7 @@ impl DelegateStakeAccounts {
         remaining: &[AccountMeta],
         limits: Limits,
     ) -> Result<Instruction, Error> {
-        let count = (6usize)
+        let count = (3usize)
             .checked_add(remaining.len())
             .ok_or(Error::Overflow)?;
 
@@ -253,18 +235,6 @@ impl DelegateStakeAccounts {
         });
         accounts.push(AccountMeta {
             address: self.vote,
-            role: AccountRole::Readonly,
-        });
-        accounts.push(AccountMeta {
-            address: self.clock_sysvar,
-            role: AccountRole::Readonly,
-        });
-        accounts.push(AccountMeta {
-            address: self.stake_history,
-            role: AccountRole::Readonly,
-        });
-        accounts.push(AccountMeta {
-            address: self.unused,
             role: AccountRole::Readonly,
         });
         accounts.push(AccountMeta {
@@ -421,10 +391,6 @@ pub struct WithdrawAccounts {
     pub stake: Address,
     /// Source account `recipient`.
     pub recipient: Address,
-    /// Source account `clockSysvar`.
-    pub clock_sysvar: Address,
-    /// Source account `stakeHistory`.
-    pub stake_history: Address,
     /// Source account `withdrawAuthority`.
     pub withdraw_authority: Address,
     /// Source account `lockupAuthority`.
@@ -441,7 +407,7 @@ impl WithdrawAccounts {
         remaining: &[AccountMeta],
         limits: Limits,
     ) -> Result<Instruction, Error> {
-        let count = (5usize + usize::from(self.lockup_authority.is_some()))
+        let count = (3usize + usize::from(self.lockup_authority.is_some()))
             .checked_add(remaining.len())
             .ok_or(Error::Overflow)?;
 
@@ -460,14 +426,6 @@ impl WithdrawAccounts {
         accounts.push(AccountMeta {
             address: self.recipient,
             role: AccountRole::Writable,
-        });
-        accounts.push(AccountMeta {
-            address: self.clock_sysvar,
-            role: AccountRole::Readonly,
-        });
-        accounts.push(AccountMeta {
-            address: self.stake_history,
-            role: AccountRole::Readonly,
         });
         accounts.push(AccountMeta {
             address: self.withdraw_authority,
@@ -534,8 +492,6 @@ impl Withdraw {
 pub struct DeactivateAccounts {
     /// Source account `stake`.
     pub stake: Address,
-    /// Source account `clockSysvar`.
-    pub clock_sysvar: Address,
     /// Source account `stakeAuthority`.
     pub stake_authority: Address,
 }
@@ -550,7 +506,7 @@ impl DeactivateAccounts {
         remaining: &[AccountMeta],
         limits: Limits,
     ) -> Result<Instruction, Error> {
-        let count = (3usize)
+        let count = (2usize)
             .checked_add(remaining.len())
             .ok_or(Error::Overflow)?;
 
@@ -565,10 +521,6 @@ impl DeactivateAccounts {
         accounts.push(AccountMeta {
             address: self.stake,
             role: AccountRole::Writable,
-        });
-        accounts.push(AccountMeta {
-            address: self.clock_sysvar,
-            role: AccountRole::Readonly,
         });
         accounts.push(AccountMeta {
             address: self.stake_authority,
@@ -718,10 +670,6 @@ pub struct MergeAccounts {
     pub destination_stake: Address,
     /// Source account `sourceStake`.
     pub source_stake: Address,
-    /// Source account `clockSysvar`.
-    pub clock_sysvar: Address,
-    /// Source account `stakeHistory`.
-    pub stake_history: Address,
     /// Source account `stakeAuthority`.
     pub stake_authority: Address,
 }
@@ -736,7 +684,7 @@ impl MergeAccounts {
         remaining: &[AccountMeta],
         limits: Limits,
     ) -> Result<Instruction, Error> {
-        let count = (5usize)
+        let count = (3usize)
             .checked_add(remaining.len())
             .ok_or(Error::Overflow)?;
 
@@ -755,14 +703,6 @@ impl MergeAccounts {
         accounts.push(AccountMeta {
             address: self.source_stake,
             role: AccountRole::Writable,
-        });
-        accounts.push(AccountMeta {
-            address: self.clock_sysvar,
-            role: AccountRole::Readonly,
-        });
-        accounts.push(AccountMeta {
-            address: self.stake_history,
-            role: AccountRole::Readonly,
         });
         accounts.push(AccountMeta {
             address: self.stake_authority,
@@ -824,8 +764,6 @@ pub struct AuthorizeWithSeedAccounts {
     pub stake: Address,
     /// Source account `base`.
     pub base: Address,
-    /// Source account `clockSysvar`.
-    pub clock_sysvar: Address,
     /// Source account `lockupAuthority`.
     pub lockup_authority: Option<Address>,
 }
@@ -840,7 +778,7 @@ impl AuthorizeWithSeedAccounts {
         remaining: &[AccountMeta],
         limits: Limits,
     ) -> Result<Instruction, Error> {
-        let count = (3usize + usize::from(self.lockup_authority.is_some()))
+        let count = (2usize + usize::from(self.lockup_authority.is_some()))
             .checked_add(remaining.len())
             .ok_or(Error::Overflow)?;
 
@@ -859,10 +797,6 @@ impl AuthorizeWithSeedAccounts {
         accounts.push(AccountMeta {
             address: self.base,
             role: AccountRole::ReadonlySigner,
-        });
-        accounts.push(AccountMeta {
-            address: self.clock_sysvar,
-            role: AccountRole::Readonly,
         });
 
         if let Some(address) = self.lockup_authority {
@@ -925,8 +859,6 @@ impl AuthorizeWithSeed {
 pub struct InitializeCheckedAccounts {
     /// Source account `stake`.
     pub stake: Address,
-    /// Source account `rentSysvar`.
-    pub rent_sysvar: Address,
     /// Source account `stakeAuthority`.
     pub stake_authority: Address,
     /// Source account `withdrawAuthority`.
@@ -943,7 +875,7 @@ impl InitializeCheckedAccounts {
         remaining: &[AccountMeta],
         limits: Limits,
     ) -> Result<Instruction, Error> {
-        let count = (4usize)
+        let count = (3usize)
             .checked_add(remaining.len())
             .ok_or(Error::Overflow)?;
 
@@ -958,10 +890,6 @@ impl InitializeCheckedAccounts {
         accounts.push(AccountMeta {
             address: self.stake,
             role: AccountRole::Writable,
-        });
-        accounts.push(AccountMeta {
-            address: self.rent_sysvar,
-            role: AccountRole::Readonly,
         });
         accounts.push(AccountMeta {
             address: self.stake_authority,
@@ -1025,8 +953,6 @@ impl InitializeChecked {
 pub struct AuthorizeCheckedAccounts {
     /// Source account `stake`.
     pub stake: Address,
-    /// Source account `clockSysvar`.
-    pub clock_sysvar: Address,
     /// Source account `authority`.
     pub authority: Address,
     /// Source account `newAuthority`.
@@ -1045,7 +971,7 @@ impl AuthorizeCheckedAccounts {
         remaining: &[AccountMeta],
         limits: Limits,
     ) -> Result<Instruction, Error> {
-        let count = (4usize + usize::from(self.lockup_authority.is_some()))
+        let count = (3usize + usize::from(self.lockup_authority.is_some()))
             .checked_add(remaining.len())
             .ok_or(Error::Overflow)?;
 
@@ -1060,10 +986,6 @@ impl AuthorizeCheckedAccounts {
         accounts.push(AccountMeta {
             address: self.stake,
             role: AccountRole::Writable,
-        });
-        accounts.push(AccountMeta {
-            address: self.clock_sysvar,
-            role: AccountRole::Readonly,
         });
         accounts.push(AccountMeta {
             address: self.authority,
@@ -1136,8 +1058,6 @@ pub struct AuthorizeCheckedWithSeedAccounts {
     pub stake: Address,
     /// Source account `base`.
     pub base: Address,
-    /// Source account `clockSysvar`.
-    pub clock_sysvar: Address,
     /// Source account `newAuthority`.
     pub new_authority: Address,
     /// Source account `lockupAuthority`.
@@ -1154,7 +1074,7 @@ impl AuthorizeCheckedWithSeedAccounts {
         remaining: &[AccountMeta],
         limits: Limits,
     ) -> Result<Instruction, Error> {
-        let count = (4usize + usize::from(self.lockup_authority.is_some()))
+        let count = (3usize + usize::from(self.lockup_authority.is_some()))
             .checked_add(remaining.len())
             .ok_or(Error::Overflow)?;
 
@@ -1173,10 +1093,6 @@ impl AuthorizeCheckedWithSeedAccounts {
         accounts.push(AccountMeta {
             address: self.base,
             role: AccountRole::ReadonlySigner,
-        });
-        accounts.push(AccountMeta {
-            address: self.clock_sysvar,
-            role: AccountRole::Readonly,
         });
         accounts.push(AccountMeta {
             address: self.new_authority,

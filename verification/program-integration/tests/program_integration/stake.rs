@@ -1,14 +1,17 @@
-//! Stake initialization, delegation to an owned vote fixture and deactivation.
+//! Stake initialization, excess withdrawal, staker authorization, delegation to
+//! an owned vote fixture and deactivation.
 
 use crate::util;
 use solana_kit_core::{
     AccountMeta, AccountRole, Address, Instruction,
+    crypto::Keypair,
     plans::{InstructionLeaf, InstructionPlan},
     sysvars::{CLOCK_ADDRESS, RENT_ADDRESS},
 };
 use solana_kit_program_integration::{CODEC_LIMITS, Error, IntegrationEnv, expect_custom_error};
 use solana_kit_stake::{
-    Authorized, Deactivate, DeactivateAccounts, PROGRAM, StakeStateV2, create_stake_account_plan,
+    Authorize, AuthorizeAccounts, Authorized, Deactivate, DeactivateAccounts, PROGRAM,
+    StakeAuthorize, StakeStateV2, Withdraw, WithdrawAccounts, create_stake_account_plan,
     decode_account, delegate_stake_plan,
 };
 use solana_kit_system::{CreateAccount, CreateAccountAccounts};
@@ -20,19 +23,37 @@ const VOTE_PROGRAM: Address = Address::from_bytes([
 const VOTE_STATE_SIZE: u64 = 3_762;
 const STAKE_STATE_SIZE: u64 = 200;
 const DELEGATED_LAMPORTS: u64 = 5_000_000_000;
+const WITHDRAW_LAMPORTS: u64 = 1_000_000_000;
+const ADDRESS_BYTES: usize = 32;
 const COMMISSION: u8 = 0;
 
 pub async fn run(env: &mut IntegrationEnv) -> Result<(), Error> {
-    let payer = env.payer_address();
     let vote = env.new_key().await?;
     create_vote_fixture(env, &vote).await?;
 
     let stake = env.new_key().await?;
     let stake_rent = env.rent(STAKE_STATE_SIZE).await?;
+    initialize_stake(env, &stake, stake_rent).await?;
+    withdraw_excess(env, stake.address(), stake_rent).await?;
+
+    let staker = env.new_key().await?;
+    authorize_staker(env, stake.address(), &staker).await?;
+    delegate_stake(env, stake.address(), vote.address(), &staker).await?;
+    deactivate_stake(env, stake.address(), &staker).await?;
+
+    expect_second_deactivation_rejection(env, stake.address(), &staker).await
+}
+
+async fn initialize_stake(
+    env: &IntegrationEnv,
+    stake: &Keypair,
+    stake_rent: u64,
+) -> Result<(), Error> {
+    let payer = env.payer_address();
     let plan = create_stake_account_plan(
         payer,
         stake.address(),
-        stake_rent + DELEGATED_LAMPORTS,
+        stake_rent + DELEGATED_LAMPORTS + WITHDRAW_LAMPORTS,
         Authorized {
             staker: payer,
             withdrawer: payer,
@@ -41,7 +62,7 @@ pub async fn run(env: &mut IntegrationEnv) -> Result<(), Error> {
         CODEC_LIMITS,
     )?;
     let create = instructions(plan)?;
-    env.submit(&create, &[env.payer(), &stake]).await?;
+    env.submit(&create, &[env.payer(), stake]).await?;
 
     let initialized = decode_stake(env, stake.address()).await?;
     let StakeStateV2::Initialized(meta) = initialized.state else {
@@ -51,47 +72,117 @@ pub async fn run(env: &mut IntegrationEnv) -> Result<(), Error> {
     assert_eq!(meta.authorized.withdrawer, payer);
     assert_eq!(meta.rent_exempt_reserve, stake_rent);
 
-    let delegate_plan = delegate_stake_plan(stake.address(), vote.address(), payer, CODEC_LIMITS)?;
-    let delegate = instructions(delegate_plan)?;
-    let delegate_signature = env.submit(&delegate, &[env.payer()]).await?;
+    Ok(())
+}
 
-    let delegated = decode_stake(env, stake.address()).await?;
+async fn withdraw_excess(
+    env: &IntegrationEnv,
+    stake: Address,
+    stake_rent: u64,
+) -> Result<(), Error> {
+    let payer = env.payer_address();
+    let withdraw = WithdrawAccounts {
+        stake,
+        recipient: payer,
+        withdraw_authority: payer,
+        lockup_authority: None,
+    }
+    .instruction(
+        PROGRAM,
+        &Withdraw {
+            args: WITHDRAW_LAMPORTS,
+        },
+        &[],
+        CODEC_LIMITS,
+    )?;
+    let signature = env.submit(&[withdraw], &[env.payer()]).await?;
+    assert_eq!(env.balance(stake).await?, stake_rent + DELEGATED_LAMPORTS);
+    println!("stake: {signature} withdrew {WITHDRAW_LAMPORTS} excess lamports");
+
+    Ok(())
+}
+
+async fn authorize_staker(
+    env: &IntegrationEnv,
+    stake: Address,
+    staker: &Keypair,
+) -> Result<(), Error> {
+    let payer = env.payer_address();
+    let authorize = AuthorizeAccounts {
+        stake,
+        authority: payer,
+        lockup_authority: None,
+    }
+    .instruction(
+        PROGRAM,
+        &Authorize {
+            arg0: staker.address(),
+            arg1: StakeAuthorize::Staker,
+        },
+        &[],
+        CODEC_LIMITS,
+    )?;
+    let signature = env.submit(&[authorize], &[env.payer()]).await?;
+
+    let authorized = decode_stake(env, stake).await?;
+    let StakeStateV2::Initialized(meta) = authorized.state else {
+        panic!("expected an initialized stake account after authorization");
+    };
+    assert_eq!(meta.authorized.staker, staker.address());
+    assert_eq!(meta.authorized.withdrawer, payer);
+    println!("stake: {signature} authorized staker {}", staker.address());
+
+    Ok(())
+}
+
+async fn delegate_stake(
+    env: &IntegrationEnv,
+    stake: Address,
+    vote: Address,
+    staker: &Keypair,
+) -> Result<(), Error> {
+    let plan = delegate_stake_plan(stake, vote, staker.address(), CODEC_LIMITS)?;
+    let delegate = instructions(plan)?;
+    let signature = env.submit(&delegate, &[env.payer(), staker]).await?;
+
+    let delegated = decode_stake(env, stake).await?;
     let StakeStateV2::Stake(payload) = delegated.state else {
         panic!("expected a delegated stake account");
     };
-    assert_eq!(payload.item1.delegation.voter_pubkey, vote.address());
+    assert_eq!(payload.item1.delegation.voter_pubkey, vote);
     assert_eq!(payload.item1.delegation.stake, DELEGATED_LAMPORTS);
     assert_eq!(payload.item1.delegation.deactivation_epoch.value, u64::MAX);
-    println!(
-        "stake: {delegate_signature} delegated {DELEGATED_LAMPORTS} lamports to vote {}",
-        vote.address()
-    );
+    println!("stake: {signature} delegated {DELEGATED_LAMPORTS} lamports to vote {vote}");
 
+    Ok(())
+}
+
+async fn deactivate_stake(
+    env: &IntegrationEnv,
+    stake: Address,
+    staker: &Keypair,
+) -> Result<(), Error> {
     let deactivate = DeactivateAccounts {
-        stake: stake.address(),
-        clock_sysvar: CLOCK_ADDRESS,
-        stake_authority: payer,
+        stake,
+        stake_authority: staker.address(),
     }
     .instruction(PROGRAM, &Deactivate {}, &[], CODEC_LIMITS)?;
-    let deactivate_signature = env.submit(&[deactivate], &[env.payer()]).await?;
+    let signature = env.submit(&[deactivate], &[env.payer(), staker]).await?;
 
-    let deactivated = decode_stake(env, stake.address()).await?;
+    let deactivated = decode_stake(env, stake).await?;
     let StakeStateV2::Stake(payload) = deactivated.state else {
         panic!("expected a deactivating stake account");
     };
     assert_ne!(payload.item1.delegation.deactivation_epoch.value, u64::MAX);
     println!(
-        "stake: {deactivate_signature} deactivated at epoch {}",
+        "stake: {signature} deactivated at epoch {}",
         payload.item1.delegation.deactivation_epoch.value
     );
 
-    expect_second_deactivation_rejection(env, stake.address()).await
+    Ok(())
 }
 
-async fn create_vote_fixture(
-    env: &IntegrationEnv,
-    vote: &solana_kit_core::crypto::Keypair,
-) -> Result<(), Error> {
+async fn create_vote_fixture(env: &IntegrationEnv, vote: &Keypair) -> Result<(), Error> {
     let payer = env.payer_address();
     let create = CreateAccount {
         lamports: env.rent(VOTE_STATE_SIZE).await?,
@@ -142,7 +233,7 @@ async fn create_vote_fixture(
 }
 
 fn vote_initialize_data(node: Address, voter: Address, withdrawer: Address) -> Vec<u8> {
-    let mut data = Vec::with_capacity(4 + 32 + 32 + 32 + 1);
+    let mut data = Vec::with_capacity(4 + ADDRESS_BYTES + ADDRESS_BYTES + ADDRESS_BYTES + 1);
     data.extend_from_slice(&0_u32.to_le_bytes());
     data.extend_from_slice(node.as_bytes());
     data.extend_from_slice(voter.as_bytes());
@@ -177,15 +268,15 @@ async fn decode_stake(
 async fn expect_second_deactivation_rejection(
     env: &IntegrationEnv,
     stake: Address,
+    staker: &Keypair,
 ) -> Result<(), Error> {
     let deactivate = DeactivateAccounts {
         stake,
-        clock_sysvar: CLOCK_ADDRESS,
-        stake_authority: env.payer_address(),
+        stake_authority: staker.address(),
     }
     .instruction(PROGRAM, &Deactivate {}, &[], CODEC_LIMITS)?;
     let error = env
-        .submit(&[deactivate], &[env.payer()])
+        .submit(&[deactivate], &[env.payer(), staker])
         .await
         .expect_err("an already deactivating stake account cannot deactivate twice");
 

@@ -52,10 +52,8 @@ pub fn creation_defaults_and_atomic_plan_match_source() {
         initialized.arg1.custodian,
         solana_kit_system::SYSTEM_PROGRAM
     );
-    assert_eq!(
-        initialize.accounts[1].address,
-        solana_kit_core::sysvars::RENT_ADDRESS
-    );
+    assert_eq!(initialize.accounts.len(), 1);
+    assert_eq!(initialize.accounts[0].address, stake);
 }
 
 #[cfg_attr(test, test)]
@@ -71,17 +69,10 @@ pub fn delegation_defaults_and_account_metadata_remain_exact() {
         panic!("single delegation")
     };
     assert_eq!(instruction.data, [2, 0, 0, 0]);
-    assert_eq!(
-        instruction.accounts[2].address,
-        solana_kit_core::sysvars::CLOCK_ADDRESS
-    );
-
-    assert_eq!(
-        instruction.accounts[3].address,
-        solana_kit_core::sysvars::STAKE_HISTORY_ADDRESS
-    );
-    assert_eq!(instruction.accounts[4].address, STAKE_CONFIG);
-    assert!(instruction.accounts[5].role.is_signer());
+    assert_eq!(instruction.accounts.len(), 3);
+    assert_eq!(instruction.accounts[0].address, address);
+    assert_eq!(instruction.accounts[1].address, address);
+    assert!(instruction.accounts[2].role.is_signer());
 }
 
 #[cfg_attr(test, test)]

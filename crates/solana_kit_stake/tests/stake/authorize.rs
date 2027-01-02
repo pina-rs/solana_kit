@@ -9,7 +9,6 @@ const TAIL: AccountMeta = AccountMeta {
 fn accounts(mask: usize) -> AuthorizeAccounts {
     AuthorizeAccounts {
         stake: ACCOUNT_1,
-        clock_sysvar: ACCOUNT_2,
         authority: ACCOUNT_3,
         lockup_authority: optional(mask, 0, ACCOUNT_4),
     }
@@ -20,10 +19,6 @@ fn expected(mask: usize) -> Vec<AccountMeta> {
         Some(AccountMeta {
             address: ACCOUNT_1,
             role: AccountRole::Writable,
-        }),
-        Some(AccountMeta {
-            address: ACCOUNT_2,
-            role: AccountRole::Readonly,
         }),
         Some(AccountMeta {
             address: ACCOUNT_3,

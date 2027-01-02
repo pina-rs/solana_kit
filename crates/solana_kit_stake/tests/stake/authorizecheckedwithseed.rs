@@ -10,7 +10,6 @@ fn accounts(mask: usize) -> AuthorizeCheckedWithSeedAccounts {
     AuthorizeCheckedWithSeedAccounts {
         stake: ACCOUNT_1,
         base: ACCOUNT_2,
-        clock_sysvar: ACCOUNT_3,
         new_authority: ACCOUNT_4,
         lockup_authority: optional(mask, 0, ACCOUNT_5),
     }
@@ -25,10 +24,6 @@ fn expected(mask: usize) -> Vec<AccountMeta> {
         Some(AccountMeta {
             address: ACCOUNT_2,
             role: AccountRole::ReadonlySigner,
-        }),
-        Some(AccountMeta {
-            address: ACCOUNT_3,
-            role: AccountRole::Readonly,
         }),
         Some(AccountMeta {
             address: ACCOUNT_4,

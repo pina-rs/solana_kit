@@ -9,7 +9,6 @@ const TAIL: AccountMeta = AccountMeta {
 fn accounts() -> DeactivateAccounts {
     DeactivateAccounts {
         stake: ACCOUNT_1,
-        clock_sysvar: ACCOUNT_2,
         stake_authority: ACCOUNT_3,
     }
 }
@@ -19,10 +18,6 @@ fn expected() -> Vec<AccountMeta> {
         Some(AccountMeta {
             address: ACCOUNT_1,
             role: AccountRole::Writable,
-        }),
-        Some(AccountMeta {
-            address: ACCOUNT_2,
-            role: AccountRole::Readonly,
         }),
         Some(AccountMeta {
             address: ACCOUNT_3,

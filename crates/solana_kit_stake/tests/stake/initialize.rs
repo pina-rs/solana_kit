@@ -7,10 +7,7 @@ const TAIL: AccountMeta = AccountMeta {
 };
 
 fn accounts() -> InitializeAccounts {
-    InitializeAccounts {
-        stake: ACCOUNT_1,
-        rent_sysvar: ACCOUNT_2,
-    }
+    InitializeAccounts { stake: ACCOUNT_1 }
 }
 
 fn expected() -> Vec<AccountMeta> {
@@ -18,10 +15,6 @@ fn expected() -> Vec<AccountMeta> {
         Some(AccountMeta {
             address: ACCOUNT_1,
             role: AccountRole::Writable,
-        }),
-        Some(AccountMeta {
-            address: ACCOUNT_2,
-            role: AccountRole::Readonly,
         }),
         Some(TAIL),
     ]

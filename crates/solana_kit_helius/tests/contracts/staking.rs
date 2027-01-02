@@ -1,6 +1,6 @@
 //! Canonical local staking construction and RPC/signing preparation replace unsupported REST routes.
 
-use solana_kit_core::{AccountRole, Address, codecs::Limits, sysvars};
+use solana_kit_core::{AccountRole, Address, codecs::Limits};
 use solana_kit_helius::staking::*;
 
 mod accounts;
@@ -102,7 +102,7 @@ fn initialization_and_delegation(
             .iter()
             .map(|a| a.address)
             .collect::<Vec<_>>(),
-        [stake, sysvars::RENT_ADDRESS]
+        [stake]
     );
     assert_eq!(delegate.data, [2, 0, 0, 0]);
     assert_eq!(
@@ -114,9 +114,6 @@ fn initialization_and_delegation(
         [
             (stake, AccountRole::Writable),
             (vote, AccountRole::Readonly),
-            (sysvars::CLOCK_ADDRESS, AccountRole::Readonly),
-            (sysvars::STAKE_HISTORY_ADDRESS, AccountRole::Readonly),
-            (solana_kit_stake::STAKE_CONFIG, AccountRole::Readonly),
             (owner, AccountRole::ReadonlySigner),
         ]
     );
@@ -148,9 +145,9 @@ fn deactivation_and_withdrawal(owner: Address, stake: Address) {
         withdrawal.data,
         [&[4, 0, 0, 0][..], &u64::MAX.to_le_bytes()].concat()
     );
-    assert_eq!(withdrawal.accounts.len(), 5);
+    assert_eq!(withdrawal.accounts.len(), 3);
     assert_eq!(withdrawal.accounts[1].address, destination);
-    assert_eq!(withdrawal.accounts[4].role, AccountRole::ReadonlySigner);
+    assert_eq!(withdrawal.accounts[2].role, AccountRole::ReadonlySigner);
 }
 
 fn invalid_funding(request: StakeRequest) {

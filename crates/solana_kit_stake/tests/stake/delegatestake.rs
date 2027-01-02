@@ -10,9 +10,6 @@ fn accounts() -> DelegateStakeAccounts {
     DelegateStakeAccounts {
         stake: ACCOUNT_1,
         vote: ACCOUNT_2,
-        clock_sysvar: ACCOUNT_3,
-        stake_history: ACCOUNT_4,
-        unused: ACCOUNT_5,
         stake_authority: ACCOUNT_6,
     }
 }
@@ -25,18 +22,6 @@ fn expected() -> Vec<AccountMeta> {
         }),
         Some(AccountMeta {
             address: ACCOUNT_2,
-            role: AccountRole::Readonly,
-        }),
-        Some(AccountMeta {
-            address: ACCOUNT_3,
-            role: AccountRole::Readonly,
-        }),
-        Some(AccountMeta {
-            address: ACCOUNT_4,
-            role: AccountRole::Readonly,
-        }),
-        Some(AccountMeta {
-            address: ACCOUNT_5,
             role: AccountRole::Readonly,
         }),
         Some(AccountMeta {

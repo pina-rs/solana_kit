@@ -128,12 +128,11 @@ pub fn u32_enum_unknown_truncation_budget_and_rollback_are_explicit() {
 }
 
 #[cfg_attr(test, test)]
-pub fn ordered_sysvars_optional_signer_remaining_and_override_are_preserved() {
+pub fn ordered_accounts_optional_signer_remaining_and_override_are_preserved() {
     let program = Address::from_bytes([9; 32]);
     let address = Address::from_bytes([1; 32]);
     let accounts = AuthorizeAccounts {
         stake: address,
-        clock_sysvar: address,
         authority: address,
         lockup_authority: None,
     };
@@ -142,11 +141,9 @@ pub fn ordered_sysvars_optional_signer_remaining_and_override_are_preserved() {
         arg1: StakeAuthorize::Staker,
     };
     let instruction = accounts.instruction(program, &data, &[], LIMITS).unwrap();
-    assert_eq!(instruction.accounts.len(), 3);
+    assert_eq!(instruction.accounts.len(), 2);
     assert!(instruction.accounts[0].role.is_writable());
-    assert!(!instruction.accounts[1].role.is_signer());
-
-    assert!(instruction.accounts[2].role.is_signer());
+    assert!(instruction.accounts[1].role.is_signer());
     assert_eq!(
         parse_instruction(&instruction, program, LIMITS).unwrap(),
         StakeInstructionData::Authorize(data)
