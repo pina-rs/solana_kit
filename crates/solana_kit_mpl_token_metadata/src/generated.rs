@@ -270,6 +270,7 @@ const PROGRAM_ERROR_199: u32 = 199;
 const PROGRAM_ERROR_200: u32 = 200;
 const PROGRAM_ERROR_201: u32 = 201;
 const PROGRAM_ERROR_202: u32 = 202;
+const PROGRAM_ERROR_203: u32 = 203;
 
 struct CheckedCounted<P, C> {
     prefix: P,
@@ -13676,6 +13677,8 @@ pub enum MplTokenMetadataError {
     AccountAlreadyResized,
     /// The `ConditionsForClosingNotMet` program error.
     ConditionsForClosingNotMet,
+    /// The `MasterEditionIsNotMutable` program error.
+    MasterEditionIsNotMutable,
     /// An unrecognized program error code.
     Unknown(u32),
 }
@@ -13886,6 +13889,7 @@ impl MplTokenMetadataError {
             PROGRAM_ERROR_200 => Self::InvalidEditionAccountLength,
             PROGRAM_ERROR_201 => Self::AccountAlreadyResized,
             PROGRAM_ERROR_202 => Self::ConditionsForClosingNotMet,
+            PROGRAM_ERROR_203 => Self::MasterEditionIsNotMutable,
             code => Self::Unknown(code),
         }
     }
@@ -14095,6 +14099,7 @@ impl MplTokenMetadataError {
             Self::InvalidEditionAccountLength => PROGRAM_ERROR_200,
             Self::AccountAlreadyResized => PROGRAM_ERROR_201,
             Self::ConditionsForClosingNotMet => PROGRAM_ERROR_202,
+            Self::MasterEditionIsNotMutable => PROGRAM_ERROR_203,
             Self::Unknown(code) => code,
         }
     }
@@ -14406,6 +14411,7 @@ impl MplTokenMetadataError {
             Self::InvalidEditionAccountLength => Some("Edition account has an invalid length"),
             Self::AccountAlreadyResized => Some("Account has already been resized"),
             Self::ConditionsForClosingNotMet => Some("Conditions for closing not met"),
+            Self::MasterEditionIsNotMutable => Some("Master edition is not mutable"),
             Self::Unknown(_) => None,
         }
     }
