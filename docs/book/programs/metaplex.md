@@ -54,7 +54,7 @@ With `pda`, you get `find_asset_signer`, `find_preconfigured_program`, `find_pre
 
 ## Token Metadata
 
-The crate models all 58 operations, 14 accounts, 45 named types, and 203 errors (`MplTokenMetadataError`). Optional accounts in modern instructions use the program-ID sentinel. In legacy instructions, you leave optional trailing accounts off the end.
+The crate models all 58 operations, 14 accounts, 45 named types, and 204 errors (`MplTokenMetadataError`), extending the 203 pinned Dart errors with upstream error `203` (`MasterEditionIsNotMutable`). Optional accounts in modern instructions use the program-ID sentinel. In legacy instructions, you leave optional trailing accounts off the end.
 
 ```rust
 use solana_kit_core::{AccountMeta, AccountRole, Address, codecs::Limits};

@@ -5,8 +5,8 @@ use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
 use std::{collections::BTreeSet, fs, path::Path};
 
-const PRIMARY_HASH: &str = "58f1a1397a1e4f6c671d2a3bf8f6e9465eedd8abb0025c943d42030180ff411f";
-const ERROR_COUNT: usize = 203;
+const PRIMARY_HASH: &str = "c8e5461c3f98e862f6eb6560fbeadfbb85c5185281f182cf5ccffb3d0ef9f018";
+const ERROR_COUNT: usize = 204;
 const ACCOUNT_COUNT: usize = 14;
 const INSTRUCTION_COUNT: usize = 58;
 
@@ -21,7 +21,7 @@ pub(crate) fn audit(path: &Path) -> Result<(), Error> {
     let primary: Value = serde_json::from_slice(&bytes)?;
     let model = source()?;
     compare(&primary, &model)?;
-    println!("58 payload/role contracts,14 accounts, all named types and203 errors compared");
+    println!("58 payload/role contracts, 14 accounts, all named types and 204 errors compared");
     Ok(())
 }
 

@@ -24,7 +24,7 @@ fn complete_model_counts_and_nested_owned_vectors_reach_the_shared_renderer() {
         root["program"]["definedTypes"].as_array().unwrap().len(),
         45
     );
-    assert_eq!(root["program"]["errors"].as_array().unwrap().len(), 203);
+    assert_eq!(root["program"]["errors"].as_array().unwrap().len(), 204);
     assert_eq!(lowered_definitions(&root), 94);
     let output = render(&root).unwrap();
     assert!(output.contains("pub struct SeedsVec"));
@@ -32,6 +32,8 @@ fn complete_model_counts_and_nested_owned_vectors_reach_the_shared_renderer() {
     assert!(output.contains("pub seeds: Vec<Vec<u8>>"));
     assert!(output.contains("OwnedVector(CheckedCounted"));
     assert!(output.contains("pub enum MplTokenMetadataError"));
+    assert!(output.contains("const PROGRAM_ERROR_203:u32=203;"));
+    assert!(output.contains("MasterEditionIsNotMutable"));
 }
 
 #[test]

@@ -5,11 +5,13 @@ account snapshots and derives deterministic program addresses for off-chain
 applications. It uses Kit-owned `Address`, `Instruction`, account and codec types.
 On-chain programs should use Pina or official Solana program libraries.
 
-The source draft models all58 operations,14 accounts,45 named types and203 errors
-from the pinned MIT Dart package. The maintained `token-metadata-generate OUTPUT`
-command lowers those contracts through the shared typed renderer. The generated
-module retains explicit account-key framing and uses the same Kit-owned codecs
-as the handwritten account and instruction helpers.
+The source draft models all 58 operations, 14 accounts, 45 named types, and 204
+errors: 203 from the pinned MIT Dart package plus post-Dart upstream error 203
+(`MasterEditionIsNotMutable`, synced from `metaplex-foundation/mpl-token-metadata`
+`99fe7d181c`). The maintained `token-metadata-generate OUTPUT` command lowers
+those contracts through the shared typed renderer. The generated module retains
+explicit account-key framing and uses the same Kit-owned codecs as the
+handwritten account and instruction helpers.
 
 Builders take ordered core account metadata and explicit caller limits.
 `instruction` selects the canonical program. `instruction_with_program` and the
