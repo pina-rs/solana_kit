@@ -43,10 +43,74 @@ fn preflight(
 
 pub(super) fn boundaries() -> Outcome {
     invalid_inputs()?;
+    heap_frame_failures()?;
     construction()?;
     rpc_stages()?;
     simulation_and_fee()?;
     refreshed_lifetime()
+}
+
+fn heap_frame(bytes: u32) -> Result<Instruction, &'static str> {
+    let mut data = vec![1];
+    data.extend_from_slice(&bytes.to_le_bytes());
+    Ok(Instruction {
+        program_address: budget_address()?,
+        accounts: Vec::new(),
+        data,
+    })
+}
+
+fn heap_frame_failures() -> Outcome {
+    let lifetime = simulation_lifetime();
+    let signers = [address(1)];
+    let first = heap_frame(64 * 1024)?;
+
+    for second_bytes in [64 * 1024, 256 * 1024] {
+        let mut request = input(&lifetime, &signers)?;
+        request.instructions.insert(0, first.clone());
+        request.instructions.push(heap_frame(second_bytes)?);
+        let error = preflight(request, options())?;
+        require(
+            matches!(error, SmartTransactionError::DuplicateRequestHeapFrame),
+            "duplicate RequestHeapFrame was not rejected before RPC",
+        )?;
+        require(
+            std::error::Error::source(&error).is_none()
+                && format!("{error:?}") == "SmartTransactionError(<redacted>)"
+                && error.to_string().contains("RequestHeapFrame"),
+            "duplicate RequestHeapFrame error diagnostics changed",
+        )?;
+    }
+
+    let budget = budget_address()?;
+    let malformed = [
+        Instruction {
+            program_address: budget,
+            accounts: Vec::new(),
+            data: vec![1],
+        },
+        Instruction {
+            program_address: budget,
+            accounts: vec![AccountMeta {
+                address: address(9),
+                role: AccountRole::Readonly,
+            }],
+            data: first.data,
+        },
+    ];
+    for bad in malformed {
+        let mut request = input(&lifetime, &signers)?;
+        request.instructions.insert(0, bad);
+        require(
+            matches!(
+                preflight(request, options())?,
+                SmartTransactionError::Build(SmartTransactionBuildError::Codec(_))
+            ),
+            "malformed RequestHeapFrame was not rejected before RPC",
+        )?;
+    }
+
+    Ok(())
 }
 
 fn invalid_inputs() -> Outcome {

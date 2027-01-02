@@ -6,7 +6,7 @@ mod response;
 use crate::SensitiveString;
 
 model!(
-    "A provider webhook configuration; wire acronyms retain their uppercase spelling.",
+    "A provider webhook configuration; wire acronyms retain their uppercase spelling. Responses never include `authHeader`.",
     Webhook {
         webhook_id: String => "webhookID",
         wallet: String => "wallet",
@@ -14,7 +14,6 @@ model!(
         transaction_types: Vec<String> => "transactionTypes",
         account_addresses: Vec<String> => "accountAddresses",
         webhook_type: String => "webhookType",
-        auth_header: SensitiveString => "authHeader",
     } optional { active: bool => "active" }
 );
 request!(
@@ -26,6 +25,7 @@ request!(
         account_addresses: Vec<String> => "accountAddresses",
     } optional {
         webhook_type: String => "webhookType",
+        /// Secret sent in the `Authorization` header of each webhook delivery. Responses never include it, so store it yourself.
         auth_header: SensitiveString => "authHeader",
         encoding: String => "encoding",
         txn_status: String => "txnStatus",
@@ -40,6 +40,7 @@ request!(
         transaction_types: Vec<String> => "transactionTypes",
         account_addresses: Vec<String> => "accountAddresses",
         webhook_type: String => "webhookType",
+        /// Secret sent in the `Authorization` header of each webhook delivery. Omit it to keep the saved value; responses never include it.
         auth_header: SensitiveString => "authHeader",
         encoding: String => "encoding",
         txn_status: String => "txnStatus",

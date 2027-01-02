@@ -43,6 +43,8 @@ pub enum SmartTransactionError {
     MissingFeePayer,
     /// An explicit compute limit was zero.
     NonPositiveComputeUnitLimit,
+    /// More than one Compute Budget `RequestHeapFrame` instruction was supplied.
+    DuplicateRequestHeapFrame,
     /// The provider omitted its recommended fee or returned null.
     MissingFeeEstimate,
     /// Shared simulation admission or execution failed.
@@ -82,6 +84,9 @@ impl fmt::Display for SmartTransactionError {
             Self::NonPositiveComputeUnitLimit => {
                 "smart preparation requires positive compute units"
             }
+            Self::DuplicateRequestHeapFrame => {
+                "smart preparation rejects duplicate RequestHeapFrame instructions"
+            }
             Self::MissingFeeEstimate => "smart preparation did not receive a fee estimate",
             Self::Simulation(_) => "smart preparation simulation failed",
             Self::Build(_) => "smart preparation construction failed",
@@ -103,6 +108,7 @@ impl std::error::Error for SmartTransactionError {
             Self::Rpc { error, .. } => Some(error),
             Self::MissingFeePayer
             | Self::NonPositiveComputeUnitLimit
+            | Self::DuplicateRequestHeapFrame
             | Self::MissingFeeEstimate
             | Self::StaleBlockhashContext { .. } => None,
         }

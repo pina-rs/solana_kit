@@ -89,6 +89,33 @@ fn preflight() -> Outcome {
             ))
         ),
         "concurrent preflight lost the buffer error",
+    )?;
+
+    let (rpc, requests) = client(Vec::new());
+    let heap = Instruction {
+        program_address: budget_address()?,
+        accounts: Vec::new(),
+        data: [&[1][..], &(64 * 1024_u32).to_le_bytes()].concat(),
+    };
+    let mut duplicate = input(&lifetime, &signers)?;
+    duplicate.instructions.insert(0, heap.clone());
+    duplicate.instructions.push(heap);
+    let result = block_on(create_smart_transaction_concurrent(
+        &rpc,
+        duplicate,
+        options(),
+    ));
+    requests.valid()?;
+    require(
+        requests.frames.borrow().is_empty(),
+        "concurrent duplicate RequestHeapFrame reached RPC",
+    )?;
+    require(
+        matches!(
+            result,
+            Err(SmartTransactionError::DuplicateRequestHeapFrame)
+        ),
+        "concurrent preflight lost duplicate RequestHeapFrame error",
     )
 }
 
@@ -138,17 +165,22 @@ fn out_of_order() -> Outcome {
     let cap = "220".parse().map_err(|_| "invalid test cap")?;
     let mut options = options();
     options.lamports_cap = Some(&cap);
+    let mut serial_input = input(&lifetime, &signers)?;
+    let heap = Instruction {
+        program_address: budget_address()?,
+        accounts: Vec::new(),
+        data: [&[1][..], &(256 * 1024_u32).to_le_bytes()].concat(),
+    };
+    serial_input.instructions.insert(0, heap.clone());
     let (serial, requests) = client(replies());
-    let expected = block_on(create_smart_transaction(
-        &serial,
-        input(&lifetime, &signers)?,
-        options,
-    ))
-    .map_err(|_| "serial smart preparation failed")?;
+    let expected = block_on(create_smart_transaction(&serial, serial_input, options))
+        .map_err(|_| "serial smart preparation failed")?;
     requests.valid()?;
 
+    let mut concurrent_input = input(&lifetime, &signers)?;
+    concurrent_input.instructions.insert(0, heap);
     let transport = Deferred::default();
-    let (future, senders) = transport.start(input(&lifetime, &signers)?, options)?;
+    let (future, senders) = transport.start(concurrent_input, options)?;
     let actual = reply_in_reverse(future, senders)?;
     transport.requests.valid()?;
     require(

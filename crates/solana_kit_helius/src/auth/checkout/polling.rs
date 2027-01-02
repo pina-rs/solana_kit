@@ -92,8 +92,8 @@ where
     let mut clock = PollClock::new(policy, now())?;
     let mut last = None;
 
-    for _ in 0..policy.max_polls {
-        if !clock.advance(now())? {
+    for poll in 1..=policy.max_polls {
+        if !clock.can_poll(now())? {
             return Ok(PollOutcome::Timeout(last));
         }
 
@@ -108,13 +108,15 @@ where
             ControlFlow::Continue(status) => last = Some(status),
         }
 
-        if !clock.advance(now())? {
+        if poll == policy.max_polls {
             return Ok(PollOutcome::Timeout(last));
         }
 
-        sleep_until(clock.wake(policy.interval_ms))
-            .await
-            .map_err(PollError::Clock)?;
+        let Some(wake) = clock.next_wake(now(), policy.interval_ms)? else {
+            return Ok(PollOutcome::Timeout(last));
+        };
+
+        sleep_until(wake).await.map_err(PollError::Clock)?;
     }
 
     Ok(PollOutcome::Timeout(last))
@@ -124,6 +126,7 @@ where
 pub(crate) struct PollClock {
     previous: u64,
     deadline: u64,
+    final_read: bool,
 }
 
 impl PollClock {
@@ -139,20 +142,37 @@ impl PollClock {
         Ok(Self {
             previous: start,
             deadline,
+            final_read: false,
         })
     }
 
-    pub(crate) fn advance<E>(&mut self, tick: u64) -> Result<bool, PollError<E>> {
+    pub(crate) fn can_poll<E>(&mut self, tick: u64) -> Result<bool, PollError<E>> {
         if tick < self.previous {
             return Err(PollError::Policy);
         }
 
         self.previous = tick;
-        Ok(tick < self.deadline)
+        Ok(self.final_read || tick < self.deadline)
     }
 
-    pub(crate) fn wake(&self, interval: u64) -> u64 {
-        self.previous.saturating_add(interval).min(self.deadline)
+    pub(crate) fn next_wake<E>(
+        &mut self,
+        tick: u64,
+        interval: u64,
+    ) -> Result<Option<u64>, PollError<E>> {
+        if tick < self.previous {
+            return Err(PollError::Policy);
+        }
+
+        self.previous = tick;
+
+        if self.final_read || tick >= self.deadline {
+            return Ok(None);
+        }
+
+        let remaining = self.deadline - tick;
+        self.final_read = remaining <= interval;
+        Ok(Some(tick.saturating_add(interval).min(self.deadline)))
     }
 }
 

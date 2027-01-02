@@ -24,10 +24,12 @@ use solana_kit_core::transaction::Transaction;
 
 /// Prepares an unsigned v0 transaction; the caller signs and submits it separately.
 ///
-/// Validates and strips caller Compute Budget instructions before I/O. One simulation
-/// of the price-then-limit draft precedes recommended account-key pricing, then the
-/// final blockhash refresh. Caller lookup snapshots are reused without discovery.
-/// The final message encodes the resolved price and limit and retains the refreshed
+/// Validates inputs before I/O, preserving at most one `RequestHeapFrame`,
+/// rejecting duplicates and stripping other caller Compute Budget instructions.
+/// One simulation of the price, limit and optional heap-frame draft precedes
+/// recommended account-key pricing, then the final blockhash refresh. Caller
+/// lookup snapshots are reused without discovery. The final message encodes the
+/// resolved price, limit and optional heap frame and retains the refreshed
 /// blockhash's real expiry.
 /// Dropping this future drops its active exchange; preparation creates no task or retry.
 pub async fn create_smart_transaction<T: Transport>(

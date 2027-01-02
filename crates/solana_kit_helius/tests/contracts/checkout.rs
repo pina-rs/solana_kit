@@ -175,6 +175,99 @@ pub fn polling_terminal_and_expiry() {
     .expect("expiry is explicit");
     assert!(matches!(outcome, PollOutcome::Expired(None)));
     assert_eq!(requests.get(), 1);
+    polling_deadline_cap_and_final_read();
+}
+
+fn polling_deadline_cap_and_final_read() {
+    let (client, requests) = client(&[(200, PENDING), (200, PENDING), (200, PENDING)]);
+    let clock = Rc::new(Cell::new(0));
+    let wakes = Rc::new(RefCell::new(Vec::new()));
+    let (sleep_clock, sleep_wakes) = (Rc::clone(&clock), Rc::clone(&wakes));
+    let policy = PollPolicy {
+        timeout_ms: 25,
+        interval_ms: 20,
+        max_polls: 10,
+    };
+    let outcome = futures::executor::block_on(poll_until_terminal(
+        &client,
+        "i".into(),
+        policy,
+        || clock.get(),
+        move |wake| {
+            sleep_wakes.borrow_mut().push(wake);
+            sleep_clock.set(wake);
+            ready(Ok::<(), ()>(()))
+        },
+    ))
+    .expect("capped deadline timeout");
+    assert!(matches!(outcome, PollOutcome::Timeout(Some(_))));
+    assert_eq!(requests.get(), 3);
+    assert_eq!(*wakes.borrow(), [20, 25]);
+
+    let (client, requests) = self::client(&[(200, PENDING), (200, COMPLETE)]);
+    let clock = Rc::new(Cell::new(0));
+    let sleep_clock = Rc::clone(&clock);
+    let outcome = futures::executor::block_on(poll_until_terminal(
+        &client,
+        "i".into(),
+        PollPolicy {
+            timeout_ms: 10,
+            interval_ms: 50,
+            max_polls: 10,
+        },
+        || clock.get(),
+        move |wake| {
+            sleep_clock.set(wake);
+            ready(Ok::<(), ()>(()))
+        },
+    ))
+    .expect("terminal on final read");
+    assert!(matches!(outcome, PollOutcome::Completed(_)));
+    assert_eq!(requests.get(), 2);
+    assert_eq!(clock.get(), 10);
+
+    early_timer_wakeup();
+}
+
+fn early_timer_wakeup() {
+    let (client, requests) = self::client(&[(200, PENDING), (200, PENDING)]);
+    let ticks = RefCell::new(VecDeque::from([1000, 1000, 1000, 1009, 1009]));
+    let wakes = Rc::new(RefCell::new(Vec::new()));
+    let sleep_wakes = Rc::clone(&wakes);
+    let outcome = futures::executor::block_on(poll_until_terminal(
+        &client,
+        "i".into(),
+        PollPolicy {
+            timeout_ms: 10,
+            interval_ms: 50,
+            max_polls: 10,
+        },
+        || ticks.borrow_mut().pop_front().expect("scripted clock"),
+        move |wake| {
+            sleep_wakes.borrow_mut().push(wake);
+            ready(Ok::<(), ()>(()))
+        },
+    ))
+    .expect("early wake ends after final read");
+    assert!(matches!(outcome, PollOutcome::Timeout(Some(_))));
+    assert_eq!(requests.get(), 2);
+    assert_eq!(*wakes.borrow(), [1010]);
+
+    let (client, requests) = self::client(&[]);
+    let outcome = futures::executor::block_on(poll_until_terminal(
+        &client,
+        "i".into(),
+        PollPolicy {
+            timeout_ms: 0,
+            interval_ms: 50,
+            max_polls: 10,
+        },
+        || 0,
+        |_| ready(Ok::<(), ()>(())),
+    ))
+    .expect("zero timeout skips polling");
+    assert_eq!(outcome, PollOutcome::Timeout(None));
+    assert_eq!(requests.get(), 0);
 }
 
 /// Timeouts retain the last real response. Timer and decreasing-clock failures remain errors.

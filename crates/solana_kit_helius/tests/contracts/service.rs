@@ -10,7 +10,7 @@ use std::{
     task::{Context, Poll},
 };
 
-const WEBHOOK: &[u8] = br#"{"webhookID":"id","wallet":"w","webhookURL":"https://example.invalid","transactionTypes":[],"accountAddresses":[],"webhookType":"enhanced","authHeader":""}"#;
+const WEBHOOK: &[u8] = br#"{"webhookID":"id","wallet":"w","webhookURL":"https://example.invalid","transactionTypes":[],"accountAddresses":[],"webhookType":"enhanced"}"#;
 
 pub(super) struct Mock {
     requests: Rc<RefCell<Vec<ServiceRequest>>>,
@@ -86,7 +86,7 @@ fn failure(body: &[u8], budgets: Budgets) -> Error {
 
 /// Duplicate unknown keys fail admission and oversized requests never reach the adapter.
 pub fn shared_rest_admission() {
-    const DUPLICATE_EXTENSION: &[u8] = br#"[{"webhookID":"id","wallet":"w","webhookURL":"https://example.invalid","transactionTypes":[],"accountAddresses":[],"webhookType":"enhanced","authHeader":"","extra":1,"extra":2}]"#;
+    const DUPLICATE_EXTENSION: &[u8] = br#"[{"webhookID":"id","wallet":"w","webhookURL":"https://example.invalid","transactionTypes":[],"accountAddresses":[],"webhookType":"enhanced","extra":1,"extra":2}]"#;
     assert!(matches!(
         failure(DUPLICATE_EXTENSION, Budgets::default()),
         Error::Schema(_)
