@@ -11,7 +11,7 @@ pub(super) fn project(root: &Value, name: &str, address: &str) -> Result<Value, 
         .as_array()
         .ok_or("missing instructions")?
     {
-        instructions.push(project_instruction(instruction, name)?);
+        instructions.push(project_instruction(instruction)?);
     }
 
     Ok(json!({
@@ -39,14 +39,9 @@ fn identity(root: &Value, name: &str) -> Result<(), Error> {
         &["origin", "address", "binaryVersion", "libVersion"],
     )?;
 
-    let expected = if name == "loaderV3" {
-        "solana_loader_v3_program"
-    } else {
-        "solana_loader_v4_program"
-    };
-
-    if root["version"] != "0.0.0"
-        || root["name"] != expected
+    if name != "loaderV4"
+        || root["version"] != "0.0.0"
+        || root["name"] != "solana_loader_v4_program"
         || root["metadata"]["origin"] != "shank"
     {
         return Err("unsupported Loader source identity".into());
@@ -55,17 +50,17 @@ fn identity(root: &Value, name: &str) -> Result<(), Error> {
     Ok(())
 }
 
-fn project_instruction(node: &Value, owner: &str) -> Result<Value, Error> {
+fn project_instruction(node: &Value) -> Result<Value, Error> {
     keys(node, &["name", "accounts", "args", "discriminant"])?;
     let mut name = node["name"]
         .as_str()
         .ok_or("missing instruction name")?
         .to_owned();
     name[0..1].make_ascii_lowercase();
-    let mut arguments = vec![discriminator(node, owner)?];
+    let mut arguments = vec![discriminator(node)?];
 
     for field in node["args"].as_array().ok_or("missing arguments")? {
-        arguments.push(argument(field, owner)?);
+        arguments.push(argument(field)?);
     }
 
     let accounts = node["accounts"]
@@ -84,38 +79,35 @@ fn project_instruction(node: &Value, owner: &str) -> Result<Value, Error> {
     }))
 }
 
-fn discriminator(node: &Value, owner: &str) -> Result<Value, Error> {
+fn discriminator(node: &Value) -> Result<Value, Error> {
     keys(&node["discriminant"], &["type", "value"])?;
 
-    let prefix = if owner == "loaderV3" { "u32" } else { "u8" };
     let tag = node["discriminant"]["value"]
         .as_u64()
         .ok_or("invalid Loader tag")?;
 
-    if node["discriminant"]["type"] != prefix || u8::try_from(tag).is_err() {
+    if node["discriminant"]["type"] != "u8" || u8::try_from(tag).is_err() {
         return Err("unsupported Loader discriminator".into());
     }
 
     Ok(json!({
         "kind":"instructionArgumentNode",
         "name":"discriminator",
-        "type":number(prefix),
+        "type":number("u8"),
         "defaultValueStrategy":"omitted",
         "defaultValue":{"kind":"numberValueNode","number":tag}
     }))
 }
 
-fn argument(field: &Value, owner: &str) -> Result<Value, Error> {
+fn argument(field: &Value) -> Result<Value, Error> {
     keys(field, &["name", "type"])?;
-
-    let prefix = if owner == "loaderV3" { "u64" } else { "u32" };
 
     let wire = match field["type"].as_str() {
         Some("u32") => number("u32"),
         Some("u64") => number("u64"),
         Some("bytes") => json!({
             "kind":"sizePrefixTypeNode",
-            "prefix":number(prefix),
+            "prefix":number("u32"),
             "type":{"kind":"bytesTypeNode"}
         }),
         _ => return Err("unsupported Loader field type".into()),
