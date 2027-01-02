@@ -1,9 +1,12 @@
 # Reference findings and reuse
 
-Source inspection was performed on 2026-10-22 against the immutable revisions in
-[references.toml](references.toml). Reference tests, browser builds, WASI hosts,
-and mobile apps were not executed during this audit. Checked-in tests identify
-useful verification scenarios; they are not fresh passing results.
+Source inspection was performed on 2026-10-22 against the Dart, Wasm Solana,
+LeptosKit, and Surfpool revisions then recorded in
+[references.toml](references.toml). Later pin refreshes keep their own
+`inspected_on` dates in that file. Wasm Solana was rechecked on 2027-01-02 at
+`10ae6381e662688abb1d82040dd05be341f7d8a3`. Reference tests, browser builds, WASI
+hosts, and mobile apps were not executed during this audit. Checked-in tests
+identify useful verification scenarios; they are not fresh passing results.
 
 ## Dart Solana Kit
 
@@ -65,8 +68,11 @@ Useful regression scenarios include registration before subscribe send,
 notification-before-ack races, quiet-stream cancellation, terminal handshake
 failure, commitment ordering, account-data decode failures, decompression limits,
 and [v1 wire comparison](https://github.com/pina-rs/wasm_solana/blob/10ae6381e662688abb1d82040dd05be341f7d8a3/crates/wasm_client_solana/tests/v1_wire_format.rs).
-The 2027-01-02 recheck found comment wrapping and dependency bumps only; the
-transport findings below still match that revision.
+The 2027-01-02 recheck found workspace version 0.14.0, CI and dependency
+updates, a subscription-drop wait in test utilities, and subscription
+benchmark fixture corrections. Production sources changed only by comment
+wrapping in `rpc_filter.rs` and `parse_nonce.rs`; the transport findings
+below still match that revision.
 
 Avoid copying environment selection through additive `js`/`ssr` flags or requiring
 all browser futures to be `Send`. The
