@@ -2,7 +2,7 @@
 solana_kit_privacy_rings: minor
 ---
 
-# Sync Privacy Rings with v1.1 wire, keys, RPC, and public withdraw
+# Sync Privacy Rings with v1.1 wire, keys, and RPC
 
 Updated `solana_kit_privacy_rings` to match Helius `privacy-rings` `v0.11.1`,
 `shielded-pool-v1.1.0`, and `shielded-pool-devnet-v1.2.0` (`718cdda468`).
